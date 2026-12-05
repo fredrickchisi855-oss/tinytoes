@@ -57,6 +57,7 @@ class MainActivity : ComponentActivity() {
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun TinyToesApp(db: TinyToesDatabase, host: MainActivity) {
     val scope = rememberCoroutineScope()
@@ -86,8 +87,26 @@ private fun TinyToesApp(db: TinyToesDatabase, host: MainActivity) {
 
     fun refresh() {
         scope.launch {
-            learners = db.learnerDao().all()
-            receipts = db.receiptDao().all()
+            var currentLearners = db.learnerDao().all()
+            var currentReceipts = db.receiptDao().all()
+            if (currentLearners.isEmpty() && currentReceipts.isEmpty()) {
+                listOf(
+                    Learner("lrn-1", "Takudzwa Moyo", "Pre-School", "Mrs. Chipo Moyo", 12000),
+                    Learner("lrn-2", "Anesu Sibanda", "Reception", "Mr. Brian Sibanda", 14000),
+                    Learner("lrn-3", "Kundai Nyathi", "Playgroup", "Mrs. Tariro Nyathi", 11000),
+                    Learner("lrn-4", "Liam Mutasa", "Daycare", "Ms. Rutendo Mutasa", 9500)
+                ).forEach { db.learnerDao().save(it) }
+                val d = today()
+                listOf(
+                    Receipt("rec-325", "0325", d, "lrn-3", "Mrs. Tariro Nyathi", 6000, "Playgroup Fees", "Admin", false, 60, 0, "Sixty Dollars and Zero Cents Only"),
+                    Receipt("rec-326", "0326", d, "lrn-2", "Mr. Brian Sibanda", 14000, "Reception Fees", "Admin", false, 140, 0, "One Hundred and Forty Dollars and Zero Cents Only"),
+                    Receipt("rec-327", "0327", d, "lrn-1", "Mrs. Chipo Moyo", 8000, "Pre-School Fees", "Admin", false, 80, 0, "Eighty Dollars and Zero Cents Only")
+                ).forEach { db.receiptDao().save(it) }
+                currentLearners = db.learnerDao().all()
+                currentReceipts = db.receiptDao().all()
+            }
+            learners = currentLearners
+            receipts = currentReceipts
             settings = db.settingsDao().get() ?: SchoolSettings().also { db.settingsDao().save(it) }
             if (receiptNo == "0328") receiptNo = settings.nextReceiptNo
         }
