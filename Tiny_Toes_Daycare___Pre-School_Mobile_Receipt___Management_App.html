@@ -1,0 +1,1686 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#3c1b4c" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <title>Tiny Toes Daycare &amp; Pre-School</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --plum: #3c1b4c;
+      --plum-deep: #271032;
+      --crimson: #c62828;
+      --paper: #ffffff;
+      --surface: #f5f5f8;
+    }
+
+    * {
+      box-sizing: border-box;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      background-color: var(--surface);
+      color: #18181b;
+      overflow-x: hidden;
+    }
+
+    /* Exact physical receipt book slip styling */
+    .book-slip {
+      background: var(--paper);
+      border: 1.5px solid #2b1436;
+      border-radius: 6px;
+      padding: 14px 14px 12px 14px;
+      color: #111111;
+      width: 100%;
+    }
+
+    .book-header {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+
+    .book-brand-row {
+      display: flex;
+      align-items: flex-start;
+      gap: 8px;
+      min-width: 0;
+      flex: 1;
+    }
+
+    .book-school-name {
+      font-size: 13.5px;
+      font-weight: 800;
+      line-height: 1.15;
+      color: #2b1436;
+      letter-spacing: -0.01em;
+    }
+
+    @media (min-width: 400px) {
+      .book-school-name {
+        font-size: 15px;
+      }
+    }
+
+    .book-tagline {
+      font-size: 10.5px;
+      font-style: italic;
+      font-weight: 600;
+      color: #2b1436;
+      margin-top: 2px;
+    }
+
+    .book-contact {
+      text-align: right;
+      font-size: 9px;
+      line-height: 1.28;
+      font-weight: 600;
+      color: #18181b;
+      flex-shrink: 0;
+    }
+
+    @media (min-width: 400px) {
+      .book-contact {
+        font-size: 10px;
+      }
+    }
+
+    .book-meta-row {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 8px;
+      font-size: 11.5px;
+      font-weight: 700;
+    }
+
+    .book-date-wrap {
+      display: flex;
+      align-items: baseline;
+      gap: 4px;
+      flex: 1;
+      min-width: 0;
+    }
+
+    .book-date-line {
+      flex: 1;
+      min-width: 72px;
+      max-width: 150px;
+      border-bottom: 1.5px dotted #333333;
+      padding: 0 4px 1px 4px;
+      font-weight: 700;
+      font-size: 11px;
+      color: #111111;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .book-rec-label {
+      font-size: 11px;
+      font-weight: 800;
+      color: #18181b;
+      letter-spacing: 0.02em;
+      white-space: nowrap;
+    }
+
+    .book-rec-num {
+      font-size: 14.5px;
+      font-weight: 900;
+      color: var(--crimson);
+      letter-spacing: 0.03em;
+      margin-left: 3px;
+    }
+
+    .book-body {
+      display: grid;
+      grid-template-columns: 1fr 78px;
+      gap: 10px;
+      align-items: stretch;
+    }
+
+    @media (min-width: 400px) {
+      .book-body {
+        grid-template-columns: 1fr 92px;
+        gap: 12px;
+      }
+    }
+
+    .book-fields {
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .book-field-line {
+      display: flex;
+      align-items: baseline;
+      gap: 5px;
+      min-height: 22px;
+    }
+
+    .book-field-label {
+      font-size: 11px;
+      font-weight: 700;
+      color: #18181b;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    .book-field-value {
+      flex: 1;
+      min-width: 0;
+      border-bottom: 1.5px dotted #333333;
+      padding: 0 4px 2px 4px;
+      font-size: 11px;
+      font-weight: 600;
+      color: #111111;
+      min-height: 18px;
+      word-break: break-word;
+    }
+
+    /* Right vertical ledger column with "$" and "c" headers */
+    .book-ledger-box {
+      border: 1.5px solid #2b1436;
+      display: flex;
+      flex-direction: column;
+      min-height: 112px;
+      background: #ffffff;
+    }
+
+    .book-ledger-head {
+      display: grid;
+      grid-template-columns: 1fr 30px;
+      border-bottom: 1.5px solid #2b1436;
+      font-size: 12px;
+      font-weight: 800;
+      color: #18181b;
+      text-align: center;
+    }
+
+    @media (min-width: 400px) {
+      .book-ledger-head {
+        grid-template-columns: 1fr 34px;
+      }
+    }
+
+    .book-ledger-head > div:first-child {
+      border-right: 1.5px solid #2b1436;
+      padding: 3px 2px;
+    }
+
+    .book-ledger-head > div:last-child {
+      padding: 3px 2px;
+    }
+
+    .book-ledger-vals {
+      display: grid;
+      grid-template-columns: 1fr 30px;
+      flex: 1;
+      font-size: 12px;
+      font-weight: 800;
+      color: #111111;
+      text-align: center;
+    }
+
+    @media (min-width: 400px) {
+      .book-ledger-vals {
+        grid-template-columns: 1fr 34px;
+        font-size: 13px;
+      }
+    }
+
+    .book-ledger-vals > div:first-child {
+      border-right: 1.5px solid #2b1436;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 4px;
+      word-break: break-all;
+    }
+
+    .book-ledger-vals > div:last-child {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 4px 2px;
+    }
+
+    .book-footer {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 10px;
+      margin-top: 10px;
+      font-size: 11px;
+      font-weight: 700;
+    }
+
+    .book-sig-wrap {
+      display: flex;
+      align-items: baseline;
+      gap: 4px;
+      flex: 1;
+      min-width: 0;
+    }
+
+    .book-sig-line {
+      flex: 1;
+      min-width: 70px;
+      max-width: 170px;
+      border-bottom: 1.5px dotted #333333;
+      padding: 0 4px 1px 4px;
+      font-weight: 700;
+      font-size: 11px;
+      color: #111111;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .book-thanks {
+      font-size: 11px;
+      font-weight: 800;
+      color: #18181b;
+      white-space: nowrap;
+    }
+
+    @keyframes toastPop {
+      from { opacity: 0; transform: translateY(10px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .toast-pop {
+      animation: toastPop 0.2s ease-out forwards;
+    }
+
+    @media print {
+      body {
+        background: #ffffff !important;
+        padding: 0 !important;
+        margin: 0 !important;
+      }
+      .no-print {
+        display: none !important;
+      }
+      #printSlipContainer {
+        display: block !important;
+        width: 100% !important;
+        max-width: 100% !important;
+        margin: 0 !important;
+        padding: 0 !important;
+      }
+      .book-slip {
+        border: 1.5px solid #000000 !important;
+        border-radius: 4px !important;
+        box-shadow: none !important;
+      }
+    }
+  </style>
+</head>
+<body class="min-h-screen pb-24">
+
+  <!-- Emblem SVG Template matching receipt book crest -->
+  <template id="schoolEmblemTpl">
+    <svg viewBox="0 0 56 56" class="w-8 h-8 sm:w-9 sm:h-9 shrink-0" aria-hidden="true">
+      <circle cx="28" cy="28" r="26" fill="#fff5f6" stroke="#3c1b4c" stroke-width="2.2" />
+      <path d="M14 29 L28 12 L42 29 L36 29 L28 19.5 L20 29 Z" fill="#c62828" />
+      <path d="M16 41 L28 25.5 L40 41 L34 41 L28 33 L22 41 Z" fill="#3c1b4c" />
+      <path d="M22 45.5 L28 38.5 L34 45.5 Z" fill="#1d6fa5" />
+    </svg>
+  </template>
+
+  <!-- Compact Mobile-First Header -->
+  <header class="sticky top-0 z-20 bg-[#3c1b4c] text-white shadow-sm no-print">
+    <div class="max-w-xl mx-auto px-4 py-3 flex items-center justify-between gap-2">
+      <div class="flex items-center gap-2.5 min-w-0">
+        <div data-emblem-slot></div>
+        <div class="min-w-0">
+          <h1 class="text-sm sm:text-base font-extrabold tracking-tight truncate">
+            Tiny Toes Daycare &amp; Pre-School
+          </h1>
+          <p class="text-[11px] text-purple-200 italic truncate">
+            "Where Little Minds Grow"
+          </p>
+        </div>
+      </div>
+      <div class="bg-white/10 border border-white/15 rounded-xl px-2.5 py-1 text-right shrink-0">
+        <div class="text-[9px] uppercase tracking-wider text-purple-200 font-bold">Next No.</div>
+        <div id="headerNextNo" class="text-xs sm:text-sm font-black text-amber-300 leading-tight">0328</div>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Mobile Container -->
+  <main class="max-w-xl mx-auto px-3.5 pt-3.5 space-y-4">
+
+    <!-- ===================================================================== -->
+    <!-- TAB 1: RECEIPT                                                        -->
+    <!-- ===================================================================== -->
+    <section id="tab-receipt" class="app-tab space-y-4">
+
+      <!-- Exact Receipt Book Slip Live Preview -->
+      <div id="printSlipContainer">
+        <div id="liveBookSlip" class="book-slip shadow-xs">
+          <div class="book-header">
+            <div class="book-brand-row">
+              <div data-emblem-slot></div>
+              <div>
+                <div id="slipSchoolName" class="book-school-name">Tiny Toes Daycare &amp; Pre-School</div>
+                <div id="slipTagline" class="book-tagline">"Where Little Minds Grow"</div>
+              </div>
+            </div>
+            <div id="slipContact" class="book-contact">
+              <div>Amalinda Road</div>
+              <div>Stoneridge Park,Harare</div>
+              <div>Cell: +263 784 833 673</div>
+              <div>efc263@gmail.com</div>
+            </div>
+          </div>
+
+          <div class="book-meta-row">
+            <div class="book-date-wrap">
+              <span class="book-rec-label">Date:</span>
+              <span id="slipDate" class="book-date-line"></span>
+            </div>
+            <div class="shrink-0">
+              <span class="book-rec-label">RECEIPT No.</span>
+              <span id="slipReceiptNo" class="book-rec-num">0328</span>
+            </div>
+          </div>
+
+          <div class="book-body">
+            <div class="book-fields">
+              <div class="book-field-line">
+                <span class="book-field-label">Received From:</span>
+                <span id="slipReceivedFrom" class="book-field-value"></span>
+              </div>
+              <div class="book-field-line">
+                <span class="book-field-label">The Sum of:</span>
+                <span id="slipSumOf" class="book-field-value"></span>
+              </div>
+              <div class="book-field-line">
+                <span class="book-field-label">For:</span>
+                <span id="slipFor" class="book-field-value"></span>
+              </div>
+            </div>
+
+            <div class="book-ledger-box">
+              <div class="book-ledger-head">
+                <div>$</div>
+                <div>c</div>
+              </div>
+              <div class="book-ledger-vals">
+                <div id="slipDollars">0</div>
+                <div id="slipCents">00</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="book-footer">
+            <div class="book-sig-wrap">
+              <span class="book-field-label">Signature:</span>
+              <span id="slipSignature" class="book-sig-line"></span>
+            </div>
+            <div class="book-thanks">With Thanks</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Receipt Entry Form -->
+      <div class="bg-white rounded-2xl border border-slate-200/90 p-4 shadow-xs no-print">
+        <div class="flex items-center justify-between gap-2 mb-3">
+          <h2 class="text-sm font-extrabold text-[#3c1b4c] uppercase tracking-wide">
+            New Receipt Entry
+          </h2>
+          <button type="button" onclick="clearReceiptForm()"
+            class="px-3 py-1.5 rounded-xl bg-slate-100 active:bg-slate-200 text-slate-700 text-xs font-bold">
+            Clear
+          </button>
+        </div>
+
+        <form id="receiptForm" class="space-y-3">
+          <!-- Optional Learner Quick-Select -->
+          <div>
+            <label for="rLearnerSelect" class="block text-[11px] font-bold uppercase tracking-wide text-slate-500 mb-1">
+              Learner (Optional)
+            </label>
+            <select id="rLearnerSelect" onchange="handleLearnerPick()"
+              class="w-full rounded-xl border border-slate-300 bg-slate-50 px-3 py-2.5 text-sm font-medium text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#3c1b4c]">
+              <option value="">Select learner to auto-fill...</option>
+            </select>
+          </div>
+
+          <!-- Date & Receipt No. -->
+          <div class="grid grid-cols-2 gap-2.5">
+            <div>
+              <label for="rDate" class="block text-[11px] font-bold uppercase tracking-wide text-slate-500 mb-1">
+                Date
+              </label>
+              <input type="date" id="rDate" required oninput="syncSlip()"
+                class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#3c1b4c]" />
+            </div>
+            <div>
+              <label for="rReceiptNo" class="block text-[11px] font-bold uppercase tracking-wide text-slate-500 mb-1">
+                Receipt No.
+              </label>
+              <input type="text" id="rReceiptNo" inputmode="numeric" required oninput="syncSlip()"
+                class="w-full rounded-xl border border-rose-300 bg-rose-50/40 px-3 py-2 text-sm font-black text-[#c62828] focus:outline-none focus:ring-2 focus:ring-rose-500" />
+            </div>
+          </div>
+
+          <!-- Received From -->
+          <div>
+            <label for="rReceivedFrom" class="block text-[11px] font-bold uppercase tracking-wide text-slate-500 mb-1">
+              Received From
+            </label>
+            <input type="text" id="rReceivedFrom" required oninput="syncSlip()"
+              placeholder="Parent / Guardian or Learner name"
+              class="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm font-medium text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#3c1b4c]" />
+          </div>
+
+          <!-- The Sum of: $ and c -->
+          <div class="grid grid-cols-3 gap-2.5">
+            <div class="col-span-2">
+              <label for="rDollars" class="block text-[11px] font-bold uppercase tracking-wide text-slate-500 mb-1">
+                The Sum of — Dollars ($)
+              </label>
+              <input type="number" id="rDollars" inputmode="numeric" min="0" step="1" required oninput="syncSlip()"
+                placeholder="0"
+                class="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm font-extrabold text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#3c1b4c]" />
+            </div>
+            <div>
+              <label for="rCents" class="block text-[11px] font-bold uppercase tracking-wide text-slate-500 mb-1">
+                Cents (c)
+              </label>
+              <input type="number" id="rCents" inputmode="numeric" min="0" max="99" step="1" oninput="syncSlip()"
+                placeholder="00"
+                class="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm font-extrabold text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#3c1b4c]" />
+            </div>
+          </div>
+
+          <!-- Amount in Words (auto-filled, editable) -->
+          <div>
+            <label for="rSumWords" class="block text-[11px] font-bold uppercase tracking-wide text-slate-500 mb-1">
+              The Sum of (Words)
+            </label>
+            <input type="text" id="rSumWords" oninput="handleWordsManual()"
+              placeholder="Auto-filled from $ and c"
+              class="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-medium text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#3c1b4c] focus:bg-white" />
+          </div>
+
+          <!-- For -->
+          <div>
+            <label for="rFor" class="block text-[11px] font-bold uppercase tracking-wide text-slate-500 mb-1">
+              For
+            </label>
+            <input type="text" id="rFor" required oninput="syncSlip()"
+              placeholder="e.g. Pre-school fees / Daycare"
+              class="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm font-medium text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#3c1b4c]" />
+            <div id="feePresetsBar" class="flex flex-wrap gap-1.5 mt-2"></div>
+          </div>
+
+          <!-- Signature -->
+          <div>
+            <label for="rSignature" class="block text-[11px] font-bold uppercase tracking-wide text-slate-500 mb-1">
+              Signature
+            </label>
+            <input type="text" id="rSignature" oninput="syncSlip()"
+              placeholder="Issued by / initials"
+              class="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm font-medium text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#3c1b4c]" />
+          </div>
+
+          <!-- Primary Mobile Actions -->
+          <div class="pt-1.5 grid grid-cols-2 gap-2.5">
+            <button type="submit"
+              class="py-3 px-4 rounded-xl bg-[#3c1b4c] active:bg-[#271032] text-white font-bold text-sm shadow-xs transition">
+              Save Receipt
+            </button>
+            <button type="button" onclick="printSlip()"
+              class="py-3 px-4 rounded-xl bg-emerald-700 active:bg-emerald-800 text-white font-bold text-sm shadow-xs transition">
+              Print Slip
+            </button>
+          </div>
+        </form>
+      </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- TAB 2: LEARNERS                                                       -->
+    <!-- ===================================================================== -->
+    <section id="tab-learners" class="app-tab hidden space-y-4">
+
+      <!-- Add Learner Card -->
+      <div class="bg-white rounded-2xl border border-slate-200/90 p-4 shadow-xs">
+        <div class="flex items-center justify-between mb-3">
+          <h2 id="learnerCardTitle" class="text-sm font-extrabold text-[#3c1b4c] uppercase tracking-wide">
+            Add Learner
+          </h2>
+          <button type="button" onclick="resetLearnerEditor()"
+            class="text-xs font-bold text-slate-500 hover:text-slate-800">
+            Reset
+          </button>
+        </div>
+
+        <form id="learnerEditorForm" class="space-y-3">
+          <input type="hidden" id="lEditId" />
+          <div>
+            <label for="lFullName" class="block text-[11px] font-bold uppercase tracking-wide text-slate-500 mb-1">
+              Learner Name
+            </label>
+            <input type="text" id="lFullName" required placeholder="Child's full name"
+              class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-[#3c1b4c]" />
+          </div>
+
+          <div class="grid grid-cols-2 gap-2.5">
+            <div>
+              <label for="lGroup" class="block text-[11px] font-bold uppercase tracking-wide text-slate-500 mb-1">
+                Class / Group
+              </label>
+              <select id="lGroup"
+                class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-[#3c1b4c]">
+                <option value="Daycare">Daycare</option>
+                <option value="Playgroup">Playgroup</option>
+                <option value="Pre-School">Pre-School</option>
+                <option value="Reception">Reception</option>
+              </select>
+            </div>
+            <div>
+              <label for="lFeeDollars" class="block text-[11px] font-bold uppercase tracking-wide text-slate-500 mb-1">
+                Term Fee ($)
+              </label>
+              <input type="number" id="lFeeDollars" inputmode="decimal" min="0" step="0.01" value="120" required
+                class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm font-bold focus:outline-none focus:ring-2 focus:ring-[#3c1b4c]" />
+            </div>
+          </div>
+
+          <div>
+            <label for="lGuardian" class="block text-[11px] font-bold uppercase tracking-wide text-slate-500 mb-1">
+              Received From / Guardian
+            </label>
+            <input type="text" id="lGuardian" required placeholder="Parent or guardian name"
+              class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-[#3c1b4c]" />
+          </div>
+
+          <button type="submit" id="lSubmitBtn"
+            class="w-full py-2.5 px-4 rounded-xl bg-[#3c1b4c] active:bg-[#271032] text-white font-bold text-sm transition">
+            Save Learner
+          </button>
+        </form>
+      </div>
+
+      <!-- Learners Roster & Balances -->
+      <div class="bg-white rounded-2xl border border-slate-200/90 p-4 shadow-xs space-y-3">
+        <div class="flex items-center justify-between gap-2">
+          <h2 class="text-sm font-extrabold text-[#3c1b4c] uppercase tracking-wide">
+            Learners &amp; Balances
+          </h2>
+          <span id="learnersCountPill" class="text-xs font-bold text-slate-500">0 learners</span>
+        </div>
+
+        <input type="text" id="learnerFilterInput" oninput="renderLearnersList()"
+          placeholder="Search learner or guardian..."
+          class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#3c1b4c]" />
+
+        <div id="learnersListCards" class="space-y-2.5"></div>
+      </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- TAB 3: REGISTER                                                       -->
+    <!-- ===================================================================== -->
+    <section id="tab-register" class="app-tab hidden space-y-4">
+
+      <!-- Running Total Banner -->
+      <div class="bg-white rounded-2xl border border-slate-200/90 p-4 shadow-xs">
+        <div class="flex items-center justify-between gap-2">
+          <div>
+            <div class="text-[11px] font-bold uppercase tracking-wide text-slate-500">Total Added Up</div>
+            <div id="registerRunningTotal" class="text-2xl font-black text-[#3c1b4c]">$0.00</div>
+          </div>
+          <div class="text-right">
+            <div class="text-[11px] font-bold uppercase tracking-wide text-slate-500">Receipts</div>
+            <div id="registerCountBadge" class="text-lg font-extrabold text-slate-800">0</div>
+          </div>
+        </div>
+
+        <div class="mt-3 flex flex-wrap gap-2">
+          <input type="text" id="registerSearchInput" oninput="renderRegisterList()"
+            placeholder="Search No., name, or For..."
+            class="flex-1 min-w-[160px] rounded-xl border border-slate-300 px-3 py-2 text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-[#3c1b4c]" />
+          <button type="button" onclick="exportCSV()"
+            class="px-3 py-2 rounded-xl bg-emerald-700 active:bg-emerald-800 text-white text-xs font-bold">
+            CSV
+          </button>
+          <button type="button" onclick="exportJSON()"
+            class="px-3 py-2 rounded-xl bg-slate-100 active:bg-slate-200 text-slate-800 text-xs font-bold">
+            Backup
+          </button>
+        </div>
+      </div>
+
+      <!-- Ordered Receipts Cards -->
+      <div id="registerCardsList" class="space-y-2.5"></div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- TAB 4: MORE / SETUP                                                   -->
+    <!-- ===================================================================== -->
+    <section id="tab-more" class="app-tab hidden space-y-4">
+
+      <!-- School & Receipt Book Setup -->
+      <div class="bg-white rounded-2xl border border-slate-200/90 p-4 shadow-xs space-y-3">
+        <h2 class="text-sm font-extrabold text-[#3c1b4c] uppercase tracking-wide">
+          School &amp; Receipt Book Setup
+        </h2>
+
+        <form id="settingsForm" class="space-y-3">
+          <div>
+            <label for="sSchoolName" class="block text-[11px] font-bold uppercase tracking-wide text-slate-500 mb-1">
+              School Name
+            </label>
+            <input type="text" id="sSchoolName" required
+              class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-[#3c1b4c]" />
+          </div>
+
+          <div>
+            <label for="sTagline" class="block text-[11px] font-bold uppercase tracking-wide text-slate-500 mb-1">
+              Tagline
+            </label>
+            <input type="text" id="sTagline" required
+              class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm italic focus:outline-none focus:ring-2 focus:ring-[#3c1b4c]" />
+          </div>
+
+          <div class="grid grid-cols-2 gap-2.5">
+            <div>
+              <label for="sAddress1" class="block text-[11px] font-bold uppercase tracking-wide text-slate-500 mb-1">
+                Address Line 1
+              </label>
+              <input type="text" id="sAddress1" required
+                class="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-[#3c1b4c]" />
+            </div>
+            <div>
+              <label for="sAddress2" class="block text-[11px] font-bold uppercase tracking-wide text-slate-500 mb-1">
+                Address Line 2
+              </label>
+              <input type="text" id="sAddress2" required
+                class="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-[#3c1b4c]" />
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 gap-2.5">
+            <div>
+              <label for="sPhone" class="block text-[11px] font-bold uppercase tracking-wide text-slate-500 mb-1">
+                Cell
+              </label>
+              <input type="text" id="sPhone" required
+                class="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-[#3c1b4c]" />
+            </div>
+            <div>
+              <label for="sEmail" class="block text-[11px] font-bold uppercase tracking-wide text-slate-500 mb-1">
+                Email
+              </label>
+              <input type="email" id="sEmail" required
+                class="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-[#3c1b4c]" />
+            </div>
+          </div>
+
+          <div>
+            <label for="sNextNo" class="block text-[11px] font-bold uppercase tracking-wide text-slate-500 mb-1">
+              Next Receipt Number
+            </label>
+            <input type="text" id="sNextNo" inputmode="numeric" required
+              class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm font-black text-[#c62828] focus:outline-none focus:ring-2 focus:ring-[#3c1b4c]" />
+          </div>
+
+          <button type="submit"
+            class="w-full py-2.5 px-4 rounded-xl bg-[#3c1b4c] active:bg-[#271032] text-white font-bold text-sm transition">
+            Save Settings
+          </button>
+        </form>
+      </div>
+
+      <!-- Restore Backup & Reset -->
+      <div class="bg-white rounded-2xl border border-slate-200/90 p-4 shadow-xs space-y-3">
+        <h2 class="text-sm font-extrabold text-[#3c1b4c] uppercase tracking-wide">
+          Data &amp; Restore
+        </h2>
+        <div class="flex flex-wrap gap-2">
+          <label class="px-3.5 py-2 rounded-xl bg-purple-50 active:bg-purple-100 text-[#3c1b4c] border border-purple-200 text-xs font-bold cursor-pointer">
+            Restore JSON Backup
+            <input type="file" accept=".json,application/json" onchange="importBackupJSON(event)" class="hidden" />
+          </label>
+          <button type="button" onclick="resetSampleBook()"
+            class="px-3.5 py-2 rounded-xl bg-rose-50 active:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-bold">
+            Reset Sample Data
+          </button>
+        </div>
+      </div>
+
+      <!-- Android APK Packaging Note -->
+      <div class="bg-white rounded-2xl border border-slate-200/90 p-4 shadow-xs space-y-2">
+        <h2 class="text-sm font-extrabold text-[#3c1b4c] uppercase tracking-wide">
+          Packaging as an Android APK
+        </h2>
+        <p class="text-xs text-slate-600 leading-relaxed">
+          To package this single HTML file into a signed Android <span class="font-bold text-slate-800">.apk</span>:
+        </p>
+        <ol class="list-decimal list-inside text-xs text-slate-600 space-y-1.5 leading-relaxed">
+          <li>Place this file as <span class="font-mono font-semibold text-slate-800">www/index.html</span> inside a <span class="font-bold text-slate-800">Capacitor</span> project (<span class="font-mono">npm init @capacitor/app</span>) and add Android (<span class="font-mono">npx cap add android</span>).</li>
+          <li>Alternatively, host the page over HTTPS and wrap it via <span class="font-bold text-slate-800">Trusted Web Activity (TWA) / PWABuilder</span>.</li>
+          <li>Open the <span class="font-mono">android</span> folder in Android Studio and select <span class="font-bold text-slate-800">Build → Generate Signed Bundle / APK</span>.</li>
+        </ol>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Thumb-Friendly Bottom Navigation (4 Tabs) -->
+  <nav class="fixed bottom-0 inset-x-0 z-20 bg-white border-t border-slate-200 shadow-lg no-print" aria-label="Bottom Navigation">
+    <div class="max-w-xl mx-auto grid grid-cols-4">
+      <button type="button" data-nav="receipt" onclick="switchTab('receipt')"
+        class="bottom-btn py-2.5 flex flex-col items-center justify-center gap-0.5 text-[11px] font-bold transition">
+        <span class="text-base leading-none">🧾</span>
+        <span>Receipt</span>
+      </button>
+      <button type="button" data-nav="learners" onclick="switchTab('learners')"
+        class="bottom-btn py-2.5 flex flex-col items-center justify-center gap-0.5 text-[11px] font-bold transition">
+        <span class="text-base leading-none">🧒</span>
+        <span>Learners</span>
+      </button>
+      <button type="button" data-nav="register" onclick="switchTab('register')"
+        class="bottom-btn py-2.5 flex flex-col items-center justify-center gap-0.5 text-[11px] font-bold transition">
+        <span class="text-base leading-none">📒</span>
+        <span>Register</span>
+      </button>
+      <button type="button" data-nav="more" onclick="switchTab('more')"
+        class="bottom-btn py-2.5 flex flex-col items-center justify-center gap-0.5 text-[11px] font-bold transition">
+        <span class="text-base leading-none">⚙️</span>
+        <span>More</span>
+      </button>
+    </div>
+  </nav>
+
+  <!-- Toast Notification -->
+  <div id="toastHost" class="fixed bottom-16 inset-x-0 z-50 flex justify-center px-4 pointer-events-none no-print"></div>
+
+  <script>
+    // =========================================================================
+    // 1. STORAGE & INTEGER-CENT ACCOUNTING ENGINE
+    // =========================================================================
+    const STORE = {
+      RECEIPTS: 'tt_apk_receipts_v1',
+      LEARNERS: 'tt_apk_learners_v1',
+      SETTINGS: 'tt_apk_settings_v1'
+    };
+
+    const PRESETS = [
+      { label: 'Pre-School Fees', cents: 12000 },
+      { label: 'Daycare Fees', cents: 8500 },
+      { label: 'Registration', cents: 2500 },
+      { label: 'Snacks / Meals', cents: 3000 }
+    ];
+
+    function getTodayISO() {
+      const d = new Date();
+      const local = new Date(d.getTime() - d.getTimezoneOffset() * 60000);
+      return local.toISOString().slice(0, 10);
+    }
+
+    function defaultSettings() {
+      return {
+        schoolName: 'Tiny Toes Daycare & Pre-School',
+        tagline: '"Where Little Minds Grow"',
+        address1: 'Amalinda Road',
+        address2: 'Stoneridge Park,Harare',
+        phone: '+263 784 833 673',
+        email: 'efc263@gmail.com',
+        nextReceiptNo: '0328'
+      };
+    }
+
+    function defaultLearners() {
+      return [
+        { id: 'lrn-1', name: 'Takudzwa Moyo', group: 'Pre-School', guardian: 'Mrs. Chipo Moyo', termFeeCents: 12000 },
+        { id: 'lrn-2', name: 'Anesu Sibanda', group: 'Reception', guardian: 'Mr. Brian Sibanda', termFeeCents: 14000 },
+        { id: 'lrn-3', name: 'Kundai Nyathi', group: 'Playgroup', guardian: 'Mrs. Tariro Nyathi', termFeeCents: 11000 },
+        { id: 'lrn-4', name: 'Liam Mutasa', group: 'Daycare', guardian: 'Ms. Rutendo Mutasa', termFeeCents: 9500 }
+      ];
+    }
+
+    function defaultReceipts() {
+      const today = getTodayISO();
+      return [
+        {
+          id: 'rec-325',
+          receiptNo: '0325',
+          date: today,
+          learnerId: 'lrn-3',
+          receivedFrom: 'Mrs. Tariro Nyathi',
+          dollars: 60,
+          cents: 0,
+          totalCents: 6000,
+          forText: 'Playgroup Fees',
+          signature: 'Admin',
+          sumWords: 'Sixty Dollars and Zero Cents Only'
+        },
+        {
+          id: 'rec-326',
+          receiptNo: '0326',
+          date: today,
+          learnerId: 'lrn-2',
+          receivedFrom: 'Mr. Brian Sibanda',
+          dollars: 140,
+          cents: 0,
+          totalCents: 14000,
+          forText: 'Reception Fees',
+          signature: 'Admin',
+          sumWords: 'One Hundred and Forty Dollars and Zero Cents Only'
+        },
+        {
+          id: 'rec-327',
+          receiptNo: '0327',
+          date: today,
+          learnerId: 'lrn-1',
+          receivedFrom: 'Mrs. Chipo Moyo',
+          dollars: 80,
+          cents: 0,
+          totalCents: 8000,
+          forText: 'Pre-School Fees',
+          signature: 'Admin',
+          sumWords: 'Eighty Dollars and Zero Cents Only'
+        }
+      ];
+    }
+
+    function readJSON(key, fallbackFn) {
+      try {
+        const raw = localStorage.getItem(key);
+        if (!raw) {
+          const initVal = fallbackFn();
+          localStorage.setItem(key, JSON.stringify(initVal));
+          return initVal;
+        }
+        return JSON.parse(raw);
+      } catch (e) {
+        return fallbackFn();
+      }
+    }
+
+    function writeJSON(key, value) {
+      try {
+        localStorage.setItem(key, JSON.stringify(value));
+      } catch (e) {
+        showToast('Storage limit reached');
+      }
+    }
+
+    let settings = readJSON(STORE.SETTINGS, defaultSettings);
+    let learners = readJSON(STORE.LEARNERS, defaultLearners);
+    let receipts = readJSON(STORE.RECEIPTS, defaultReceipts);
+
+    function formatReceiptNumber(raw) {
+      const digits = String(raw ?? '').replace(/\D/g, '');
+      const num = parseInt(digits, 10);
+      if (isNaN(num) || num < 1) return '0328';
+      return String(num).padStart(4, '0');
+    }
+
+    function parseReceiptNumeric(recNo) {
+      const n = parseInt(String(recNo ?? '').replace(/\D/g, ''), 10);
+      return isNaN(n) ? 0 : n;
+    }
+
+    // Strict ascending or descending order by numeric Receipt No.
+    function getOrderedReceipts(ascending = false) {
+      return [...receipts].sort((a, b) => {
+        const diff = parseReceiptNumeric(a.receiptNo) - parseReceiptNumeric(b.receiptNo);
+        if (diff !== 0) return ascending ? diff : -diff;
+        return String(a.id).localeCompare(String(b.id));
+      });
+    }
+
+    function centsToUSD(totalCents) {
+      const safe = Math.round(Number(totalCents) || 0);
+      return '$' + (safe / 100).toFixed(2);
+    }
+
+    function toWordsUnder1000(num) {
+      const ones = ['', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine'];
+      const teens = ['Ten', 'Eleven', 'Twelve', 'Thirteen', 'Fourteen', 'Fifteen', 'Sixteen', 'Seventeen', 'Eighteen', 'Nineteen'];
+      const tens = ['', '', 'Twenty', 'Thirty', 'Forty', 'Fifty', 'Sixty', 'Seventy', 'Eighty', 'Ninety'];
+      let n = Math.floor(num);
+      let str = '';
+      if (n >= 100) {
+        str += ones[Math.floor(n / 100)] + ' Hundred';
+        n %= 100;
+        if (n > 0) str += ' and ';
+      }
+      if (n >= 20) {
+        str += tens[Math.floor(n / 10)];
+        n %= 10;
+        if (n > 0) str += '-' + ones[n];
+      } else if (n >= 10) {
+        str += teens[n - 10];
+      } else if (n > 0) {
+        str += ones[n];
+      }
+      return str;
+    }
+
+    function buildAmountWords(dollars, cents) {
+      const d = Math.max(0, Math.floor(Number(dollars) || 0));
+      const c = Math.max(0, Math.min(99, Math.floor(Number(cents) || 0)));
+
+      let dPart = 'Zero';
+      if (d > 0) {
+        const chunks = [];
+        let rem = d;
+        if (rem >= 1000000) {
+          chunks.push(toWordsUnder1000(Math.floor(rem / 1000000)) + ' Million');
+          rem %= 1000000;
+        }
+        if (rem >= 1000) {
+          chunks.push(toWordsUnder1000(Math.floor(rem / 1000)) + ' Thousand');
+          rem %= 1000;
+        }
+        if (rem > 0) chunks.push(toWordsUnder1000(rem));
+        dPart = chunks.join(' ');
+      }
+
+      const dUnit = d === 1 ? 'Dollar' : 'Dollars';
+      const cPart = c === 0 ? 'Zero' : (toWordsUnder1000(c) || 'Zero');
+      const cUnit = c === 1 ? 'Cent' : 'Cents';
+      return `${dPart} ${dUnit} and ${cPart} ${cUnit} Only`;
+    }
+
+    // =========================================================================
+    // 2. UI RENDERING & NAVIGATION
+    // =========================================================================
+    function mountEmblems() {
+      const tpl = document.getElementById('schoolEmblemTpl');
+      if (!tpl) return;
+      document.querySelectorAll('[data-emblem-slot]').forEach(el => {
+        el.innerHTML = '';
+        el.appendChild(tpl.content.cloneNode(true));
+      });
+    }
+
+    function showToast(msg) {
+      const host = document.getElementById('toastHost');
+      const item = document.createElement('div');
+      item.className = 'toast-pop bg-[#271032] text-white text-xs font-bold px-4 py-2.5 rounded-full shadow-lg';
+      item.textContent = msg;
+      host.appendChild(item);
+      setTimeout(() => {
+        item.style.opacity = '0';
+        item.style.transition = 'opacity 0.2s ease';
+        setTimeout(() => item.remove(), 220);
+      }, 2200);
+    }
+
+    function switchTab(tabName) {
+      document.querySelectorAll('.app-tab').forEach(sec => sec.classList.add('hidden'));
+      const target = document.getElementById(`tab-${tabName}`);
+      if (target) target.classList.remove('hidden');
+
+      document.querySelectorAll('.bottom-btn').forEach(btn => {
+        const active = btn.dataset.nav === tabName;
+        btn.className = active
+          ? 'bottom-btn py-2.5 flex flex-col items-center justify-center gap-0.5 text-[11px] font-extrabold text-[#3c1b4c] bg-purple-50/70 transition'
+          : 'bottom-btn py-2.5 flex flex-col items-center justify-center gap-0.5 text-[11px] font-semibold text-slate-500 active:bg-slate-50 transition';
+      });
+
+      if (tabName === 'receipt') {
+        populateLearnerPicker();
+        applySchoolHeaderToSlip();
+        syncSlip();
+      } else if (tabName === 'learners') {
+        renderLearnersList();
+      } else if (tabName === 'register') {
+        renderRegisterList();
+      } else if (tabName === 'more') {
+        hydrateSettingsForm();
+      }
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function updateHeaderNextNumber() {
+      settings.nextReceiptNo = formatReceiptNumber(settings.nextReceiptNo);
+      document.getElementById('headerNextNo').textContent = settings.nextReceiptNo;
+    }
+
+    function applySchoolHeaderToSlip() {
+      document.getElementById('slipSchoolName').textContent = settings.schoolName;
+      document.getElementById('slipTagline').textContent = settings.tagline;
+      document.getElementById('slipContact').innerHTML = `
+        <div>${esc(settings.address1)}</div>
+        <div>${esc(settings.address2)}</div>
+        <div>Cell: ${esc(settings.phone)}</div>
+        <div>${esc(settings.email)}</div>
+      `;
+    }
+
+    // =========================================================================
+    // 3. RECEIPT FORM & EXACT RECEIPT SLIP PREVIEW
+    // =========================================================================
+    function renderPresets() {
+      const bar = document.getElementById('feePresetsBar');
+      bar.innerHTML = PRESETS.map(p => `
+        <button type="button" onclick="usePreset('${escAttr(p.label)}', ${p.cents})"
+          class="px-2.5 py-1 rounded-lg bg-purple-50 active:bg-purple-100 text-[#3c1b4c] border border-purple-200/80 text-[11px] font-bold">
+          ${esc(p.label)} (${centsToUSD(p.cents)})
+        </button>
+      `).join('');
+    }
+
+    function usePreset(label, totalCents) {
+      const d = Math.floor(totalCents / 100);
+      const c = totalCents % 100;
+      document.getElementById('rFor').value = label;
+      document.getElementById('rDollars').value = String(d);
+      document.getElementById('rCents').value = String(c).padStart(2, '0');
+      document.getElementById('rSumWords').dataset.custom = '';
+      syncSlip();
+    }
+
+    function populateLearnerPicker(selectedId = '') {
+      const sel = document.getElementById('rLearnerSelect');
+      const current = selectedId || sel.value;
+      sel.innerHTML = '<option value="">Select learner to auto-fill...</option>';
+
+      learners.forEach(l => {
+        const paidCents = getLearnerPaidCents(l.id);
+        const balCents = Math.max(0, (Number(l.termFeeCents) || 0) - paidCents);
+        const opt = document.createElement('option');
+        opt.value = l.id;
+        opt.textContent = `${l.name} (${l.group}) • Bal ${centsToUSD(balCents)}`;
+        sel.appendChild(opt);
+      });
+
+      if (current) sel.value = current;
+    }
+
+    function handleLearnerPick() {
+      const id = document.getElementById('rLearnerSelect').value;
+      if (!id) {
+        syncSlip();
+        return;
+      }
+      const l = learners.find(x => x.id === id);
+      if (!l) return;
+
+      const paidCents = getLearnerPaidCents(l.id);
+      const balCents = Math.max(0, (Number(l.termFeeCents) || 0) - paidCents);
+
+      document.getElementById('rReceivedFrom').value = l.guardian || l.name;
+      if (!document.getElementById('rFor').value.trim()) {
+        document.getElementById('rFor').value = `${l.group} Fees`;
+      }
+      if (balCents > 0) {
+        document.getElementById('rDollars').value = String(Math.floor(balCents / 100));
+        document.getElementById('rCents').value = String(balCents % 100).padStart(2, '0');
+      }
+      document.getElementById('rSumWords').dataset.custom = '';
+      syncSlip();
+    }
+
+    function handleWordsManual() {
+      const el = document.getElementById('rSumWords');
+      el.dataset.custom = el.value.trim() ? '1' : '';
+      renderSlipOnly();
+    }
+
+    function syncSlip() {
+      const dEl = document.getElementById('rDollars');
+      const cEl = document.getElementById('rCents');
+
+      let d = parseInt(dEl.value, 10);
+      if (isNaN(d) || d < 0) d = 0;
+
+      let c = parseInt(cEl.value, 10);
+      if (isNaN(c) || c < 0) c = 0;
+      if (c > 99) {
+        c = 99;
+        cEl.value = '99';
+      }
+
+      const wordsEl = document.getElementById('rSumWords');
+      if (!wordsEl.dataset.custom) {
+        wordsEl.value = buildAmountWords(d, c);
+      }
+
+      renderSlipOnly();
+    }
+
+    function renderSlipOnly() {
+      const dateVal = document.getElementById('rDate').value || getTodayISO();
+      const recNoVal = formatReceiptNumber(document.getElementById('rReceiptNo').value || settings.nextReceiptNo);
+      const fromVal = document.getElementById('rReceivedFrom').value.trim();
+      const forVal = document.getElementById('rFor').value.trim();
+      const sigVal = document.getElementById('rSignature').value.trim();
+
+      let d = parseInt(document.getElementById('rDollars').value, 10);
+      if (isNaN(d) || d < 0) d = 0;
+
+      let c = parseInt(document.getElementById('rCents').value, 10);
+      if (isNaN(c) || c < 0) c = 0;
+      if (c > 99) c = 99;
+
+      const wordsVal = document.getElementById('rSumWords').value.trim() || buildAmountWords(d, c);
+
+      document.getElementById('slipDate').textContent = dateVal;
+      document.getElementById('slipReceiptNo').textContent = recNoVal;
+      document.getElementById('slipReceivedFrom').textContent = fromVal;
+      document.getElementById('slipSumOf').textContent = wordsVal;
+      document.getElementById('slipFor').textContent = forVal;
+      document.getElementById('slipDollars').textContent = d.toLocaleString();
+      document.getElementById('slipCents').textContent = String(c).padStart(2, '0');
+      document.getElementById('slipSignature').textContent = sigVal;
+    }
+
+    function clearReceiptForm() {
+      document.getElementById('receiptForm').reset();
+      document.getElementById('rDate').value = getTodayISO();
+      document.getElementById('rReceiptNo').value = formatReceiptNumber(settings.nextReceiptNo);
+      document.getElementById('rCents').value = '00';
+      document.getElementById('rSumWords').dataset.custom = '';
+      syncSlip();
+    }
+
+    document.getElementById('receiptForm').addEventListener('submit', function (e) {
+      e.preventDefault();
+
+      const receiptNo = formatReceiptNumber(document.getElementById('rReceiptNo').value);
+      const date = document.getElementById('rDate').value || getTodayISO();
+      const learnerId = document.getElementById('rLearnerSelect').value || '';
+      const receivedFrom = document.getElementById('rReceivedFrom').value.trim();
+      const forText = document.getElementById('rFor').value.trim();
+      const signature = document.getElementById('rSignature').value.trim();
+
+      let dollars = parseInt(document.getElementById('rDollars').value, 10);
+      if (isNaN(dollars) || dollars < 0) dollars = 0;
+
+      let cents = parseInt(document.getElementById('rCents').value, 10);
+      if (isNaN(cents) || cents < 0) cents = 0;
+      if (cents > 99) cents = 99;
+
+      const totalCents = dollars * 100 + cents;
+      if (totalCents <= 0) {
+        showToast('Enter an amount above $0.00');
+        return;
+      }
+
+      const sumWords = document.getElementById('rSumWords').value.trim() || buildAmountWords(dollars, cents);
+
+      // Auto-match learner if not explicitly chosen
+      let matchedLearnerId = learnerId;
+      if (!matchedLearnerId) {
+        const lowerFrom = receivedFrom.toLowerCase();
+        const found = learners.find(l =>
+          (l.guardian && lowerFrom.includes(l.guardian.toLowerCase())) ||
+          (l.name && lowerFrom.includes(l.name.toLowerCase()))
+        );
+        if (found) matchedLearnerId = found.id;
+      }
+
+      const entry = {
+        id: 'rec-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
+        receiptNo,
+        date,
+        learnerId: matchedLearnerId,
+        receivedFrom,
+        dollars,
+        cents,
+        totalCents,
+        forText,
+        signature,
+        sumWords
+      };
+
+      receipts.push(entry);
+      writeJSON(STORE.RECEIPTS, receipts);
+
+      // Advance receipt counter sequentially
+      const issuedNum = parseReceiptNumeric(receiptNo);
+      const nextNum = parseReceiptNumeric(settings.nextReceiptNo);
+      if (issuedNum >= nextNum) {
+        settings.nextReceiptNo = formatReceiptNumber(issuedNum + 1);
+        writeJSON(STORE.SETTINGS, settings);
+        updateHeaderNextNumber();
+      }
+
+      showToast(`Saved Receipt No. ${receiptNo}`);
+
+      // Reset inputs for next receipt while slip shows the just-issued receipt
+      document.getElementById('rLearnerSelect').value = '';
+      document.getElementById('rReceiptNo').value = settings.nextReceiptNo;
+      document.getElementById('rReceivedFrom').value = '';
+      document.getElementById('rFor').value = '';
+      document.getElementById('rDollars').value = '';
+      document.getElementById('rCents').value = '00';
+      document.getElementById('rSignature').value = '';
+      document.getElementById('rSumWords').value = '';
+      document.getElementById('rSumWords').dataset.custom = '';
+    });
+
+    function printSlip() {
+      applySchoolHeaderToSlip();
+      renderSlipOnly();
+      window.print();
+    }
+
+    function openReceiptInEditor(id) {
+      const rec = receipts.find(r => r.id === id);
+      if (!rec) return;
+      switchTab('receipt');
+      populateLearnerPicker(rec.learnerId || '');
+      document.getElementById('rLearnerSelect').value = rec.learnerId || '';
+      document.getElementById('rDate').value = rec.date;
+      document.getElementById('rReceiptNo').value = formatReceiptNumber(rec.receiptNo);
+      document.getElementById('rReceivedFrom').value = rec.receivedFrom;
+      document.getElementById('rDollars').value = String(rec.dollars ?? Math.floor((rec.totalCents || 0) / 100));
+      document.getElementById('rCents').value = String(rec.cents ?? ((rec.totalCents || 0) % 100)).padStart(2, '0');
+      document.getElementById('rFor').value = rec.forText;
+      document.getElementById('rSignature').value = rec.signature || '';
+      document.getElementById('rSumWords').value = rec.sumWords || buildAmountWords(rec.dollars, rec.cents);
+      document.getElementById('rSumWords').dataset.custom = '1';
+      renderSlipOnly();
+      showToast(`Loaded Receipt No. ${rec.receiptNo}`);
+    }
+
+    // =========================================================================
+    // 4. LEARNERS & BALANCES
+    // =========================================================================
+    function getLearnerPaidCents(learnerId) {
+      return receipts
+        .filter(r => r.learnerId === learnerId)
+        .reduce((acc, r) => acc + (Math.round(Number(r.totalCents) || 0)), 0);
+    }
+
+    function resetLearnerEditor() {
+      document.getElementById('learnerEditorForm').reset();
+      document.getElementById('lEditId').value = '';
+      document.getElementById('lFeeDollars').value = '120';
+      document.getElementById('learnerCardTitle').textContent = 'Add Learner';
+      document.getElementById('lSubmitBtn').textContent = 'Save Learner';
+    }
+
+    document.getElementById('learnerEditorForm').addEventListener('submit', function (e) {
+      e.preventDefault();
+      const editId = document.getElementById('lEditId').value;
+      const name = document.getElementById('lFullName').value.trim();
+      const group = document.getElementById('lGroup').value;
+      const guardian = document.getElementById('lGuardian').value.trim();
+      const feeFloat = Math.max(0, parseFloat(document.getElementById('lFeeDollars').value) || 0);
+      const termFeeCents = Math.round(feeFloat * 100);
+
+      if (editId) {
+        const idx = learners.findIndex(l => l.id === editId);
+        if (idx !== -1) {
+          learners[idx] = { ...learners[idx], name, group, guardian, termFeeCents };
+          showToast(`Updated ${name}`);
+        }
+      } else {
+        learners.push({
+          id: 'lrn-' + Date.now() + '-' + Math.random().toString(36).slice(2, 5),
+          name,
+          group,
+          guardian,
+          termFeeCents
+        });
+        showToast(`Added ${name}`);
+      }
+
+      writeJSON(STORE.LEARNERS, learners);
+      resetLearnerEditor();
+      renderLearnersList();
+      populateLearnerPicker();
+    });
+
+    function editLearnerItem(id) {
+      const l = learners.find(x => x.id === id);
+      if (!l) return;
+      document.getElementById('lEditId').value = l.id;
+      document.getElementById('lFullName').value = l.name;
+      document.getElementById('lGroup').value = l.group;
+      document.getElementById('lGuardian').value = l.guardian;
+      document.getElementById('lFeeDollars').value = ((Number(l.termFeeCents) || 0) / 100).toFixed(2);
+      document.getElementById('learnerCardTitle').textContent = 'Edit Learner';
+      document.getElementById('lSubmitBtn').textContent = 'Update Learner';
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function deleteLearnerItem(id) {
+      const l = learners.find(x => x.id === id);
+      if (!l) return;
+      learners = learners.filter(x => x.id !== id);
+      writeJSON(STORE.LEARNERS, learners);
+      renderLearnersList();
+      populateLearnerPicker();
+      showToast(`Removed ${l.name}`);
+    }
+
+    function receiveFeeForLearner(id) {
+      const l = learners.find(x => x.id === id);
+      if (!l) return;
+      switchTab('receipt');
+      populateLearnerPicker(l.id);
+      document.getElementById('rLearnerSelect').value = l.id;
+      document.getElementById('rFor').value = `${l.group} Fees`;
+      handleLearnerPick();
+    }
+
+    function renderLearnersList() {
+      const host = document.getElementById('learnersListCards');
+      const q = (document.getElementById('learnerFilterInput')?.value || '').trim().toLowerCase();
+
+      const sorted = [...learners]
+        .sort((a, b) => a.name.localeCompare(b.name))
+        .filter(l => !q ||
+          l.name.toLowerCase().includes(q) ||
+          l.guardian.toLowerCase().includes(q) ||
+          l.group.toLowerCase().includes(q)
+        );
+
+      document.getElementById('learnersCountPill').textContent = `${sorted.length} learner${sorted.length === 1 ? '' : 's'}`;
+
+      if (sorted.length === 0) {
+        host.innerHTML = '<div class="py-6 text-center text-xs text-slate-400">No learners found.</div>';
+        return;
+      }
+
+      host.innerHTML = sorted.map(l => {
+        const feeCents = Math.round(Number(l.termFeeCents) || 0);
+        const paidCents = getLearnerPaidCents(l.id);
+        const balCents = Math.max(0, feeCents - paidCents);
+
+        return `
+          <div class="rounded-xl border border-slate-200 p-3 space-y-2.5">
+            <div class="flex items-start justify-between gap-2">
+              <div class="min-w-0">
+                <div class="font-extrabold text-sm text-slate-900 truncate">${esc(l.name)}</div>
+                <div class="text-xs text-slate-500 truncate">${esc(l.group)} • ${esc(l.guardian)}</div>
+              </div>
+              <span class="px-2 py-0.5 rounded-md text-[11px] font-bold ${balCents === 0 ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-900'} shrink-0">
+                ${balCents === 0 ? 'Paid' : 'Bal ' + centsToUSD(balCents)}
+              </span>
+            </div>
+
+            <div class="grid grid-cols-3 gap-2 bg-slate-50 rounded-xl p-2 text-center">
+              <div>
+                <div class="text-[10px] font-bold text-slate-400 uppercase">Term Fee</div>
+                <div class="text-xs font-extrabold text-slate-800">${centsToUSD(feeCents)}</div>
+              </div>
+              <div>
+                <div class="text-[10px] font-bold text-slate-400 uppercase">Paid</div>
+                <div class="text-xs font-extrabold text-emerald-700">${centsToUSD(paidCents)}</div>
+              </div>
+              <div>
+                <div class="text-[10px] font-bold text-slate-400 uppercase">Balance</div>
+                <div class="text-xs font-extrabold text-[#c62828]">${centsToUSD(balCents)}</div>
+              </div>
+            </div>
+
+            <div class="flex items-center gap-2">
+              <button type="button" onclick="receiveFeeForLearner('${l.id}')"
+                class="flex-1 py-2 px-3 rounded-xl bg-[#3c1b4c] active:bg-[#271032] text-white text-xs font-bold">
+                Receive Fee
+              </button>
+              <button type="button" onclick="editLearnerItem('${l.id}')"
+                class="py-2 px-3 rounded-xl bg-slate-100 active:bg-slate-200 text-slate-700 text-xs font-bold">
+                Edit
+              </button>
+              <button type="button" onclick="deleteLearnerItem('${l.id}')"
+                class="py-2 px-2.5 rounded-xl bg-rose-50 active:bg-rose-100 text-rose-700 text-xs font-bold">
+                Del
+              </button>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    // =========================================================================
+    // 5. ORDERED RECEIPTS REGISTER & EXPORTS
+    // =========================================================================
+    function getFilteredOrderedReceipts() {
+      const q = (document.getElementById('registerSearchInput')?.value || '').trim().toLowerCase();
+      return getOrderedReceipts(false).filter(r => !q ||
+        String(r.receiptNo).toLowerCase().includes(q) ||
+        String(r.receivedFrom).toLowerCase().includes(q) ||
+        String(r.forText).toLowerCase().includes(q) ||
+        String(r.date).toLowerCase().includes(q)
+      );
+    }
+
+    function deleteReceiptItem(id) {
+      const rec = receipts.find(r => r.id === id);
+      if (!rec) return;
+      receipts = receipts.filter(r => r.id !== id);
+      writeJSON(STORE.RECEIPTS, receipts);
+      renderRegisterList();
+      showToast(`Deleted Receipt No. ${rec.receiptNo}`);
+    }
+
+    function renderRegisterList() {
+      const host = document.getElementById('registerCardsList');
+      const list = getFilteredOrderedReceipts();
+
+      const totalCentsSum = list.reduce((sum, r) => sum + (Math.round(Number(r.totalCents) || 0)), 0);
+      document.getElementById('registerRunningTotal').textContent = centsToUSD(totalCentsSum);
+      document.getElementById('registerCountBadge').textContent = String(list.length);
+
+      if (list.length === 0) {
+        host.innerHTML = '<div class="bg-white rounded-2xl border border-slate-200 py-8 text-center text-xs text-slate-400">No receipts in register.</div>';
+        return;
+      }
+
+      host.innerHTML = list.map(r => {
+        const amtCents = Math.round(Number(r.totalCents) || 0);
+        return `
+          <div class="bg-white rounded-2xl border border-slate-200/90 p-3.5 shadow-xs space-y-2">
+            <div class="flex items-start justify-between gap-2">
+              <div class="min-w-0">
+                <div class="flex items-center gap-2">
+                  <span class="text-sm font-black text-[#c62828]">No. ${esc(formatReceiptNumber(r.receiptNo))}</span>
+                  <span class="text-xs font-semibold text-slate-500">${esc(r.date)}</span>
+                </div>
+                <div class="text-sm font-bold text-slate-900 truncate mt-0.5">${esc(r.receivedFrom)}</div>
+                <div class="text-xs text-slate-600 truncate">For: ${esc(r.forText)}</div>
+              </div>
+              <div class="text-base font-black text-[#3c1b4c] shrink-0">${centsToUSD(amtCents)}</div>
+            </div>
+
+            <div class="flex items-center justify-between pt-1 border-t border-slate-100">
+              <span class="text-[11px] font-semibold text-slate-500">Sig: ${esc(r.signature || '—')}</span>
+              <div class="flex items-center gap-1.5">
+                <button type="button" onclick="openReceiptInEditor('${r.id}')"
+                  class="px-3 py-1 rounded-lg bg-purple-50 active:bg-purple-100 text-[#3c1b4c] text-xs font-bold">
+                  View / Print
+                </button>
+                <button type="button" onclick="deleteReceiptItem('${r.id}')"
+                  class="px-2.5 py-1 rounded-lg bg-rose-50 active:bg-rose-100 text-rose-700 text-xs font-bold">
+                  Delete
+                </button>
+              </div>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function exportCSV() {
+      const list = getOrderedReceipts(true);
+      const header = ['Receipt No', 'Date', 'Received From', 'For', 'Dollars', 'Cents', 'Total USD', 'Signature', 'The Sum of'];
+      const rows = list.map(r => {
+        const totalCents = Math.round(Number(r.totalCents) || 0);
+        const d = r.dollars ?? Math.floor(totalCents / 100);
+        const c = r.cents ?? (totalCents % 100);
+        return [
+          formatReceiptNumber(r.receiptNo),
+          r.date,
+          r.receivedFrom,
+          r.forText,
+          d,
+          String(c).padStart(2, '0'),
+          (totalCents / 100).toFixed(2),
+          r.signature || '',
+          r.sumWords || ''
+        ];
+      });
+
+      const csv = [header, ...rows]
+        .map(row => row.map(cell => `"${String(cell ?? '').replace(/"/g, '""')}"`).join(','))
+        .join('\n');
+
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `tiny-toes-receipts-${getTodayISO()}.csv`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast('CSV exported');
+    }
+
+    function exportJSON() {
+      const payload = {
+        exportedAt: new Date().toISOString(),
+        settings,
+        learners,
+        receipts: getOrderedReceipts(true)
+      };
+      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `tiny-toes-backup-${getTodayISO()}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast('Backup saved');
+    }
+
+    function importBackupJSON(ev) {
+      const file = ev.target.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = function () {
+        try {
+          const data = JSON.parse(String(reader.result || '{}'));
+          if (data.settings) {
+            settings = { ...defaultSettings(), ...data.settings };
+            writeJSON(STORE.SETTINGS, settings);
+          }
+          if (Array.isArray(data.learners)) {
+            learners = data.learners;
+            writeJSON(STORE.LEARNERS, learners);
+          }
+          if (Array.isArray(data.receipts)) {
+            receipts = data.receipts;
+            writeJSON(STORE.RECEIPTS, receipts);
+          }
+          updateHeaderNextNumber();
+          applySchoolHeaderToSlip();
+          populateLearnerPicker();
+          syncSlip();
+          showToast('Backup restored');
+        } catch (err) {
+          showToast('Invalid backup file');
+        }
+      };
+      reader.readAsText(file);
+      ev.target.value = '';
+    }
+
+    function resetSampleBook() {
+      settings = defaultSettings();
+      learners = defaultLearners();
+      receipts = defaultReceipts();
+      writeJSON(STORE.SETTINGS, settings);
+      writeJSON(STORE.LEARNERS, learners);
+      writeJSON(STORE.RECEIPTS, receipts);
+      updateHeaderNextNumber();
+      applySchoolHeaderToSlip();
+      populateLearnerPicker();
+      document.getElementById('rReceiptNo').value = settings.nextReceiptNo;
+      syncSlip();
+      renderLearnersList();
+      renderRegisterList();
+      showToast('Sample data restored');
+    }
+
+    // =========================================================================
+    // 6. SETTINGS & ESCAPING
+    // =========================================================================
+    function hydrateSettingsForm() {
+      document.getElementById('sSchoolName').value = settings.schoolName;
+      document.getElementById('sTagline').value = settings.tagline;
+      document.getElementById('sAddress1').value = settings.address1;
+      document.getElementById('sAddress2').value = settings.address2;
+      document.getElementById('sPhone').value = settings.phone;
+      document.getElementById('sEmail').value = settings.email;
+      document.getElementById('sNextNo').value = formatReceiptNumber(settings.nextReceiptNo);
+    }
+
+    document.getElementById('settingsForm').addEventListener('submit', function (e) {
+      e.preventDefault();
+      settings = {
+        schoolName: document.getElementById('sSchoolName').value.trim() || 'Tiny Toes Daycare & Pre-School',
+        tagline: document.getElementById('sTagline').value.trim() || '"Where Little Minds Grow"',
+        address1: document.getElementById('sAddress1').value.trim() || 'Amalinda Road',
+        address2: document.getElementById('sAddress2').value.trim() || 'Stoneridge Park,Harare',
+        phone: document.getElementById('sPhone').value.trim() || '+263 784 833 673',
+        email: document.getElementById('sEmail').value.trim() || 'efc263@gmail.com',
+        nextReceiptNo: formatReceiptNumber(document.getElementById('sNextNo').value)
+      };
+      writeJSON(STORE.SETTINGS, settings);
+      updateHeaderNextNumber();
+      applySchoolHeaderToSlip();
+      document.getElementById('rReceiptNo').value = settings.nextReceiptNo;
+      syncSlip();
+      showToast('Settings saved');
+    });
+
+    function esc(s) {
+      return String(s ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function escAttr(s) {
+      return esc(s);
+    }
+
+    (function bootstrap() {
+      mountEmblems();
+      renderPresets();
+      updateHeaderNextNumber();
+      applySchoolHeaderToSlip();
+
+      document.getElementById('rDate').value = getTodayISO();
+      document.getElementById('rReceiptNo').value = settings.nextReceiptNo;
+      document.getElementById('rCents').value = '00';
+
+      populateLearnerPicker();
+      switchTab('receipt');
+    })();
+  </script>
+</body>
+</html>
