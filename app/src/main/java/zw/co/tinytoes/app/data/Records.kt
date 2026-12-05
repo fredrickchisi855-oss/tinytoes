@@ -1,6 +1,7 @@
 package zw.co.tinytoes.app.data
 
 import androidx.room.*
+import androidx.room.migration.Migration
 
 @Entity(tableName = "learners")
 data class Learner(
