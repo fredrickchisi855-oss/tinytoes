@@ -166,7 +166,7 @@ private fun TinyToesApp(db: TinyToesDatabase, host: MainActivity) {
                                     Presets.forEach { (label, value) ->
                                         AssistChip(onClick = {
                                             dollars = (value / 100).toString(); cents = (value % 100).toString().padStart(2, '0')
-                                            purpose = label; sumWords = amountWords(value / 100, (value % 100).toInt())
+                                            purpose = label; sumWords = amountWords((value / 100).toInt(), (value % 100).toInt())
                                         }, label = { Text(label) })
                                     }
                                 }
