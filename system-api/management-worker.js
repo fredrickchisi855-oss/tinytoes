@@ -35,6 +35,10 @@ export default {async fetch(req,env){
    await audit(env,u,u.branch_id,"user.login","session",null,{});delete u.password_hash;return send({ok:true,user:u},200,{"Set-Cookie":setCookie(t)})
   }
   if(path==="/api/logout"&&req.method==="POST"){const t=cookie(req);if(t)await env.DB.prepare("DELETE FROM sessions WHERE token_hash=?").bind(await sha(t)).run();return send({ok:true},200,{"Set-Cookie":setCookie("",0)})}
+  if(path==="/api/public/branches"&&req.method==="GET"){
+   const r=await env.DB.prepare("SELECT id,name FROM branches WHERE status='active' ORDER BY name").all();
+   return send({branches:r.results});
+  }
   const u=await userFor(req,env);
   if(path==="/api/me"&&req.method==="GET")return u?send({user:u}):send({error:"Authentication required"},401);
   if(path==="/api/branches"&&req.method==="GET"){
@@ -133,7 +137,7 @@ export default {async fetch(req,env){
   }
   if(path==="/api/learners"&&req.method==="GET"){
    if(!u)return send({error:"Authentication required"},401);
-   if(!["owner","administrator","branch_manager","accountant"].includes(u.role))return send({error:"Not authorized"},403);
+   if(!["owner","administrator","branch_manager","accountant","cashier"].includes(u.role))return send({error:"Not authorized"},403);
    const sql="SELECT l.id,l.branch_id,l.full_name,l.date_of_birth,l.guardian_name,l.guardian_phone,l.class_name,l.enrollment_date,l.status,l.notes,l.created_at,l.updated_at,b.name AS branch_name FROM learners l LEFT JOIN branches b ON b.id=l.branch_id";
    const r=(u.role==="owner"||u.role==="administrator")?await env.DB.prepare(sql+" ORDER BY l.full_name").all():await env.DB.prepare(sql+" WHERE l.branch_id=? ORDER BY l.full_name").bind(u.branch_id).all();
    return send({learners:r.results});
