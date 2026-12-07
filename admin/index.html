@@ -157,6 +157,51 @@ body{background:#f6f3f8}
 .pro-signout{width:100%;margin-top:4px}
 #mobileNav{padding-bottom:calc(9px + env(safe-area-inset-bottom))}
 
+
+/* Native-feeling mobile behaviour and fixed app chrome */
+:root{font-family:Roboto,"Noto Sans",Arial,sans-serif;font-synthesis:none;text-rendering:optimizeLegibility;-webkit-font-smoothing:antialiased}
+html{min-height:100%;background:#f6f3f8;scroll-behavior:smooth;overscroll-behavior-y:contain}
+body{min-height:100%;margin:0;font-family:Roboto,"Noto Sans",Arial,sans-serif;background:#f6f3f8;color:#29232d;-webkit-tap-highlight-color:transparent;overscroll-behavior-y:contain}
+button,input,select,textarea{font-family:inherit}
+#app.shell{min-height:100dvh;padding-bottom:calc(76px + env(safe-area-inset-bottom));background:#f6f3f8}
+#app .pro-topbar{position:sticky;position:-webkit-sticky;top:0;z-index:50;padding:calc(11px + env(safe-area-inset-top)) 18px 11px;min-height:64px;background:rgba(255,255,255,.97);border-bottom:1px solid #e9e4eb;box-shadow:0 2px 7px rgba(35,20,42,.045);backdrop-filter:saturate(150%) blur(12px);-webkit-backdrop-filter:saturate(150%) blur(12px)}
+.pro-suite{font-family:Roboto,"Noto Sans",Arial,sans-serif;font-size:14px;line-height:1.2;font-weight:700;letter-spacing:.055em;color:#392344}
+.pro-date{font-size:11px;line-height:1.35;letter-spacing:.015em;font-weight:400;color:#77717d;margin-top:4px}
+.pro-account-mark{width:36px;height:36px;border-radius:11px;font-size:18px}
+#app .main{padding-top:16px}
+#overviewPage .pro-welcome h1{font-size:25px;line-height:1.25;font-weight:700;letter-spacing:-.025em;color:#2c2430}
+.pro-eyebrow{font-size:10px;line-height:1.35;font-weight:700;letter-spacing:.075em;color:#817687}
+.pro-welcome p,.pro-card-heading p{font-size:13px;line-height:1.45;font-weight:400;color:#77717d}
+.pro-section-head h2,.pro-card-heading h2,.pro-health h2{font-size:16px;line-height:1.35;font-weight:650;letter-spacing:-.01em}
+.pro-metric-top{font-size:12px;font-weight:500;color:#716b76}
+.pro-metric>strong{font-size:25px;font-weight:700;letter-spacing:-.025em}
+.pro-metric>small,.pro-shortcut small,.pro-empty-chart p{font-size:11px;line-height:1.4;font-weight:400;color:#79737e}
+.pro-shortcut strong{font-size:12px;font-weight:600;letter-spacing:0}
+.pro-live,.pro-role,.pro-health-badge{font-weight:600;letter-spacing:0}
+#mobileNav{padding:7px 7px calc(7px + env(safe-area-inset-bottom));min-height:62px}
+#mobileNav .nav{min-height:48px;font-family:inherit;font-size:11px;font-weight:500;letter-spacing:0;touch-action:manipulation}
+#mobileNav .nav:before{font-size:19px}
+button,.btn,.nav{touch-action:manipulation;-webkit-user-select:none;user-select:none}
+button:active,.btn:active,.nav:active{transform:scale(.98)}
+input,select,textarea{font-size:16px}
+#branchesPage,#modulePage,#moreAccount,#overviewPage{scroll-margin-top:78px}
+#branchesPage .heading h1,#modulePage .heading h1{font-weight:700;letter-spacing:-.025em}
+#branchesPage .muted,#modulePage .muted{line-height:1.45}
+@media(max-width:560px){
+ html,body{width:100%;overflow-x:hidden}
+ #app.shell{width:100%;max-width:none;margin:0;padding-bottom:calc(70px + env(safe-area-inset-bottom))}
+ #app .pro-topbar{padding-left:17px;padding-right:17px}
+ #app .main{padding:15px 14px 22px}
+ #mobileNav{left:0;right:0;transform:none;width:100%;max-width:none;border-radius:0;box-shadow:0 -3px 12px rgba(35,20,42,.055)}
+ .pro-metric{min-height:108px;padding:13px}
+ .pro-card{padding:14px}
+ .pro-health{padding:15px}
+}
+@media(prefers-reduced-motion:no-preference){
+ #overviewPage,#branchesPage,#modulePage,#moreAccount{animation:tinyToesPageIn .16s ease-out}
+}
+@keyframes tinyToesPageIn{from{opacity:.82;transform:translateY(3px)}to{opacity:1;transform:translateY(0)}}
+
 </style></head><body>
 <div id="auth" class="auth"><div class="brand" style="color:var(--plum);font-size:18px">TINY TOES <small style="color:#76677d">DAYCARE & PRE-SCHOOL</small></div><h1 id="authTitle" style="margin-top:25px">Administrator sign in</h1><p class="muted" id="authDesc">Sign in to manage your preschool branches remotely.</p>
 <div id="setupNotice" class="notice hidden">First-time setup: create the owner account. This can only be completed once. Keep your setup key private.</div>
