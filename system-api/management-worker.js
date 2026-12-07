@@ -110,7 +110,7 @@ export default {async fetch(req,env){
    if(!u||!["owner","administrator","branch_manager","accountant"].includes(u.role))return send({error:"Not authorized"},403);
    const date=new URL(req.url).searchParams.get("date")||new Date().toISOString().slice(0,10);
    let branchId=new URL(req.url).searchParams.get("branch_id")||u.branch_id;
-   if(!/^\\d{4}-\\d{2}-\\d{2}$/.test(date))return send({error:"Use a valid attendance date"},400);
+   if(!/^[0-9]{4}-\\d{2}-\\d{2}$/.test(date))return send({error:"Use a valid attendance date"},400);
    if(u.role==="branch_manager")branchId=u.branch_id;
    if(!branchId)return send({error:"Select a branch"},400);
    const branch=await env.DB.prepare("SELECT id FROM branches WHERE id=?").bind(branchId).first();if(!branch)return send({error:"Branch not found"},404);
@@ -120,7 +120,7 @@ export default {async fetch(req,env){
   if(path==="/api/attendance"&&req.method==="POST"){
    if(!u||!["owner","administrator","branch_manager"].includes(u.role))return send({error:"Not authorized"},403);
    const x=await req.json(),date=String(x.date||""),branchId=u.role==="branch_manager"?u.branch_id:String(x.branch_id||"");
-   if(!/^\\d{4}-\\d{2}-\\d{2}$/.test(date)||!branchId||!Array.isArray(x.records)||!x.records.length||x.records.length>500)return send({error:"A valid date, branch and 1–500 attendance records are required"},400);
+   if(!/^[0-9]{4}-\\d{2}-\\d{2}$/.test(date)||!branchId||!Array.isArray(x.records)||!x.records.length||x.records.length>500)return send({error:"A valid date, branch and 1–500 attendance records are required"},400);
    const branch=await env.DB.prepare("SELECT id FROM branches WHERE id=? AND status='active'").bind(branchId).first();if(!branch)return send({error:"Selected branch is unavailable"},400);
    const allowed=new Set(["present","absent","late","excused"]),ids=[...new Set(x.records.map(v=>String(v.learner_id||"")))];
    if(ids.length!==x.records.length)return send({error:"Duplicate learner in attendance submission"},400);
@@ -193,6 +193,12 @@ export default {async fetch(req,env){
     if(type!=="settings"&&!branchId){skipped.push({op_id:opId,error:"Branch is required"});continue}
     if(!admins.includes(u.role)&&branchId!==String(u.branch_id||"")){skipped.push({op_id:opId,error:"You can only sync your assigned branch"});continue}
     if(branchId){const br=await env.DB.prepare("SELECT id FROM branches WHERE id=? AND status='active'").bind(branchId).first();if(!br){skipped.push({op_id:opId,error:"Branch is unavailable"});continue}}
+    if(type==="attendance"&&action==="upsert"){
+     const learnerId=String(data.learnerId||data.learner_id||""),date=String(data.date||""),status=String(data.status||"").toLowerCase();
+     if(!learnerId||!new RegExp("^[0-9]{4}-[0-9]{2}-[0-9]{2}$").test(date)||!["present","absent","late","excused"].includes(status)){skipped.push({op_id:opId,error:"Attendance needs a valid learner, date and status"});continue}
+     const learner=await env.DB.prepare("SELECT id FROM learners WHERE id=? AND branch_id=? AND status='active'").bind(learnerId,branchId).first();
+     if(!learner){skipped.push({op_id:opId,error:"Sync the learner before syncing attendance"});continue}
+    }
     if(await env.DB.prepare("SELECT id FROM app_record_versions WHERE op_id=?").bind(opId).first()){duplicates++;continue}
     const old=await env.DB.prepare("SELECT data_json,revision FROM app_records WHERE entity_type=? AND record_id=?").bind(type,recordId).first();
     const oldData=old?JSON.parse(old.data_json||"{}"):{},merged={...oldData,...data},now=new Date().toISOString(),revision=(old?.revision||0)+1;
@@ -207,11 +213,22 @@ export default {async fetch(req,env){
     }
     if(action==="upsert"&&type==="attendance"){
      const learnerId=String(merged.learnerId||merged.learner_id||""),date=String(merged.date||""),status=String(merged.status||"").toLowerCase();
-     if(learnerId&&/^\\d{4}-\\d{2}-\\d{2}$/.test(date)&&["present","absent","late","excused"].includes(status))await env.DB.prepare("INSERT INTO attendance (id,branch_id,learner_id,attendance_date,status,notes,recorded_by,created_at) VALUES (?,?,?,?,?,?,?,?) ON CONFLICT(learner_id,attendance_date) DO UPDATE SET status=excluded.status,notes=excluded.notes,recorded_by=excluded.recorded_by").bind(recordId,branchId,learnerId,date,status,merged.note||merged.notes||null,u.id,now).run();
+     await env.DB.prepare("INSERT INTO attendance (id,branch_id,learner_id,attendance_date,status,notes,recorded_by,created_at) VALUES (?,?,?,?,?,?,?,?) ON CONFLICT(learner_id,attendance_date) DO UPDATE SET status=excluded.status,notes=excluded.notes,recorded_by=excluded.recorded_by").bind(recordId,branchId,learnerId,date,status,merged.note||merged.notes||null,u.id,now).run();
     }
     if(action==="upsert"&&type==="receipt"){
-     const receiptNo=String(merged.receiptNo||merged.receipt_number||""),amount=Math.max(0,Math.round(Number(merged.totalCents||merged.amount_minor||0)));
-     if(receiptNo&&amount>0)await env.DB.prepare("INSERT OR IGNORE INTO receipts (id,branch_id,learner_id,payment_id,receipt_number,amount_minor,currency,fee_type,issued_at,issued_by) VALUES (?,?,?,?,?,?,?,?,?,?)").bind(recordId,branchId,merged.learnerId||null,null,receiptNo,amount,"USD",merged.forText||"School Fees",(merged.date||now.slice(0,10))+"T12:00:00.000Z",u.id).run();
+     const receiptNo=String(merged.receiptNo||merged.receipt_number||"").trim(),amount=Math.max(0,Math.round(Number(merged.totalCents||merged.amount_minor||0)));
+     if(receiptNo&&amount>0){
+      const issuedAt=(merged.date||now.slice(0,10))+"T12:00:00.000Z";
+      let learnerId=String(merged.learnerId||"")||null,paymentId=null;
+      if(learnerId){
+       const learner=await env.DB.prepare("SELECT id FROM learners WHERE id=? AND branch_id=?").bind(learnerId,branchId).first();
+       if(learner){
+        paymentId="pay-"+recordId;
+        await env.DB.prepare("INSERT OR IGNORE INTO payments (id,branch_id,learner_id,amount_minor,currency,payment_method,reference,paid_at,recorded_by) VALUES (?,?,?,?,?,?,?,?,?)").bind(paymentId,branchId,learnerId,amount,"USD",merged.paymentMethod||"Cash",receiptNo,issuedAt,u.id).run();
+       }else learnerId=null;
+      }
+      await env.DB.prepare("INSERT OR IGNORE INTO receipts (id,branch_id,learner_id,payment_id,receipt_number,amount_minor,currency,fee_type,issued_at,issued_by) VALUES (?,?,?,?,?,?,?,?,?,?)").bind(recordId,branchId,learnerId,paymentId,receiptNo,amount,"USD",merged.forText||"School Fees",issuedAt,u.id).run();
+     }
     }
     await audit(env,u,branchId||null,"sync."+action,type,recordId,{op_id:opId,revision});accepted++;
    }
