@@ -306,7 +306,8 @@ $("refreshStaff").onclick=loadTeam;$("refreshUsers").onclick=loadTeam;
 
 
 let attendanceRecords=[];
-function attendanceDateValue(){return $("attendanceDate").value||new Date().toISOString().slice(0,10)}
+function localToday(){const d=new Date();return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")}
+function attendanceDateValue(){return $("attendanceDate").value||localToday()}
 async function loadAttendance(){
  const date=attendanceDateValue(),branchId=$("attendanceBranch").value;
  if(!branchId){$("attendanceRows").innerHTML='<tr><td colspan="4">Select a branch first.</td></tr>';return}
@@ -316,16 +317,16 @@ async function loadAttendance(){
 }
 function renderAttendance(){
  const body=$("attendanceRows");body.innerHTML="";
- attendanceRecords.forEach((v,i)=>{const tr=document.createElement("tr");
+ const canEditAttendance=me&&["owner","administrator","branch_manager"].includes(me.role);$("saveAttendance").classList.toggle("hidden",!canEditAttendance);attendanceRecords.forEach((v,i)=>{const tr=document.createElement("tr");
  const name=document.createElement("td");name.textContent=v.full_name;tr.appendChild(name);
  const cls=document.createElement("td");cls.textContent=v.class_name||"—";tr.appendChild(cls);
  const statusCell=document.createElement("td"),sel=document.createElement("select");sel.dataset.index=i;
- [["","Not marked"],["present","Present"],["absent","Absent"],["late","Late"],["excused","Excused"]].forEach(([value,label])=>{const o=document.createElement("option");o.value=value;o.textContent=label;sel.appendChild(o)});sel.value=v.attendance_status||"";statusCell.appendChild(sel);tr.appendChild(statusCell);
- const noteCell=document.createElement("td"),note=document.createElement("input");note.placeholder="Optional";note.value=v.attendance_notes||"";note.dataset.index=i;note.setAttribute("aria-label","Attendance note for "+v.full_name);noteCell.appendChild(note);tr.appendChild(noteCell);body.appendChild(tr)});
+ [["","Not marked"],["present","Present"],["absent","Absent"],["late","Late"],["excused","Excused"]].forEach(([value,label])=>{const o=document.createElement("option");o.value=value;o.textContent=label;sel.appendChild(o)});sel.value=v.attendance_status||"";sel.disabled=!canEditAttendance;statusCell.appendChild(sel);tr.appendChild(statusCell);
+ const noteCell=document.createElement("td"),note=document.createElement("input");note.placeholder="Optional";note.value=v.attendance_notes||"";note.dataset.index=i;note.setAttribute("aria-label","Attendance note for "+v.full_name);note.disabled=!canEditAttendance;noteCell.appendChild(note);tr.appendChild(noteCell);body.appendChild(tr)});
  $("attendanceSummary").textContent=attendanceRecords.length+" active learners · "+attendanceRecords.filter(v=>v.attendance_status).length+" marked";
 }
 $("refreshAttendance").onclick=loadAttendance;
-$("attendanceDate").value=new Date().toISOString().slice(0,10);
+$("attendanceDate").value=localToday();
 $("attendanceBranch").onchange=loadAttendance;$("attendanceDate").onchange=loadAttendance;
 $("saveAttendance").onclick=async()=>{const btn=$("saveAttendance"),branchId=$("attendanceBranch").value;btn.disabled=true;try{
  const rows=[...$("attendanceRows").querySelectorAll("tr")];const records=attendanceRecords.map((v,i)=>{const tr=rows[i],sel=tr?.querySelector("select"),note=tr?.querySelector("input");return {learner_id:v.learner_id,status:sel?.value||"",notes:note?.value.trim()||null}}).filter(v=>v.status);
