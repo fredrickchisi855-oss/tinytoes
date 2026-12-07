@@ -4744,7 +4744,7 @@
     });
   }
   window.setInterval(function(){if(currentUser&&navigator.onLine)syncNow()},30000);
-  lastSnapshot=snapshot();renderLoginScreen();
+  lastSnapshot=snapshot();renderLoginScreen();notifyServiceWorkerQueue();
 })();
 </script>
 </body>
