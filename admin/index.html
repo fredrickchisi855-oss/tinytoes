@@ -140,6 +140,23 @@ body{background:#f6f3f8}
 #mobileNav [data-page="overview"]:before{content:"⌂"}#mobileNav [data-page="branches"]:before{content:"▦"}#mobileNav [data-page="learners"]:before{content:"♙"}#mobileNav [data-page="finance"]:before{content:"＄"}#mobileNav [data-page="more"]:before{content:"⋯"}
 @media(min-width:761px){#app.shell{max-width:560px;padding-bottom:92px}#app .layout{display:block}#mobileNav{display:grid}}
 
+
+/* Clean replacement shell: no legacy Tiny Toes header or duplicate sidebar */
+#app.shell{max-width:560px;margin:0 auto;padding:0 0 calc(88px + env(safe-area-inset-bottom));background:#f6f3f8;min-height:100vh}
+#app .pro-topbar{display:flex;align-items:center;justify-content:space-between;background:#fff;padding:17px 18px 14px;border:0;border-bottom:1px solid #eee7f1;box-shadow:none}
+.pro-suite{font-size:13px;font-weight:850;letter-spacing:.13em;color:#3b1b4a}
+.pro-date{font-size:10px;letter-spacing:.045em;color:#8b8092;margin-top:5px}
+.pro-account-mark{display:grid;place-items:center;width:38px;height:38px;border-radius:12px;background:#f1eaf5;color:#54216b;font-size:19px}
+#app .layout{display:block;margin:0}#app .side,#app .footer{display:none!important}#app .main{padding:17px 14px 24px}
+#overviewPage .pro-welcome h1{font-size:27px}
+#branchesPage .heading h1,#modulePage .heading h1{font-size:23px;color:#30163d}
+#branchesPage .panel,#modulePage .panel{border:1px solid #eee7f2;border-radius:16px;box-shadow:0 4px 16px #29163208;padding:15px}
+#branchesPage input,#branchesPage select,#branchesPage textarea{border-radius:10px}
+#branchesPage .btn,#modulePage .btn{border-radius:11px}
+.pro-account-name{font-size:17px;font-weight:800;color:#30163d}.pro-account-role{font-size:12px;color:#8a7e91;text-transform:capitalize;margin:5px 0 17px}
+.pro-signout{width:100%;margin-top:4px}
+#mobileNav{padding-bottom:calc(9px + env(safe-area-inset-bottom))}
+
 </style></head><body>
 <div id="auth" class="auth"><div class="brand" style="color:var(--plum);font-size:18px">TINY TOES <small style="color:#76677d">DAYCARE & PRE-SCHOOL</small></div><h1 id="authTitle" style="margin-top:25px">Administrator sign in</h1><p class="muted" id="authDesc">Sign in to manage your preschool branches remotely.</p>
 <div id="setupNotice" class="notice hidden">First-time setup: create the owner account. This can only be completed once. Keep your setup key private.</div>
@@ -150,10 +167,9 @@ body{background:#f6f3f8}
 <div class="field"><label>Password</label><input id="password" type="password" autocomplete="current-password"></div>
 <button class="btn" id="authButton" style="width:100%">Sign in</button><button class="nav" id="setupToggle" type="button" style="width:100%;text-align:center;margin-top:8px">First-time owner setup</button><div id="authMessage" class="message" role="status"></div>
 <p class="muted" style="margin-top:18px;font-size:12px">Secure owner and branch administration. Access is restricted by your account role.</p></div>
-<div id="app" class="shell hidden"><header class="top"><div class="brand">TINY TOES <small>DAYCARE & PRE-SCHOOL · MANAGEMENT</small></div><div class="row"><span id="userPill" class="pill"></span><button class="btn secondary" id="logout">Sign out</button></div></header>
-<div class="layout"><aside class="side"><button class="nav active" data-page="overview">Overview</button><button class="nav" data-page="branches">Branches</button></aside>
-<main class="main"><section id="overviewPage" class="pro-dashboard">
-<div class="pro-welcome"><div class="pro-welcome-copy"><div class="pro-eyebrow">PRESCHOOL MANAGEMENT</div><h1>Good morning, <span id="welcomeName">Owner</span>!</h1><p>Your preschool at a glance.</p></div><span class="pro-live"><i></i> Online</span></div>
+<div id="app" class="shell hidden"><header class="pro-topbar"><div><div class="pro-suite">MANAGEMENT SUITE</div><div class="pro-date" id="dashboardDate">PRESCHOOL MANAGEMENT</div></div><span class="pro-account-mark" aria-hidden="true">✿</span></header>
+<div class="layout"><main class="main"><section id="overviewPage" class="pro-dashboard">
+<div class="pro-welcome"><div class="pro-welcome-copy"><div class="pro-eyebrow">PRESCHOOL MANAGEMENT</div><h1>Good morning!</h1><p>Your preschool at a glance.</p></div><span class="pro-live"><i></i> Online</span></div>
 <div class="pro-branch-filter"><span class="pro-filter-icon">▦</span><div><small>MANAGEMENT VIEW</small><strong>All branches</strong></div><span class="pro-chevron">⌄</span></div>
 <div class="pro-section-head"><h2>Executive overview</h2><span class="pro-role" id="roleCount">Owner</span></div>
 <div class="pro-metrics">
@@ -171,7 +187,7 @@ body{background:#f6f3f8}
 <div class="panel"><div class="row" style="justify-content:space-between;margin-bottom:12px"><b>Registered branches</b><button class="btn secondary" id="refreshBranches">Refresh</button></div><div class="tablewrap"><table><thead><tr><th>Branch</th><th>Address</th><th>Phone</th><th>Status</th></tr></thead><tbody id="branchRows"><tr><td colspan="4" class="muted">Loading branches…</td></tr></tbody></table></div></div></section><section id="modulePage" class="hidden">
 <div class="heading"><h1 id="moduleTitle">Management</h1><div class="muted">Tiny Toes management workspace.</div></div>
 <div class="panel"><div class="moduleIcon">✦</div><h2 id="moduleHeading">Module</h2><p class="muted" id="moduleDescription"></p><span class="status off">Not connected yet</span><p class="muted" style="font-size:12px;margin-top:12px">This section is a layout placeholder. It will only be enabled after its database and workflows are implemented and tested.</p></div>
-</section></main></div><div class="footer">Tiny Toes · Central management dashboard</div><nav id="mobileNav" aria-label="Main navigation">
+</section><section id="moreAccount" class="hidden"><div class="pro-section-head"><h2>Account</h2></div><div class="pro-card"><div class="pro-account-name" id="accountName">Owner</div><div class="pro-account-role" id="accountRole">Owner</div><button class="btn secondary pro-signout" id="logout">Sign out of Tiny Toes</button></div></section></main></div><nav id="mobileNav" aria-label="Main navigation">
 <button class="nav active" data-page="overview" type="button">Home</button>
 <button class="nav" data-page="branches" type="button">Branches</button>
 <button class="nav" data-page="learners" type="button">Learners</button>
@@ -183,7 +199,7 @@ const API="https://tinytoes-management-api.tinytoes-preschool.workers.dev";
 const $=id=>document.getElementById(id);let me=null,setupMode=false;
 async function api(path,options={}){const r=await fetch(API+path,{credentials:"include",...options,headers:{"Content-Type":"application/json",...(options.headers||{})}});let data={};try{data=await r.json()}catch{}if(!r.ok)throw new Error((data.error||"Request failed ("+r.status+")")+(data.detail?" — "+data.detail:""));return data}
 function message(id,text,ok=false){$(id).textContent=text;$(id).className="message"+(ok?" ok":"")}
-function showApp(user){me=user;$("auth").classList.add("hidden");$("app").classList.remove("hidden");$("userPill").textContent=user.full_name+" · "+user.role.replace("_"," ");$("roleCount").textContent=user.role.replace("_"," ");$("welcomeName").textContent=(user.full_name||"Owner").split(" ")[0];loadBranches()}
+function showApp(user){me=user;$("auth").classList.add("hidden");$("app").classList.remove("hidden");$("roleCount").textContent=user.role.replace("_"," ");$("accountName").textContent=user.full_name||user.username;$("accountRole").textContent=user.role.replaceAll("_"," ");$("dashboardDate").textContent=new Intl.DateTimeFormat(undefined,{weekday:"long",day:"numeric",month:"long",year:"numeric"}).format(new Date()).toUpperCase();loadBranches()}
 function showAuth(setup){setupMode=setup;$("auth").classList.remove("hidden");$("app").classList.add("hidden");$("authTitle").textContent=setup?"Create owner account":"Administrator sign in";$("authDesc").textContent=setup?"Set up the first secure owner account for Tiny Toes.":"Sign in to manage your preschool branches remotely.";$("setupNotice").classList.toggle("hidden",!setup);$("setupKeyField").classList.toggle("hidden",!setup);$("fullNameField").classList.toggle("hidden",!setup);$("emailField").classList.toggle("hidden",!setup);$("authButton").textContent=setup?"Create owner account":"Sign in";$("setupToggle").classList.toggle("hidden",setup);$("authMessage").textContent=""}
 async function checkSession(){try{const x=await api("/api/me");showApp(x.user)}catch{showAuth(false)}}$("setupToggle").onclick=()=>showAuth(true);
 $("authButton").onclick=async()=>{const button=$("authButton");button.disabled=true;message("authMessage","Please wait…");try{let result;if(setupMode){result=await api("/api/setup",{method:"POST",headers:{"X-Setup-Key":$("setupKey").value},body:JSON.stringify({full_name:$("fullName").value,username:$("username").value,email:$("email").value,password:$("password").value})});showAuth(false);message("authMessage","Owner created. Sign in with your new account.",true)}else{result=await api("/api/login",{method:"POST",body:JSON.stringify({username:$("username").value,password:$("password").value})});showApp(result.user)}}catch(e){message("authMessage",e.message)}finally{button.disabled=false}};
@@ -192,6 +208,7 @@ function page(name){
  document.querySelectorAll(".nav[data-page]").forEach(n=>n.classList.toggle("active",n.dataset.page===name));
  $("overviewPage").classList.toggle("hidden",name!=="overview");
  $("branchesPage").classList.toggle("hidden",name!=="branches");
+ $("moreAccount").classList.toggle("hidden",name!=="more");
  const module=$("modulePage");
  if(module){module.classList.toggle("hidden",!["learners","finance","more"].includes(name));
   const config={learners:["Learners","Learner records","The learner-management workspace will include profiles, guardians, class groups, attendance and fee balances."],finance:["Finance","Fees & payments","The finance workspace will include fee collection, receipts, balances and financial reports."],more:["More management tools","Staff, reports & settings","Staff accounts, permissions, attendance, notifications, settings and offline-sync controls will be organised here."]};
