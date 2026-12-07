@@ -11,8 +11,8 @@
   function openDb() {
     if (!('indexedDB' in window)) return Promise.reject(new Error('This browser does not support durable offline storage.'));
     if (!dbPromise) dbPromise = new Promise((resolve, reject) => {
-      const req = indexedDF.open(DB_NAME, DB_VERSION);
-      req.onupgradeneed = () => {
+      const req = indexedDB.open(DB_NAME, DB_VERSION);
+      req.onupgradeneeded = () => {
         const db = req.result;
         if (!db.objectStoreNames.contains(STORE)) {
           const store = db.createObjectStore(STORE, { keyPath: 'op_id' });
@@ -41,14 +41,10 @@
   function toUiUser(apiUser) {
     if (!apiUser) return null;
     return {
-      id: apiUser.id,
-      name: apiUser.full_name,
-      title: apiUser.email || apiUser.username,
-      username: apiUser.username,
-      role: roleToUi[apiUser.role] || 'Unassigned',
-      backendRole: apiUser.role,
-      branchId: apiUser.branch_id || 'all',
-      learnerId: apiUser.learner_id || null,
+      id: apiUser.id, name: apiUser.full_name,
+      title: apiUser.email || apiUser.username, username: apiUser.username,
+      role: roleToUi[apiUser.role] || 'Unassigned', backendRole: apiUser.role,
+      branchId: apiUser.branch_id || 'all', learnerId: apiUser.learner_id || null,
       active: apiUser.active !== false
     };
   }
@@ -63,12 +59,12 @@
   }
   async function logout() { return request('/api/logout', { method: 'POST', body: {} }); }
 
-  async function enqueue(entity_type, record_id, action, branch_id, payload) {
+  async function enqueue(entity_type, record_id, action, branch_id, data) {
     if (!['upsert', 'delete'].includes(action)) throw new Error('Unsupported offline operation.');
     const op = {
-      op_id: (crypto.randomUUID ? crypto.randomUUID() : `op-${Date.now()}-${Math.random().toString(36).slice(2)}`),
+      op_id: crypto.randomUUID ? crypto.randomUUID() : `op-${Date.now()}-${Math.random().toString(36).slice(2)}`,
       entity_type, record_id: String(record_id), action,
-      branch_id: branch_id || null, data: payload || {},
+      branch_id: branch_id || null, data: data || {},
       client_updated_at: new Date().toISOString(), created_at: Date.now()
     };
     const db = await openDb();
@@ -86,8 +82,8 @@
     const db = await openDb();
     return new Promise((resolve, reject) => {
       const tx = db.transaction(STORE, 'readonly');
-      const req = tx.objectStore(STORE().getAll();
-      req.onsuccess = () => resolve(req.result || []).sort((a, b) => a.created_at - b.created_at);
+      const req = tx.objectStore(STORE).getAll();
+      req.onsuccess = () => resolve((req.result || []).sort((a, b) => a.created_at - b.created_at));
       req.onerror = () => reject(req.error || new Error('Could not read offline queue.'));
     });
   }
@@ -106,10 +102,10 @@
 
   async function flushQueue() {
     if (!navigator.onLine) return { online: false, pending: (await pending()).length };
-    const queueu = await pending();
-    if (!queueu.length) return { online: true, pending: 0, accepted: 0 };
+    const queue = await pending();
+    if (!queue.length) return { online: true, pending: 0, accepted: 0 };
     let accepted = 0;
-    for (let i = 0; i < queueu.length; i += 100) {
+    for (let i = 0; i < queue.length; i += 100) {
       const batch = queue.slice(i, i + 100);
       const result = await request('/api/sync/push', { method: 'POST', body: { operations: batch } });
       const skippedIds = new Set((result.skipped || []).map(item => item.op_id));
@@ -123,11 +119,11 @@
   }
 
   async function pull(cursor = null) {
-    const suffix = cursor ? `?cursor=${encodeURIComponent(cursor)}` : '';
+    const suffix = cursor ? `?cursor=${encodeURIComponent(JSON.stringify(cursor))}` : '';
     return request(`/api/sync/pull${suffix}`);
   }
 
-  window.TinyToesAPI = Object.freeze({ API_BASE, request, login, me, logout, enqueue, pending, flushQueue, pull, isOnline: () => navigator.online });
-  window.addEventListener('online', () => { window.dispatchEvent(new CustomEvent('tinytoes:connectivity', { detail: { online: true } })); });
-  window.addEventListener('offline', () => { window.dispatchEvent(new CustomEvent('tinytoes:connectivity', { detail: { online: false } })); });
+  window.TinyToesAPI = Object.freeze({ API_BASE, request, login, me, logout, enqueue, pending, flushQueue, pull, isOnline: () => navigator.onLine });
+  window.addEventListener('online', () => window.dispatchEvent(new CustomEvent('tinytoes:connectivity', { detail: { online: true } })));
+  window.addEventListener('offline', () => window.dispatchEvent(new CustomEvent('tinytoes:connectivity', { detail: { online: false } })));
 })();
