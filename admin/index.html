@@ -202,6 +202,17 @@ input,select,textarea{font-size:16px}
 }
 @keyframes tinyToesPageIn{from{opacity:.82;transform:translateY(3px)}to{opacity:1;transform:translateY(0)}}
 
+
+/* Scroll recovery: fixed app bar without creating a nested scroll container */
+html,body{overflow-x:clip!important;overflow-y:visible!important;height:auto!important;min-height:100%;overscroll-behavior-y:auto}
+body{position:static!important}
+#app.shell{display:block!important;height:auto!important;min-height:100dvh;overflow:visible!important;overflow-y:visible!important;contain:none!important;padding-top:70px!important;padding-bottom:calc(82px + env(safe-area-inset-bottom))!important}
+#app .pro-topbar{position:fixed!important;top:0!important;left:50%!important;right:auto!important;transform:translateX(-50%)!important;width:min(100%,560px)!important;z-index:1000!important;height:70px!important;min-height:70px!important;box-sizing:border-box!important;padding:calc(9px + env(safe-area-inset-top)) 17px 9px!important;background:rgba(255,255,255,.98)!important}
+#app .layout,#app .main{height:auto!important;min-height:0!important;overflow:visible!important;overflow-y:visible!important}
+#app .main{padding-top:15px!important;padding-bottom:24px!important}
+#mobileNav{position:fixed!important;z-index:1001!important;bottom:0!important;top:auto!important}
+@media(max-width:560px){#app.shell{width:100%;max-width:none;padding-top:70px!important}#app .pro-topbar{width:100%!important;max-width:none!important}}
+
 </style></head><body>
 <div id="auth" class="auth"><div class="brand" style="color:var(--plum);font-size:18px">TINY TOES <small style="color:#76677d">DAYCARE & PRE-SCHOOL</small></div><h1 id="authTitle" style="margin-top:25px">Administrator sign in</h1><p class="muted" id="authDesc">Sign in to manage your preschool branches remotely.</p>
 <div id="setupNotice" class="notice hidden">First-time setup: create the owner account. This can only be completed once. Keep your setup key private.</div>
