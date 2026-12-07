@@ -213,6 +213,9 @@ body{position:static!important}
 #mobileNav{position:fixed!important;z-index:1001!important;bottom:0!important;top:auto!important}
 @media(max-width:560px){#app.shell{width:100%;max-width:none;padding-top:70px!important}#app .pro-topbar{width:100%!important;max-width:none!important}}
 
+
+/* Critical auth gate: the app shell has a display rule with higher specificity than .hidden. */
+#app.shell.hidden{display:none!important}
 </style></head><body>
 <div id="auth" class="auth"><div class="brand" style="color:var(--plum);font-size:18px">TINY TOES <small style="color:#76677d">DAYCARE & PRE-SCHOOL</small></div><h1 id="authTitle" style="margin-top:25px">Administrator sign in</h1><p class="muted" id="authDesc">Sign in to manage your preschool branches remotely.</p>
 <div id="setupNotice" class="notice hidden">First-time setup: create the owner account. This can only be completed once. Keep your setup key private.</div>
