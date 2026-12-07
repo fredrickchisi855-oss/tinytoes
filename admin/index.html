@@ -40,6 +40,73 @@
   .panel{padding:14px}
   .btn{padding:10px 13px}
 }
+
+/* Tiny Toes Pro mobile-first interface */
+:root{--plum:#3c1b4c;--plum-deep:#271032;--surface:#f6f3f8;--ink:#291632}
+body{background:#f6f3f8}
+#app.shell{max-width:560px;margin:0 auto;padding:0 0 88px}
+#app .top{background:#fff;color:var(--ink);border:0;border-bottom:1px solid #eee7f1;border-radius:0;padding:14px 16px;gap:10px;box-shadow:0 2px 12px #24102b08}
+#app .top .brand{font-size:19px;color:#32163f}
+#app .top .brand:before{content:"✿";display:inline-grid;place-items:center;background:#f1e8f6;color:#54216b;border-radius:12px;width:38px;height:38px;margin-right:9px;font-size:20px;vertical-align:middle}
+#app .top .brand small{color:#897b91;font-size:10px;letter-spacing:.08em}
+#app .top>.row{gap:8px;justify-content:flex-end}
+#userPill{background:#f2edf5;color:#50315f;max-width:145px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#logout{background:#f2edf5;color:#4b285b;padding:9px 11px;font-size:12px}
+#app .layout{display:block;margin:0}
+#app .side{display:none}
+#app .main{padding:16px 14px 24px}
+#overviewPage .heading{display:block;margin:4px 0 16px}
+#overviewPage .heading h1{font-size:24px;color:#2d1837;letter-spacing:-.04em}
+#overviewPage .heading .muted{margin-top:5px}
+#overviewPage .heading>.pill{display:inline-block;margin-top:12px;border-radius:9px;padding:7px 10px}
+#overviewPage .grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+#overviewPage .stat{background:#fff;border:1px solid #eee7f2;border-radius:16px;padding:15px;box-shadow:0 4px 14px #29163208;min-height:104px}
+#overviewPage .stat:nth-child(3){grid-column:1/-1}
+#overviewPage .stat b{color:#32163f;font-size:24px;margin-top:8px}
+#overviewPage .stat:nth-child(3) b{color:#248456}
+#overviewPage .panel,.panel{border:1px solid #eee7f2;border-radius:17px;box-shadow:0 4px 16px #29163208;padding:17px;background:#fff}
+#overviewPage .panel h3{font-size:17px;color:#32163f}
+#overviewPage .panel p{line-height:1.5}
+.btn{border-radius:12px;padding:12px 16px}
+#branchesPage .heading{align-items:center;flex-direction:row}
+#branchesPage .heading h1{font-size:24px;color:#2d1837}
+#branchesPage .panel{margin-top:12px}
+#branchesPage .tablewrap{border-radius:12px}
+#branchesPage table{min-width:520px}
+#branchesPage .formgrid{grid-template-columns:1fr}
+#branchesPage .row{gap:8px}
+#branchesPage .row .btn{flex:1}
+#app .footer{display:none}
+#mobileNav{position:fixed;z-index:20;bottom:0;left:50%;transform:translateX(-50%);width:min(100%,560px);display:grid;grid-template-columns:repeat(5,1fr);gap:2px;padding:9px 7px calc(9px + env(safe-area-inset-bottom));background:#fff;border-top:1px solid #e9e1ed;box-shadow:0 -5px 20px #2916320b}
+#mobileNav .nav{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;padding:5px 2px;border-radius:10px;font-size:10px;white-space:nowrap;color:#887c91}
+#mobileNav .nav.active{background:#f1eaf5;color:#54216b}
+#mobileNav .nav:before{font-size:17px;line-height:1.1}
+#mobileNav [data-page="overview"]:before{content:"⌂"}
+#mobileNav [data-page="branches"]:before{content:"▦"}
+#mobileNav [data-page="learners"]:before{content:"♙"}
+#mobileNav [data-page="finance"]:before{content:"＄"}
+#mobileNav [data-page="more"]:before{content:"⋯"}
+#modulePage .panel{margin-top:14px}
+#modulePage h2{font-size:22px;margin:0;color:#32163f}
+#modulePage .muted{line-height:1.5}
+#modulePage .moduleIcon{width:48px;height:48px;border-radius:15px;background:#f1eaf5;color:#54216b;display:grid;place-items:center;font-size:22px;margin-bottom:12px}
+@media(min-width:761px){
+ #app.shell{max-width:1180px;padding:20px}
+ #app .top{border-radius:18px;background:var(--plum);color:#fff;padding:18px 22px}
+ #app .top .brand,#app .top .brand small{color:#fff}
+ #app .top .brand:before{display:none}
+ #userPill{background:#271032;color:#fff}
+ #logout{background:#f2edf5;color:#3c1b4c}
+ #app .layout{display:grid;grid-template-columns:200px 1fr;gap:20px;margin-top:20px}
+ #app .side{display:block;padding:12px}
+ #app .side .nav{width:100%;text-align:left}
+ #app .main{padding:0}
+ #mobileNav{display:none}
+ #app .footer{display:block}
+ #overviewPage .grid{grid-template-columns:repeat(3,minmax(0,1fr))}
+ #overviewPage .stat:nth-child(3){grid-column:auto}
+}
+
 </style></head><body>
 <div id="auth" class="auth"><div class="brand" style="color:var(--plum);font-size:18px">TINY TOES <small style="color:#76677d">DAYCARE & PRE-SCHOOL</small></div><h1 id="authTitle" style="margin-top:25px">Administrator sign in</h1><p class="muted" id="authDesc">Sign in to manage your preschool branches remotely.</p>
 <div id="setupNotice" class="notice hidden">First-time setup: create the owner account. This can only be completed once. Keep your setup key private.</div>
@@ -57,7 +124,16 @@
 <div class="panel" style="margin-top:16px"><h3 style="margin:0 0 8px">Management access</h3><p class="muted">Branch records are stored centrally. Authorized administrators can add branches here; branch-level access is restricted by account permissions.</p><button class="btn" id="goBranches">Manage branches</button></div></section>
 <section id="branchesPage" class="hidden"><div class="heading"><div><h1>Branches</h1><div class="muted">Add and maintain your preschool locations.</div></div><button class="btn" id="showAdd">+ Add branch</button></div>
 <div id="branchForm" class="panel hidden"><h3 style="margin-top:0">New branch</h3><div class="formgrid"><div class="field"><label>Branch name *</label><input id="bName" maxlength="120"></div><div class="field"><label>Phone</label><input id="bPhone"></div><div class="field"><label>Address</label><input id="bAddress"></div><div class="field"><label>Email</label><input id="bEmail" type="email"></div></div><div class="row"><button class="btn" id="saveBranch">Save branch</button><button class="btn secondary" id="cancelBranch">Cancel</button></div><div id="branchMessage" class="message"></div></div>
-<div class="panel"><div class="row" style="justify-content:space-between;margin-bottom:12px"><b>Registered branches</b><button class="btn secondary" id="refreshBranches">Refresh</button></div><div class="tablewrap"><table><thead><tr><th>Branch</th><th>Address</th><th>Phone</th><th>Status</th></tr></thead><tbody id="branchRows"><tr><td colspan="4" class="muted">Loading branches…</td></tr></tbody></table></div></div></section></main></div><div class="footer">Tiny Toes · Central management dashboard</div></div>
+<div class="panel"><div class="row" style="justify-content:space-between;margin-bottom:12px"><b>Registered branches</b><button class="btn secondary" id="refreshBranches">Refresh</button></div><div class="tablewrap"><table><thead><tr><th>Branch</th><th>Address</th><th>Phone</th><th>Status</th></tr></thead><tbody id="branchRows"><tr><td colspan="4" class="muted">Loading branches…</td></tr></tbody></table></div></div></section><section id="modulePage" class="hidden">
+<div class="heading"><h1 id="moduleTitle">Management</h1><div class="muted">Tiny Toes management workspace.</div></div>
+<div class="panel"><div class="moduleIcon">✦</div><h2 id="moduleHeading">Module</h2><p class="muted" id="moduleDescription"></p><span class="status off">Not connected yet</span><p class="muted" style="font-size:12px;margin-top:12px">This section is a layout placeholder. It will only be enabled after its database and workflows are implemented and tested.</p></div>
+</section></main></div><div class="footer">Tiny Toes · Central management dashboard</div><nav id="mobileNav" aria-label="Main navigation">
+<button class="nav active" data-page="overview" type="button">Home</button>
+<button class="nav" data-page="branches" type="button">Branches</button>
+<button class="nav" data-page="learners" type="button">Learners</button>
+<button class="nav" data-page="finance" type="button">Finance</button>
+<button class="nav" data-page="more" type="button">More</button>
+</nav></div>
 <script>
 const API="https://tinytoes-management-api.tinytoes-preschool.workers.dev";
 const $=id=>document.getElementById(id);let me=null,setupMode=false;
@@ -68,8 +144,18 @@ function showAuth(setup){setupMode=setup;$("auth").classList.remove("hidden");$(
 async function checkSession(){try{const x=await api("/api/me");showApp(x.user)}catch{showAuth(false)}}$("setupToggle").onclick=()=>showAuth(true);
 $("authButton").onclick=async()=>{const button=$("authButton");button.disabled=true;message("authMessage","Please wait…");try{let result;if(setupMode){result=await api("/api/setup",{method:"POST",headers:{"X-Setup-Key":$("setupKey").value},body:JSON.stringify({full_name:$("fullName").value,username:$("username").value,email:$("email").value,password:$("password").value})});showAuth(false);message("authMessage","Owner created. Sign in with your new account.",true)}else{result=await api("/api/login",{method:"POST",body:JSON.stringify({username:$("username").value,password:$("password").value})});showApp(result.user)}}catch(e){message("authMessage",e.message)}finally{button.disabled=false}};
 $("logout").onclick=async()=>{try{await api("/api/logout",{method:"POST",body:"{}"})}catch{}me=null;showAuth(false)};
-function page(name){document.querySelectorAll(".nav").forEach(n=>n.classList.toggle("active",n.dataset.page===name));$("overviewPage").classList.toggle("hidden",name!=="overview");$("branchesPage").classList.toggle("hidden",name!=="branches");if(name==="branches")loadBranches()}
-document.querySelectorAll(".side .nav[data-page]").forEach(n=>n.onclick=()=>page(n.dataset.page));$("goBranches").onclick=()=>page("branches");
+function page(name){
+ document.querySelectorAll(".nav[data-page]").forEach(n=>n.classList.toggle("active",n.dataset.page===name));
+ $("overviewPage").classList.toggle("hidden",name!=="overview");
+ $("branchesPage").classList.toggle("hidden",name!=="branches");
+ const module=$("modulePage");
+ if(module){module.classList.toggle("hidden",!["learners","finance","more"].includes(name));
+  const config={learners:["Learners","Learner records","The learner-management workspace will include profiles, guardians, class groups, attendance and fee balances."],finance:["Finance","Fees & payments","The finance workspace will include fee collection, receipts, balances and financial reports."],more:["More management tools","Staff, reports & settings","Staff accounts, permissions, attendance, notifications, settings and offline-sync controls will be organised here."]};
+  if(config[name]){$("moduleTitle").textContent=config[name][0];$("moduleHeading").textContent=config[name][1];$("moduleDescription").textContent=config[name][2];}
+ }
+ if(name==="branches")loadBranches();
+}
+document.querySelectorAll(".nav[data-page]").forEach(n=>n.onclick=()=>page(n.dataset.page));$("goBranches").onclick=()=>page("branches");
 async function loadBranches(){try{const x=await api("/api/branches");$("branchCount").textContent=x.branches.length;$("branchRows").innerHTML=x.branches.length?x.branches.map(b=>'<tr><td><span class="branchname">'+esc(b.name)+'</span></td><td>'+esc(b.address||"—")+'</td><td>'+esc(b.phone||"—")+'</td><td><span class="status '+(b.status==="active"?"":"off")+'">'+esc(b.status)+'</span></td></tr>').join(""):'<tr><td colspan="4" class="muted">No branches have been added yet.</td></tr>'}catch(e){$("branchRows").innerHTML='<tr><td colspan="4">'+esc(e.message)+'</td></tr>'}}
 function esc(v){return String(v).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
 $("showAdd").onclick=()=>{$("branchForm").classList.remove("hidden");$("bName").focus()};$("cancelBranch").onclick=()=>{$("branchForm").classList.add("hidden");message("branchMessage","")};$("refreshBranches").onclick=loadBranches;
