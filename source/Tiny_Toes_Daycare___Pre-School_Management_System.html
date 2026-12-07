@@ -1,0 +1,4434 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#3c1b4c" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <title>Tiny Toes Daycare &amp; Pre-School Management System</title>
+  <style>
+    /* =========================================================================
+       1. DESIGN TOKENS & OFFLINE-SAFE BASE STYLES
+       ========================================================================= */
+    :root {
+      --plum: #3c1b4c;
+      --plum-deep: #271032;
+      --plum-soft: #f5eff8;
+      --plum-border: #e2d1eb;
+      --crimson: #c62828;
+      --crimson-soft: #fef2f2;
+      --emerald: #047857;
+      --emerald-soft: #ecfdf5;
+      --amber: #b45309;
+      --amber-soft: #fffbeb;
+      --sky: #0369a1;
+      --sky-soft: #f0f9ff;
+      --paper: #ffffff;
+      --surface: #f4f5f8;
+      --ink: #18181b;
+      --muted: #64748b;
+      --border: #e2e8f0;
+      --radius-sm: 8px;
+      --radius-md: 12px;
+      --radius-lg: 16px;
+      --shadow-xs: 0 1px 2px rgba(15, 23, 42, 0.05);
+      --shadow-sm: 0 2px 6px rgba(15, 23, 42, 0.08);
+      --shadow-lg: 0 12px 28px rgba(39, 16, 50, 0.18);
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      background-color: var(--surface);
+      color: var(--ink);
+      font-size: 14px;
+      line-height: 1.45;
+      overflow-x: hidden;
+    }
+
+    button, input, select, textarea {
+      font: inherit;
+      color: inherit;
+    }
+
+    button {
+      cursor: pointer;
+      border: none;
+      background: none;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    /* =========================================================================
+       2. LAYOUT & UI COMPONENTS
+       ========================================================================= */
+    .app-shell {
+      min-height: 100vh;
+      padding-bottom: 86px;
+    }
+
+    .container {
+      width: 100%;
+      max-width: 680px;
+      margin: 0 auto;
+      padding: 14px;
+    }
+
+    .stack-2 > * + * { margin-top: 8px; }
+    .stack-3 > * + * { margin-top: 12px; }
+    .stack-4 > * + * { margin-top: 16px; }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+    }
+
+    .grid-3 {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 8px;
+    }
+
+    .grid-2-1 {
+      display: grid;
+      grid-template-columns: 2fr 1fr;
+      gap: 10px;
+    }
+
+    .flex-between {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .flex-center {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .flex-wrap {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .truncate {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .min-w-0 { min-width: 0; }
+    .shrink-0 { flex-shrink: 0; }
+    .w-full { width: 100%; }
+    .text-right { text-align: right; }
+    .text-center { text-align: center; }
+
+    .card {
+      background: var(--paper);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 14px;
+      box-shadow: var(--shadow-xs);
+    }
+
+    .sub-card {
+      background: #f8fafc;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 10px;
+    }
+
+    .section-title {
+      margin: 0;
+      font-size: 12px;
+      font-weight: 800;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      color: var(--plum);
+    }
+
+    .label {
+      display: block;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin-bottom: 4px;
+    }
+
+    .input, .select, .textarea {
+      width: 100%;
+      border: 1px solid #cbd5e1;
+      border-radius: var(--radius-md);
+      padding: 9px 11px;
+      font-size: 13.5px;
+      font-weight: 500;
+      background: #ffffff;
+      color: var(--ink);
+      transition: border-color 0.15s, box-shadow 0.15s;
+    }
+
+    .input:focus, .select:focus, .textarea:focus {
+      outline: none;
+      border-color: var(--plum);
+      box-shadow: 0 0 0 3px rgba(60, 27, 76, 0.14);
+    }
+
+    .input-rec {
+      border-color: #fca5a5;
+      background: #fff8f8;
+      color: var(--crimson);
+      font-weight: 900;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 10px 14px;
+      border-radius: var(--radius-md);
+      font-size: 13px;
+      font-weight: 700;
+      transition: transform 0.08s ease, background-color 0.15s ease;
+    }
+
+    .btn:active { transform: scale(0.98); }
+
+    .btn-sm { padding: 6px 10px; border-radius: var(--radius-sm); font-size: 11.5px; }
+    .btn-xs { padding: 4px 8px; border-radius: 6px; font-size: 11px; }
+
+    .btn-plum { background: var(--plum); color: #ffffff; }
+    .btn-plum:active { background: var(--plum-deep); }
+
+    .btn-emerald { background: var(--emerald); color: #ffffff; }
+    .btn-emerald:active { background: #065f46; }
+
+    .btn-crimson { background: var(--crimson); color: #ffffff; }
+    .btn-crimson:active { background: #991b1b; }
+
+    .btn-soft { background: #f1f5f9; color: #334155; border: 1px solid #e2e8f0; }
+    .btn-soft:active { background: #e2e8f0; }
+
+    .btn-plum-soft { background: var(--plum-soft); color: var(--plum); border: 1px solid var(--plum-border); }
+    .btn-rose-soft { background: var(--crimson-soft); color: var(--crimson); border: 1px solid #fecaca; }
+    .btn-amber-soft { background: var(--amber-soft); color: var(--amber); border: 1px solid #fde68a; }
+    .btn-sky-soft { background: var(--sky-soft); color: var(--sky); border: 1px solid #bae6fd; }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+
+    .badge-plum { background: var(--plum-soft); color: var(--plum); }
+    .badge-emerald { background: var(--emerald-soft); color: var(--emerald); }
+    .badge-amber { background: var(--amber-soft); color: var(--amber); }
+    .badge-crimson { background: var(--crimson-soft); color: var(--crimson); }
+    .badge-sky { background: var(--sky-soft); color: var(--sky); }
+    .badge-slate { background: #f1f5f9; color: #475569; }
+
+    .kpi-tile {
+      background: #ffffff;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 11px 12px;
+    }
+    .kpi-label {
+      font-size: 10.5px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--muted);
+    }
+    .kpi-val {
+      font-size: 17px;
+      font-weight: 900;
+      color: var(--plum);
+      margin-top: 2px;
+      letter-spacing: -0.02em;
+    }
+    .kpi-sub {
+      font-size: 11px;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+
+    .progress-track {
+      height: 7px;
+      width: 100%;
+      background: #e2e8f0;
+      border-radius: 999px;
+      overflow: hidden;
+      margin-top: 5px;
+    }
+    .progress-fill {
+      height: 100%;
+      border-radius: 999px;
+      background: var(--emerald);
+      transition: width 0.25s ease;
+    }
+
+    /* =========================================================================
+       3. TOP HEADER & BOTTOM NAVIGATION
+       ========================================================================= */
+    .top-header {
+      position: sticky;
+      top: 0;
+      z-index: 30;
+      background: linear-gradient(135deg, var(--plum) 0%, var(--plum-deep) 100%);
+      color: #ffffff;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .top-header-inner {
+      max-width: 680px;
+      margin: 0 auto;
+      padding: 10px 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .school-title {
+      margin: 0;
+      font-size: 13.5px;
+      font-weight: 800;
+      letter-spacing: -0.01em;
+      line-height: 1.2;
+    }
+
+    .school-sub {
+      margin: 1px 0 0 0;
+      font-size: 10.5px;
+      color: #e9d5ff;
+      font-style: italic;
+    }
+
+    .bell-btn {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 32px;
+      height: 32px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.14);
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      color: #ffffff;
+      font-size: 14px;
+    }
+
+    .bell-count {
+      position: absolute;
+      top: -4px;
+      right: -4px;
+      min-width: 17px;
+      height: 17px;
+      padding: 0 4px;
+      border-radius: 999px;
+      background: #ef4444;
+      color: #ffffff;
+      font-size: 10px;
+      font-weight: 900;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border: 1.5px solid var(--plum-deep);
+    }
+
+    .session-strip {
+      background: rgba(255, 255, 255, 0.09);
+      border-top: 1px solid rgba(255, 255, 255, 0.12);
+    }
+
+    .session-strip-inner {
+      max-width: 680px;
+      margin: 0 auto;
+      padding: 6px 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 11px;
+      flex-wrap: wrap;
+    }
+
+    .sync-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 3px 9px;
+      border-radius: 999px;
+      font-size: 10.5px;
+      font-weight: 800;
+      border: 1px solid rgba(255,255,255,0.22);
+      color: #ffffff;
+      background: rgba(255,255,255,0.12);
+    }
+
+    .sync-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+    }
+    .sync-dot.online { background: #34d399; box-shadow: 0 0 0 2px rgba(52, 211, 153, 0.3); }
+    .sync-dot.offline { background: #fbbf24; box-shadow: 0 0 0 2px rgba(251, 191, 36, 0.3); }
+
+    .bottom-nav {
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      z-index: 30;
+      background: #ffffff;
+      border-top: 1px solid var(--border);
+      box-shadow: 0 -2px 10px rgba(15, 23, 42, 0.06);
+    }
+
+    .bottom-nav-inner {
+      max-width: 680px;
+      margin: 0 auto;
+      display: grid;
+    }
+
+    .nav-btn {
+      position: relative;
+      padding: 9px 4px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 3px;
+      font-size: 10.5px;
+      font-weight: 600;
+      color: var(--muted);
+      transition: background-color 0.15s, color 0.15s;
+    }
+
+    .nav-btn.active {
+      color: var(--plum);
+      font-weight: 800;
+      background: var(--plum-soft);
+      box-shadow: inset 0 2px 0 var(--plum);
+    }
+
+    .nav-ico {
+      font-size: 15px;
+      line-height: 1;
+    }
+
+    .nav-dot-badge {
+      position: absolute;
+      top: 5px;
+      right: 18%;
+      min-width: 16px;
+      height: 16px;
+      padding: 0 4px;
+      border-radius: 999px;
+      background: var(--crimson);
+      color: #ffffff;
+      font-size: 9.5px;
+      font-weight: 900;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    /* =========================================================================
+       4. LOGIN SCREEN
+       ========================================================================= */
+    .login-screen {
+      min-height: 100vh;
+      background: radial-gradient(circle at top right, #532669 0%, var(--plum) 45%, var(--plum-deep) 100%);
+      padding: 20px 14px 36px 14px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .login-card {
+      width: 100%;
+      max-width: 460px;
+      background: #ffffff;
+      border-radius: 20px;
+      padding: 20px 18px;
+      box-shadow: var(--shadow-lg);
+    }
+
+    .role-chip {
+      width: 100%;
+      text-align: left;
+      padding: 9px 11px;
+      border-radius: var(--radius-md);
+      border: 1px solid var(--border);
+      background: #f8fafc;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      transition: border-color 0.15s, background-color 0.15s;
+    }
+
+    .role-chip:hover, .role-chip:active {
+      border-color: var(--plum);
+      background: var(--plum-soft);
+    }
+
+    /* =========================================================================
+       5. PHYSICAL RECEIPT BOOK SLIP
+       ========================================================================= */
+    .book-slip {
+      background: #ffffff;
+      border: 1.5px solid #2b1436;
+      border-radius: 6px;
+      padding: 14px 14px 12px 14px;
+      color: #111111;
+      width: 100%;
+    }
+
+    .book-header {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+
+    .book-brand-row {
+      display: flex;
+      align-items: flex-start;
+      gap: 8px;
+      min-width: 0;
+      flex: 1;
+    }
+
+    .book-school-name {
+      font-size: 13.5px;
+      font-weight: 800;
+      line-height: 1.15;
+      color: #2b1436;
+      letter-spacing: -0.01em;
+    }
+
+    @media (min-width: 420px) {
+      .book-school-name { font-size: 15px; }
+    }
+
+    .book-tagline {
+      font-size: 10.5px;
+      font-style: italic;
+      font-weight: 600;
+      color: #2b1436;
+      margin-top: 2px;
+    }
+
+    .book-contact {
+      text-align: right;
+      font-size: 9px;
+      line-height: 1.28;
+      font-weight: 600;
+      color: #18181b;
+      flex-shrink: 0;
+    }
+
+    @media (min-width: 420px) {
+      .book-contact { font-size: 10px; }
+    }
+
+    .book-meta-row {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 8px;
+      font-size: 11.5px;
+      font-weight: 700;
+    }
+
+    .book-date-wrap {
+      display: flex;
+      align-items: baseline;
+      gap: 4px;
+      flex: 1;
+      min-width: 0;
+    }
+
+    .book-date-line {
+      flex: 1;
+      min-width: 72px;
+      max-width: 155px;
+      border-bottom: 1.5px dotted #333333;
+      padding: 0 4px 1px 4px;
+      font-weight: 700;
+      font-size: 11px;
+      color: #111111;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .book-rec-label {
+      font-size: 11px;
+      font-weight: 800;
+      color: #18181b;
+      letter-spacing: 0.02em;
+      white-space: nowrap;
+    }
+
+    .book-rec-num {
+      font-size: 14.5px;
+      font-weight: 900;
+      color: var(--crimson);
+      letter-spacing: 0.03em;
+      margin-left: 3px;
+    }
+
+    .book-body {
+      display: grid;
+      grid-template-columns: 1fr 82px;
+      gap: 10px;
+      align-items: stretch;
+    }
+
+    @media (min-width: 420px) {
+      .book-body {
+        grid-template-columns: 1fr 94px;
+        gap: 12px;
+      }
+    }
+
+    .book-fields {
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .book-field-line {
+      display: flex;
+      align-items: baseline;
+      gap: 5px;
+      min-height: 22px;
+    }
+
+    .book-field-label {
+      font-size: 11px;
+      font-weight: 700;
+      color: #18181b;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    .book-field-value {
+      flex: 1;
+      min-width: 0;
+      border-bottom: 1.5px dotted #333333;
+      padding: 0 4px 2px 4px;
+      font-size: 11px;
+      font-weight: 600;
+      color: #111111;
+      min-height: 18px;
+      word-break: break-word;
+    }
+
+    .book-ledger-box {
+      border: 1.5px solid #2b1436;
+      display: flex;
+      flex-direction: column;
+      min-height: 112px;
+      background: #ffffff;
+    }
+
+    .book-ledger-head {
+      display: grid;
+      grid-template-columns: 1fr 30px;
+      border-bottom: 1.5px solid #2b1436;
+      font-size: 12px;
+      font-weight: 800;
+      color: #18181b;
+      text-align: center;
+    }
+
+    .book-ledger-head > div:first-child {
+      border-right: 1.5px solid #2b1436;
+      padding: 3px 2px;
+    }
+    .book-ledger-head > div:last-child { padding: 3px 2px; }
+
+    .book-ledger-vals {
+      display: grid;
+      grid-template-columns: 1fr 30px;
+      flex: 1;
+      font-size: 12.5px;
+      font-weight: 800;
+      color: #111111;
+      text-align: center;
+    }
+
+    .book-ledger-vals > div:first-child {
+      border-right: 1.5px solid #2b1436;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 4px;
+      word-break: break-all;
+    }
+    .book-ledger-vals > div:last-child {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 4px 2px;
+    }
+
+    .book-footer {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 10px;
+      margin-top: 10px;
+      font-size: 11px;
+      font-weight: 700;
+    }
+
+    .book-sig-wrap {
+      display: flex;
+      align-items: baseline;
+      gap: 4px;
+      flex: 1;
+      min-width: 0;
+    }
+
+    .book-sig-line {
+      flex: 1;
+      min-width: 70px;
+      max-width: 170px;
+      border-bottom: 1.5px dotted #333333;
+      padding: 0 4px 1px 4px;
+      font-weight: 700;
+      font-size: 11px;
+      color: #111111;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .book-mode-pill {
+      display: inline-block;
+      border: 1px solid #2b1436;
+      border-radius: 4px;
+      padding: 1px 6px;
+      font-size: 9.5px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+      color: #2b1436;
+    }
+
+    /* =========================================================================
+       6. TOAST & MODAL DIALOG
+       ========================================================================= */
+    .toast-host {
+      position: fixed;
+      bottom: 76px;
+      left: 0;
+      right: 0;
+      z-index: 60;
+      display: flex;
+      justify-content: center;
+      padding: 0 14px;
+      pointer-events: none;
+    }
+
+    .toast-pill {
+      background: var(--plum-deep);
+      color: #ffffff;
+      font-size: 12px;
+      font-weight: 700;
+      padding: 9px 16px;
+      border-radius: 999px;
+      box-shadow: var(--shadow-lg);
+      animation: popUp 0.18s ease-out;
+    }
+
+    @keyframes popUp {
+      from { opacity: 0; transform: translateY(8px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 50;
+      background: rgba(15, 23, 42, 0.55);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 14px;
+    }
+
+    .modal-box {
+      width: 100%;
+      max-width: 500px;
+      max-height: 90vh;
+      overflow-y: auto;
+      background: #ffffff;
+      border-radius: var(--radius-lg);
+      padding: 16px;
+      box-shadow: var(--shadow-lg);
+    }
+
+    @media print {
+      body {
+        background: #ffffff !important;
+        margin: 0 !important;
+        padding: 0 !important;
+      }
+      .no-print {
+        display: none !important;
+      }
+      #printSlipModal {
+        position: static !important;
+        background: transparent !important;
+        padding: 0 !important;
+        display: block !important;
+      }
+      #printSlipModal .modal-box {
+        box-shadow: none !important;
+        max-width: 100% !important;
+        padding: 0 !important;
+        overflow: visible !important;
+      }
+      .book-slip {
+        border: 1.5px solid #000000 !important;
+        border-radius: 4px !important;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Reusable SVG Crest Template -->
+  <template id="schoolEmblemTpl">
+    <svg viewBox="0 0 56 56" width="34" height="34" style="display:block;flex-shrink:0;" aria-hidden="true">
+      <circle cx="28" cy="28" r="26" fill="#fff5f6" stroke="#3c1b4c" stroke-width="2.2" />
+      <path d="M14 29 L28 12 L42 29 L36 29 L28 19.5 L20 29 Z" fill="#c62828" />
+      <path d="M16 41 L28 25.5 L40 41 L34 41 L28 33 L22 41 Z" fill="#3c1b4c" />
+      <path d="M22 45.5 L28 38.5 L34 45.5 Z" fill="#1d6fa5" />
+    </svg>
+  </template>
+
+  <!-- =======================================================================
+       VIEW A: ROLE & BRANCH LOGIN SCREEN
+       ======================================================================= -->
+  <div id="loginView" class="login-screen no-print">
+    <div class="login-card stack-4">
+      <div class="flex-center">
+        <div data-emblem-slot></div>
+        <div class="min-w-0">
+          <h1 style="margin:0;font-size:17px;font-weight:900;color:var(--plum);line-height:1.15;">
+            Tiny Toes Daycare &amp; Pre-School
+          </h1>
+          <p style="margin:2px 0 0 0;font-size:11.5px;font-style:italic;color:var(--muted);">
+            "Where Little Minds Grow" • School Management Portal
+          </p>
+        </div>
+      </div>
+
+      <!-- Connectivity & Safe Storage Status -->
+      <div class="sub-card stack-2" style="padding:8px 11px;">
+        <div class="flex-between">
+          <span style="font-size:11.5px;font-weight:700;color:#334155;">Sync Mode</span>
+          <button type="button" id="loginNetBtn" onclick="toggleOnlineMode()" class="btn btn-xs btn-plum-soft">
+            ● Online (Local + Cloud Ready)
+          </button>
+        </div>
+        <div id="storageModeBanner" style="font-size:10.5px;color:var(--muted);">
+          Storage: Checking local persistence...
+        </div>
+      </div>
+
+      <!-- PIN Login Form -->
+      <form id="loginForm" onsubmit="handlePinLoginSubmit(event)" class="stack-3">
+        <div>
+          <label for="loginUserSelect" class="label">Select Account / Role</label>
+          <select id="loginUserSelect" onchange="onLoginUserChange()" class="select"></select>
+        </div>
+        <div>
+          <label for="loginBranchSelect" class="label">Select Branch / Campus</label>
+          <select id="loginBranchSelect" class="select"></select>
+        </div>
+        <div>
+          <label for="loginPinInput" class="label">4-Digit Security PIN</label>
+          <input type="password" id="loginPinInput" inputmode="numeric" maxlength="4" placeholder="Enter 4-digit PIN"
+            class="input" style="font-weight:800;letter-spacing:0.25em;font-size:16px;" required />
+        </div>
+        <button type="submit" class="btn btn-plum w-full" style="padding:12px;">
+          Sign In to Dashboard
+        </button>
+      </form>
+
+      <!-- One-Tap Quick Role Sign-In -->
+      <div class="stack-2" style="border-top:1px solid var(--border);padding-top:12px;">
+        <div class="flex-between">
+          <span class="label" style="margin:0;">Quick One-Tap Role Sign-In</span>
+          <span style="font-size:10.5px;color:var(--muted);">100% Offline Ready</span>
+        </div>
+        <div id="demoRoleChips" class="stack-2"></div>
+      </div>
+    </div>  </div>
+
+  <!-- =======================================================================
+       VIEW B: AUTHENTICATED ROLE WORKSPACE
+       ======================================================================= -->
+  <div id="workspaceView" class="app-shell hidden">
+
+    <!-- Sticky Top Header -->
+    <header class="top-header no-print">
+      <div class="top-header-inner">
+        <div class="flex-center min-w-0">
+          <div data-emblem-slot></div>
+          <div class="min-w-0">
+            <h1 id="hdrSchoolName" class="school-title truncate">Tiny Toes Daycare &amp; Pre-School</h1>
+            <p id="hdrSchoolTagline" class="school-sub truncate">"Where Little Minds Grow"</p>
+          </div>
+        </div>
+        <div class="flex-center shrink-0">
+          <button type="button" id="hdrBellBtn" onclick="openNotificationsDrawer()" class="bell-btn" title="Notifications">
+            <span>🔔</span>
+            <span id="hdrBellBadge" class="bell-count hidden">0</span>
+          </button>
+          <button type="button" onclick="logoutUser()" class="btn btn-xs"
+            style="background:rgba(255,255,255,0.16);color:#fff;border:1px solid rgba(255,255,255,0.25);">
+            Sign Out
+          </button>
+        </div>
+      </div>
+
+      <div class="session-strip">
+        <div class="session-strip-inner">
+          <div class="flex-center min-w-0">
+            <span id="hdrRoleBadge" class="badge" style="background:#fde047;color:#271032;font-weight:900;">ADMIN</span>
+            <span id="hdrUserName" class="truncate" style="font-weight:700;color:#fff;">Mrs. E. Moyo</span>
+          </div>
+          <div class="flex-center shrink-0" style="gap:6px;">
+            <span id="hdrBranchHost"></span>
+            <button type="button" id="hdrSyncBtn" onclick="toggleOnlineMode()" class="sync-pill shrink-0">
+              <span id="hdrSyncDot" class="sync-dot online"></span>
+              <span id="hdrSyncLabel">Online</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <!-- Main Role View -->
+    <main id="roleMainContainer" class="container stack-4 no-print"></main>
+
+    <!-- Bottom Navigation -->
+    <nav class="bottom-nav no-print" aria-label="Role Navigation">
+      <div id="roleBottomNav" class="bottom-nav-inner"></div>
+    </nav>
+  </div>
+
+  <!-- =======================================================================
+       MODAL 1: RECEIPT SLIP PREVIEW & PRINT
+       ======================================================================= -->
+  <div id="printSlipModal" class="modal-backdrop hidden">
+    <div class="modal-box stack-3">
+      <div class="flex-between no-print">
+        <span class="section-title">Official Receipt Book Slip</span>
+        <button type="button" onclick="closeSlipModal()" class="btn btn-xs btn-soft">Close</button>
+      </div>
+
+      <div id="modalBookSlip" class="book-slip">
+        <div class="book-header">
+          <div class="book-brand-row">
+            <div data-emblem-slot></div>
+            <div>
+              <div id="mSlipSchoolName" class="book-school-name">Tiny Toes Daycare &amp; Pre-School</div>
+              <div id="mSlipTagline" class="book-tagline">"Where Little Minds Grow"</div>
+            </div>
+          </div>
+          <div id="mSlipContact" class="book-contact">
+            <div>Amalinda Road</div>
+            <div>Stoneridge Park, Harare</div>
+            <div>Cell: +263 784 833 673</div>
+            <div>efc263@gmail.com</div>
+          </div>
+        </div>
+
+        <div class="book-meta-row">
+          <div class="book-date-wrap">
+            <span class="book-rec-label">Date:</span>
+            <span id="mSlipDate" class="book-date-line"></span>
+          </div>
+          <div class="shrink-0">
+            <span class="book-rec-label">RECEIPT No.</span>
+            <span id="mSlipReceiptNo" class="book-rec-num">0328</span>
+          </div>
+        </div>
+
+        <div class="book-body">
+          <div class="book-fields">
+            <div class="book-field-line">
+              <span class="book-field-label">Received From:</span>
+              <span id="mSlipReceivedFrom" class="book-field-value"></span>
+            </div>
+            <div class="book-field-line">
+              <span class="book-field-label">The Sum of:</span>
+              <span id="mSlipSumOf" class="book-field-value"></span>
+            </div>
+            <div class="book-field-line">
+              <span class="book-field-label">For:</span>
+              <span id="mSlipFor" class="book-field-value"></span>
+            </div>
+          </div>
+
+          <div class="book-ledger-box">
+            <div class="book-ledger-head"><div>$</div><div>c</div></div>
+            <div class="book-ledger-vals">
+              <div id="mSlipDollars">0</div>
+              <div id="mSlipCents">00</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="book-footer">
+          <div class="book-sig-wrap">
+            <span class="book-field-label">Signature:</span>
+            <span id="mSlipSignature" class="book-sig-line"></span>
+          </div>
+          <span id="mSlipMode" class="book-mode-pill">CASH</span>
+          <div style="font-size:11px;font-weight:800;">With Thanks</div>
+        </div>
+      </div>
+
+      <div class="grid-2 no-print">
+        <button type="button" onclick="window.print()" class="btn btn-emerald">Print Receipt</button>
+        <button type="button" onclick="copyCurrentModalReceiptText()" class="btn btn-plum-soft">Copy WhatsApp Text</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- =======================================================================
+       MODAL 2: NOTIFICATIONS CENTER
+       ======================================================================= -->
+  <div id="notificationsModal" class="modal-backdrop hidden no-print">
+    <div class="modal-box stack-3">
+      <div class="flex-between">
+        <div class="flex-center">
+          <span class="section-title">Notifications &amp; Activity Alerts</span>
+          <span id="notifModalUnreadBadge" class="badge badge-crimson">0 Unread</span>
+        </div>
+        <div class="flex-center">
+          <button type="button" onclick="markAllNotificationsRead()" class="btn btn-xs btn-plum-soft">Mark All Read</button>
+          <button type="button" onclick="closeNotificationsModal()" class="btn btn-xs btn-soft">Close</button>
+        </div>
+      </div>
+      <div id="notificationsModalBody" class="stack-2"></div>
+    </div>
+  </div>
+
+  <!-- Toast Host -->
+  <div id="toastHost" class="toast-host no-print"></div>
+
+  <script>
+    // =========================================================================
+    // 1. SAFE STORAGE WRAPPER (localStorage WITH SEAMLESS IN-MEMORY FALLBACK)
+    // =========================================================================
+    const SafeStorage = (function () {
+      const memoryMap = new Map();
+      let persistentAvailable = false;
+
+      try {
+        const testKey = '__tt_storage_probe__';
+        window.localStorage.setItem(testKey, '1');
+        window.localStorage.removeItem(testKey);
+        persistentAvailable = true;
+      } catch (err) {
+        persistentAvailable = false;
+      }
+
+      function getItem(key) {
+        if (persistentAvailable) {
+          try {
+            return window.localStorage.getItem(key);
+          } catch (err) {
+            persistentAvailable = false;
+          }
+        }
+        return memoryMap.has(key) ? memoryMap.get(key) : null;
+      }
+
+      function setItem(key, value) {
+        const strVal = String(value);
+        memoryMap.set(key, strVal);
+        if (persistentAvailable) {
+          try {
+            window.localStorage.setItem(key, strVal);
+            return true;
+          } catch (err) {
+            persistentAvailable = false;
+            return false;
+          }
+        }
+        return false;
+      }
+
+      function removeItem(key) {
+        memoryMap.delete(key);
+        if (persistentAvailable) {
+          try {
+            window.localStorage.removeItem(key);
+          } catch (err) {
+            persistentAvailable = false;
+          }
+        }
+      }
+
+      function isPersistent() {
+        return persistentAvailable;
+      }
+
+      return { getItem, setItem, removeItem, isPersistent };
+    })();
+
+    // =========================================================================
+    // 2. FEE CATEGORIES, DATE RANGES & PRELOADED MULTI-BRANCH DATA
+    // =========================================================================
+    const STORE_KEY = 'tiny_toes_mgmt_system_v4';
+    const BRANCHES_KEY = 'tiny_toes_branches_v4';
+
+    const FEE_CATEGORIES = [
+      { key: 'schoolFees', label: 'School Fees', short: 'School Fees', defaultTermCents: 10000 },
+      { key: 'uniforms', label: 'Uniforms', short: 'Uniforms', defaultTermCents: 3500 },
+      { key: 'registrations', label: 'Registrations', short: 'Registrations', defaultTermCents: 2000 },
+      { key: 'meals', label: 'Meals', short: 'Meals', defaultTermCents: 3000 },
+      { key: 'sportsFee', label: 'Sports Fee', short: 'Sports Fee', defaultTermCents: 1500 }
+    ];
+
+    function getTodayISO() {
+      const d = new Date();
+      const local = new Date(d.getTime() - d.getTimezoneOffset() * 60000);
+      return local.toISOString().slice(0, 10);
+    }
+
+    function shiftISODate(baseISO, deltaDays) {
+      const parts = String(baseISO || getTodayISO()).split('-').map(Number);
+      const dt = new Date(Date.UTC(parts[0], (parts[1] || 1) - 1, (parts[2] || 1) + deltaDays));
+      return dt.toISOString().slice(0, 10);
+    }
+
+    function buildDefaultBranches() {
+      return [
+        {
+          id: 'br-stoneridge',
+          name: 'Stoneridge Park (Main Campus)',
+          shortCode: 'SRG',
+          address1: 'Amalinda Road',
+          address2: 'Stoneridge Park, Harare',
+          phone: '+263 784 833 673',
+          email: 'efc263@gmail.com',
+          nextReceiptNo: '0328',
+          active: true
+        },
+        {
+          id: 'br-avondale',
+          name: 'Avondale Branch',
+          shortCode: 'AVD',
+          address1: '14 King George Road',
+          address2: 'Avondale, Harare',
+          phone: '+263 772 419 820',
+          email: 'avondale@tinytoes.co.zw',
+          nextReceiptNo: '0105',
+          active: true
+        }
+      ];
+    }
+
+    function emptyCategoryMap() {
+      return {
+        schoolFees: 0,
+        uniforms: 0,
+        registrations: 0,
+        meals: 0,
+        sportsFee: 0,
+        other: 0
+      };
+    }
+
+    function buildDefaultState() {
+      const today = getTodayISO();
+      const d3Ago = shiftISODate(today, -3);
+      const d10Ago = shiftISODate(today, -10);
+      const d25Ago = shiftISODate(today, -25);
+
+      return {
+        isOnline: true,
+        pendingSyncQueue: [],
+        settings: {
+          schoolName: 'Tiny Toes Daycare & Pre-School',
+          tagline: '"Where Little Minds Grow"'
+        },
+        users: [
+          { id: 'usr-admin', name: 'Mrs. E. Moyo', role: 'Admin', title: 'Principal / Director', pin: '1111', branchId: 'all', assignedClass: 'All', active: true },
+          { id: 'usr-teacher', name: 'Miss T. Ndlovu', role: 'Teacher', title: 'ECD Teacher (Stoneridge)', pin: '2222', branchId: 'br-stoneridge', assignedClass: 'All', active: true },
+          { id: 'usr-teacher-avd', name: 'Miss S. Chirwa', role: 'Teacher', title: 'ECD Teacher (Avondale)', pin: '2233', branchId: 'br-avondale', assignedClass: 'All', active: true },
+          { id: 'usr-cashier', name: 'Mr. K. Dube', role: 'Cashier', title: 'Bursar / Cashier (Stoneridge)', pin: '3333', branchId: 'br-stoneridge', assignedClass: 'All', active: true },
+          { id: 'usr-cashier-avd', name: 'Ms. N. Sibanda', role: 'Cashier', title: 'Bursar / Cashier (Avondale)', pin: '3344', branchId: 'br-avondale', assignedClass: 'All', active: true },
+          { id: 'usr-accountant', name: 'Mrs. R. Chikwanda', role: 'Accountant', title: 'Head Office Accountant', pin: '4444', branchId: 'all', assignedClass: 'All', active: true },
+          { id: 'usr-parent', name: 'Mrs. Chipo Moyo', role: 'Parent', title: 'Parent Portal', pin: '5555', branchId: 'br-stoneridge', learnerId: 'lrn-1', active: true }
+        ],
+        learners: [
+          {
+            id: 'lrn-1', branchId: 'br-stoneridge', name: 'Takudzwa Moyo', group: 'Pre-School',
+            guardian: 'Mrs. Chipo Moyo', phone: '+263 772 410 881', termFeeCents: 20000,
+            categoryFeesCents: { schoolFees: 10000, uniforms: 3500, registrations: 2000, meals: 3000, sportsFee: 1500 },
+            active: true
+          },
+          {
+            id: 'lrn-2', branchId: 'br-stoneridge', name: 'Anesu Sibanda', group: 'Reception',
+            guardian: 'Mr. Brian Sibanda', phone: '+263 719 302 114', termFeeCents: 22000,
+            categoryFeesCents: { schoolFees: 12000, uniforms: 3500, registrations: 2000, meals: 3000, sportsFee: 1500 },
+            active: true
+          },
+          {
+            id: 'lrn-3', branchId: 'br-stoneridge', name: 'Kundai Nyathi', group: 'Playgroup',
+            guardian: 'Mrs. Tariro Nyathi', phone: '+263 783 912 440', termFeeCents: 19000,
+            categoryFeesCents: { schoolFees: 9000, uniforms: 3500, registrations: 2000, meals: 3000, sportsFee: 1500 },
+            active: true
+          },
+          {
+            id: 'lrn-4', branchId: 'br-stoneridge', name: 'Liam Mutasa', group: 'Daycare',
+            guardian: 'Ms. Rutendo Mutasa', phone: '+263 774 605 229', termFeeCents: 18500,
+            categoryFeesCents: { schoolFees: 8500, uniforms: 3500, registrations: 2000, meals: 3000, sportsFee: 1500 },
+            active: true
+          },
+          {
+            id: 'lrn-5', branchId: 'br-avondale', name: 'Makanaka Zhou', group: 'Pre-School',
+            guardian: 'Mr. Tendai Zhou', phone: '+263 712 884 009', termFeeCents: 22500,
+            categoryFeesCents: { schoolFees: 11500, uniforms: 4000, registrations: 2500, meals: 3000, sportsFee: 1500 },
+            active: true
+          },
+          {
+            id: 'lrn-6', branchId: 'br-avondale', name: 'Tadiwanashe Gomo', group: 'Reception',
+            guardian: 'Mrs. Rudo Gomo', phone: '+263 773 511 204', termFeeCents: 24000,
+            categoryFeesCents: { schoolFees: 13000, uniforms: 4000, registrations: 2500, meals: 3000, sportsFee: 1500 },
+            active: true
+          },
+          {
+            id: 'lrn-7', branchId: 'br-avondale', name: 'Zoe Ncube', group: 'Daycare',
+            guardian: 'Dr. M. Ncube', phone: '+263 782 199 300', termFeeCents: 20500,
+            categoryFeesCents: { schoolFees: 9500, uniforms: 4000, registrations: 2500, meals: 3000, sportsFee: 1500 },
+            active: true
+          }
+        ],
+        receipts: [
+          {
+            id: 'rec-325',
+            branchId: 'br-stoneridge',
+            receiptNo: '0325',
+            date: today,
+            learnerId: 'lrn-3',
+            receivedFrom: 'Mrs. Tariro Nyathi',
+            dollars: 125,
+            cents: 0,
+            totalCents: 12500,
+            categorySplitCents: { schoolFees: 6000, uniforms: 3500, registrations: 0, meals: 1500, sportsFee: 1500, other: 0 },
+            forText: 'School Fees ($60), Uniforms ($35), Meals ($15), Sports Fee ($15)',
+            paymentMethod: 'Cash',
+            signature: 'K. Dube',
+            issuedBy: 'Mr. K. Dube',
+            sumWords: 'One Hundred and Twenty-Five Dollars and Zero Cents Only',
+            status: 'Valid',
+            voidReason: ''
+          },
+          {
+            id: 'rec-326',
+            branchId: 'br-stoneridge',
+            receiptNo: '0326',
+            date: d3Ago,
+            learnerId: 'lrn-2',
+            receivedFrom: 'Mr. Brian Sibanda',
+            dollars: 170,
+            cents: 0,
+            totalCents: 17000,
+            categorySplitCents: { schoolFees: 12000, uniforms: 0, registrations: 2000, meals: 3000, sportsFee: 0, other: 0 },
+            forText: 'School Fees ($120), Registrations ($20), Meals ($30)',
+            paymentMethod: 'EcoCash',
+            signature: 'K. Dube',
+            issuedBy: 'Mr. K. Dube',
+            sumWords: 'One Hundred and Seventy Dollars and Zero Cents Only',
+            status: 'Valid',
+            voidReason: ''
+          },
+          {
+            id: 'rec-327',
+            branchId: 'br-stoneridge',
+            receiptNo: '0327',
+            date: d10Ago,
+            learnerId: 'lrn-1',
+            receivedFrom: 'Mrs. Chipo Moyo',
+            dollars: 80,
+            cents: 0,
+            totalCents: 8000,
+            categorySplitCents: { schoolFees: 6000, uniforms: 0, registrations: 2000, meals: 0, sportsFee: 0, other: 0 },
+            forText: 'School Fees ($60), Registrations ($20)',
+            paymentMethod: 'Bank/Swipe',
+            signature: 'K. Dube',
+            issuedBy: 'Mr. K. Dube',
+            sumWords: 'Eighty Dollars and Zero Cents Only',
+            status: 'Valid',
+            voidReason: ''
+          },
+          {
+            id: 'rec-avd-104',
+            branchId: 'br-avondale',
+            receiptNo: '0104',
+            date: today,
+            learnerId: 'lrn-6',
+            receivedFrom: 'Mrs. Rudo Gomo',
+            dollars: 195,
+            cents: 0,
+            totalCents: 19500,
+            categorySplitCents: { schoolFees: 13000, uniforms: 4000, registrations: 0, meals: 1500, sportsFee: 1000, other: 0 },
+            forText: 'School Fees ($130), Uniforms ($40), Meals ($15), Sports Fee ($10)',
+            paymentMethod: 'EcoCash',
+            signature: 'N. Sibanda',
+            issuedBy: 'Ms. N. Sibanda',
+            sumWords: 'One Hundred and Ninety-Five Dollars and Zero Cents Only',
+            status: 'Valid',
+            voidReason: ''
+          },
+          {
+            id: 'rec-avd-103',
+            branchId: 'br-avondale',
+            receiptNo: '0103',
+            date: d25Ago,
+            learnerId: 'lrn-5',
+            receivedFrom: 'Mr. Tendai Zhou',
+            dollars: 140,
+            cents: 0,
+            totalCents: 14000,
+            categorySplitCents: { schoolFees: 8500, uniforms: 0, registrations: 2500, meals: 3000, sportsFee: 0, other: 0 },
+            forText: 'School Fees ($85), Registrations ($25), Meals ($30)',
+            paymentMethod: 'Cash',
+            signature: 'N. Sibanda',
+            issuedBy: 'Ms. N. Sibanda',
+            sumWords: 'One Hundred and Forty Dollars and Zero Cents Only',
+            status: 'Valid',
+            voidReason: ''
+          }
+        ],
+        attendance: [
+          { id: 'att-1', branchId: 'br-stoneridge', date: today, learnerId: 'lrn-1', status: 'Present', timeIn: '07:42', timeOut: '', markedBy: 'Miss T. Ndlovu' },
+          { id: 'att-2', branchId: 'br-stoneridge', date: today, learnerId: 'lrn-2', status: 'Present', timeIn: '07:55', timeOut: '', markedBy: 'Miss T. Ndlovu' },
+          { id: 'att-3', branchId: 'br-stoneridge', date: today, learnerId: 'lrn-3', status: 'Late', timeIn: '08:35', timeOut: '', markedBy: 'Miss T. Ndlovu' },
+          { id: 'att-4', branchId: 'br-stoneridge', date: today, learnerId: 'lrn-4', status: 'Present', timeIn: '07:30', timeOut: '', markedBy: 'Miss T. Ndlovu' },
+          { id: 'att-5', branchId: 'br-avondale', date: today, learnerId: 'lrn-5', status: 'Present', timeIn: '07:50', timeOut: '', markedBy: 'Miss S. Chirwa' },
+          { id: 'att-6', branchId: 'br-avondale', date: today, learnerId: 'lrn-6', status: 'Present', timeIn: '07:45', timeOut: '', markedBy: 'Miss S. Chirwa' },
+          { id: 'att-7', branchId: 'br-avondale', date: today, learnerId: 'lrn-7', status: 'Absent', timeIn: '', timeOut: '', markedBy: 'Miss S. Chirwa' }
+        ],
+        careLogs: [
+          {
+            id: 'care-1',
+            branchId: 'br-stoneridge',
+            date: today,
+            learnerId: 'lrn-1',
+            meals: 'Ate Full Meal & Snack',
+            nap: 'Slept 12:30 - 13:45',
+            mood: 'Happy & Active',
+            note: 'Completed counting blocks activity and shared nicely during outdoor play.',
+            loggedBy: 'Miss T. Ndlovu'
+          }
+        ],
+        notices: [
+          {
+            id: 'not-1',
+            branchId: 'all',
+            date: today,
+            targetGroup: 'All Classes',
+            title: 'Friday Colour, Sports & Dress-Up Day',
+            body: 'Please dress learners in bright yellow or purple this Friday for our sensory colour & mini-sports day across all campuses.',
+            author: 'Mrs. E. Moyo (Principal)'
+          }
+        ],
+        expenses: [
+          { id: 'exp-1', branchId: 'br-stoneridge', date: today, category: 'Meals & Kitchen', description: 'Stoneridge weekly fruit, milk & lunch supplies', amountCents: 6500, paymentMethod: 'Cash', refNo: 'PV-104', recordedBy: 'Mrs. R. Chikwanda' },
+          { id: 'exp-2', branchId: 'br-stoneridge', date: d3Ago, category: 'Uniform Stock', description: 'Stoneridge tracksuits & sunhats batch', amountCents: 8000, paymentMethod: 'EcoCash', refNo: 'PV-105', recordedBy: 'Mrs. R. Chikwanda' },
+          { id: 'exp-3', branchId: 'br-stoneridge', date: d10Ago, category: 'Staff Payroll', description: 'Stoneridge teaching & support allowance', amountCents: 11000, paymentMethod: 'Bank/Swipe', refNo: 'PV-106', recordedBy: 'Mrs. R. Chikwanda' },
+          { id: 'exp-4', branchId: 'br-avondale', date: today, category: 'Sports & Activities', description: 'Avondale mini-sports cones, balls & bibs', amountCents: 4200, paymentMethod: 'Cash', refNo: 'PV-201', recordedBy: 'Mrs. R. Chikwanda' },
+          { id: 'exp-5', branchId: 'br-avondale', date: d10Ago, category: 'Utilities & ZESA', description: 'Avondale prepaid ZESA & water rates', amountCents: 5500, paymentMethod: 'EcoCash', refNo: 'PV-202', recordedBy: 'Mrs. R. Chikwanda' }
+        ],
+        notifications: [
+          {
+            id: 'ntf-1',
+            branchId: 'br-stoneridge',
+            ts: `${today} 09:15`,
+            type: 'receipt',
+            title: 'Receipt No. 0325 Issued ($125.00)',
+            message: 'Mr. K. Dube (Cashier) recorded payment from Mrs. Tariro Nyathi via Cash at SRG.',
+            actorRole: 'Cashier',
+            targetRoles: ['Admin', 'Accountant'],
+            read: false
+          },
+          {
+            id: 'ntf-2',
+            branchId: 'br-avondale',
+            ts: `${today} 09:40`,
+            type: 'receipt',
+            title: 'Receipt No. 0104 Issued ($195.00)',
+            message: 'Ms. N. Sibanda (Cashier) recorded payment from Mrs. Rudo Gomo via EcoCash at AVD.',
+            actorRole: 'Cashier',
+            targetRoles: ['Admin', 'Accountant'],
+            read: false
+          },
+          {
+            id: 'ntf-3',
+            branchId: 'all',
+            ts: `${today} 08:10`,
+            type: 'admin_post',
+            title: 'Admin Posted School Notice',
+            message: 'Mrs. E. Moyo posted "Friday Colour, Sports & Dress-Up Day" for All Classes.',
+            actorRole: 'Admin',
+            targetRoles: ['Admin', 'Teacher', 'Cashier', 'Accountant', 'Parent'],
+            read: true
+          }
+        ],
+        auditLogs: [
+          { id: 'aud-1', branchId: 'all', ts: `${today} 08:05`, actor: 'Mrs. E. Moyo (Admin) [HQ]', action: 'Initialized Stoneridge Park (SRG) & Avondale (AVD) campuses' }
+        ]
+      };
+    }
+
+    function loadBranchesSafe() {
+      try {
+        const raw = SafeStorage.getItem(BRANCHES_KEY);
+        if (!raw) {
+          const def = buildDefaultBranches();
+          SafeStorage.setItem(BRANCHES_KEY, JSON.stringify(def));
+          return def;
+        }
+        const parsed = JSON.parse(raw);
+        return Array.isArray(parsed) && parsed.length > 0 ? parsed : buildDefaultBranches();
+      } catch (e) {
+        return buildDefaultBranches();
+      }
+    }
+
+    function loadStateSafe() {
+      try {
+        const raw = SafeStorage.getItem(STORE_KEY);
+        if (!raw) {
+          const def = buildDefaultState();
+          SafeStorage.setItem(STORE_KEY, JSON.stringify(def));
+          return def;
+        }
+        const parsed = JSON.parse(raw);
+        return { ...buildDefaultState(), ...parsed };
+      } catch (e) {
+        return buildDefaultState();
+      }
+    }
+
+    let branches = loadBranchesSafe();
+    let state = loadStateSafe();
+    let currentUser = null;
+    let activeBranchId = 'all';
+    let currentTab = '';
+    let modalReceiptCache = null;
+    let editingBranchId = '';
+    let teacherClassFilter = 'All';
+    let adminSearchQuery = '';
+    let cashierSearchQuery = '';
+    let accountantSearchQuery = '';
+
+    // Admin Report & Analytics Filters
+    let adminPeriodMode = 'monthly'; // 'daily' | 'weekly' | 'monthly' | 'yearly' | 'custom'
+    let adminCustomStart = shiftISODate(getTodayISO(), -7);
+    let adminCustomEnd = getTodayISO();
+    let adminReceiptBranchFilter = 'all';
+    let adminReceiptCategoryFilter = 'all';
+    let adminReceiptMethodFilter = 'all';
+    let adminReceiptSearch = '';
+    let adminNotifFilter = 'all'; // 'all' | 'unread' | 'receipt' | 'admin_post'
+
+    // Cashier Split-Category Draft State
+    let cashierDraft = {
+      branchId: 'br-stoneridge',
+      learnerId: '',
+      date: getTodayISO(),
+      receiptNo: '0328',
+      receivedFrom: '',
+      splitMode: true,
+      singleCategory: 'schoolFees',
+      splitDollars: {
+        schoolFees: '',
+        uniforms: '',
+        registrations: '',
+        meals: '',
+        sportsFee: '',
+        other: ''
+      },
+      cents: '00',
+      sumWords: '',
+      customWords: false,
+      forText: '',
+      customFor: false,
+      paymentMethod: 'Cash',
+      signature: ''
+    };
+
+    // =========================================================================
+    // 3. NOTIFICATIONS, SYNC QUEUE & PERSISTENCE
+    // =========================================================================
+    function pushNotification({ branchId = 'all', type = 'posting', title = '', message = '', targetRoles = ['Admin'] }) {
+      const ts = `${getTodayISO()} ${new Date().toTimeString().slice(0, 5)}`;
+      const actorRole = currentUser ? currentUser.role : 'System';
+      state.notifications.unshift({
+        id: 'ntf-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
+        branchId,
+        ts,
+        type,
+        title,
+        message,
+        actorRole,
+        targetRoles,
+        read: false
+      });
+      if (state.notifications.length > 100) state.notifications.length = 100;
+    }
+
+    function getVisibleNotifications() {
+      if (!currentUser) return [];
+      return state.notifications.filter(n => {
+        const roleMatch = !Array.isArray(n.targetRoles) || n.targetRoles.includes(currentUser.role) || currentUser.role === 'Admin';
+        if (!roleMatch) return false;
+        if (currentUser.role === 'Admin' && activeBranchId !== 'all') {
+          return n.branchId === 'all' || n.branchId === activeBranchId;
+        }
+        return true;
+      });
+    }
+
+    function getUnreadNotificationCount() {
+      return getVisibleNotifications().filter(n => !n.read).length;
+    }
+
+    function updateNotificationBadges() {
+      const unread = getUnreadNotificationCount();
+      const bellBadge = document.getElementById('hdrBellBadge');
+      if (bellBadge) {
+        if (unread > 0) {
+          bellBadge.textContent = unread > 99 ? '99+' : String(unread);
+          bellBadge.classList.remove('hidden');
+        } else {
+          bellBadge.classList.add('hidden');
+        }
+      }
+
+      const navBtn = document.querySelector('.nav-btn[data-tab="alerts"]');
+      if (navBtn) {
+        let dot = navBtn.querySelector('.nav-dot-badge');
+        if (unread > 0) {
+          if (!dot) {
+            dot = document.createElement('span');
+            dot.className = 'nav-dot-badge';
+            navBtn.appendChild(dot);
+          }
+          dot.textContent = unread > 99 ? '99+' : String(unread);
+        } else if (dot) {
+          dot.remove();
+        }
+      }
+    }
+
+    function markNotificationRead(id) {
+      const n = state.notifications.find(x => x.id === id);
+      if (n) {
+        n.read = true;
+        persistAll('');
+        updateNotificationBadges();
+        if (!document.getElementById('notificationsModal').classList.contains('hidden')) {
+          renderNotificationsModalList();
+        }
+        if (currentTab === 'alerts') {
+          renderCurrentRoleView();
+        }
+      }
+    }
+
+    function markAllNotificationsRead() {
+      getVisibleNotifications().forEach(n => { n.read = true; });
+      persistAll('');
+      updateNotificationBadges();
+      showToast('All notifications marked read');
+      if (!document.getElementById('notificationsModal').classList.contains('hidden')) {
+        renderNotificationsModalList();
+      }
+      if (currentTab === 'alerts') {
+        renderCurrentRoleView();
+      }
+    }
+
+    function openNotificationsDrawer() {
+      renderNotificationsModalList();
+      document.getElementById('notificationsModal').classList.remove('hidden');
+    }
+
+    function closeNotificationsModal() {
+      document.getElementById('notificationsModal').classList.add('hidden');
+    }
+
+    function renderNotificationsModalList() {
+      const list = getVisibleNotifications();
+      const unreadCount = list.filter(n => !n.read).length;
+      const badge = document.getElementById('notifModalUnreadBadge');
+      if (badge) badge.textContent = `${unreadCount} Unread`;
+
+      const body = document.getElementById('notificationsModalBody');
+      if (!body) return;
+
+      if (list.length === 0) {
+        body.innerHTML = '<div class="sub-card text-center" style="color:var(--muted);font-size:12px;">No notifications yet.</div>';
+        return;
+      }
+
+      body.innerHTML = list.map(n => {
+        const bTag = n.branchId === 'all' ? 'ALL' : getBranchById(n.branchId).shortCode;
+        const typeBadge = n.type === 'receipt' ? 'badge-emerald' : n.type === 'void_req' ? 'badge-crimson' : 'badge-plum';
+        return `
+          <div class="sub-card stack-2" style="${!n.read ? 'background:#fff8f8;border-color:#fca5a5;' : ''}">
+            <div class="flex-between">
+              <div class="flex-center">
+                <span class="badge ${typeBadge}">${esc(n.actorRole || 'Alert')}</span>
+                <span class="badge badge-sky">${esc(bTag)}</span>
+              </div>
+              <span style="font-size:10.5px;color:var(--muted);">${esc(n.ts)}</span>
+            </div>
+            <div style="font-weight:800;font-size:13px;color:var(--ink);">${esc(n.title)}</div>
+            <div style="font-size:12px;color:#334155;">${esc(n.message)}</div>
+            ${!n.read ? `<button type="button" onclick="markNotificationRead('${n.id}')" class="btn btn-xs btn-plum-soft">Mark as Read</button>` : ''}
+          </div>
+        `;
+      }).join('');
+    }
+
+    function persistAll(auditMsg = '', notifOptions = null) {
+      try {
+        if (notifOptions) {
+          pushNotification(notifOptions);
+        }
+        if (auditMsg) {
+          const stamp = new Date().toTimeString().slice(0, 5);
+          const actor = currentUser ? `${currentUser.name} (${currentUser.role})` : 'System';
+          const bTag = activeBranchId === 'all' ? 'HQ' : getBranchById(activeBranchId).shortCode;
+          state.auditLogs.unshift({
+            id: 'aud-' + Date.now() + '-' + Math.random().toString(36).slice(2, 5),
+            branchId: activeBranchId,
+            ts: `${getTodayISO()} ${stamp}`,
+            actor: `${actor} [${bTag}]`,
+            action: auditMsg
+          });
+          if (state.auditLogs.length > 80) state.auditLogs.length = 80;
+
+          if (!state.isOnline) {
+            state.pendingSyncQueue.push({
+              id: 'q-' + Date.now() + '-' + Math.random().toString(36).slice(2, 5),
+              branchId: activeBranchId,
+              ts: new Date().toISOString(),
+              actor,
+              action: auditMsg
+            });
+          }
+        }
+        SafeStorage.setItem(BRANCHES_KEY, JSON.stringify(branches));
+        SafeStorage.setItem(STORE_KEY, JSON.stringify(state));
+      } catch (e) {
+        // Fallback keeps in-memory state intact
+      }
+      updateSyncAndStorageUI();
+      updateNotificationBadges();
+    }
+
+    function toggleOnlineMode() {
+      state.isOnline = !state.isOnline;
+      if (state.isOnline && state.pendingSyncQueue.length > 0) {
+        const syncedCount = state.pendingSyncQueue.length;
+        state.pendingSyncQueue = [];
+        persistAll(`Synced ${syncedCount} queued offline record(s)`);
+        showToast(`Online • Synced ${syncedCount} queued item(s)`);
+      } else {
+        persistAll(state.isOnline ? 'Switched device to Online mode' : 'Switched device to Offline mode');
+        showToast(state.isOnline ? 'Device is Online' : 'Device is Offline — changes queued locally');
+      }
+    }
+
+    function updateSyncAndStorageUI() {
+      const qLen = state.pendingSyncQueue.length;
+      const loginNetBtn = document.getElementById('loginNetBtn');
+      if (loginNetBtn) {
+        loginNetBtn.textContent = state.isOnline
+          ? '● Online (Local + Cloud Ready)'
+          : `● Offline Mode (${qLen} queued)`;
+      }
+
+      const storageBanner = document.getElementById('storageModeBanner');
+      if (storageBanner) {
+        storageBanner.textContent = SafeStorage.isPersistent()
+          ? 'Storage: Browser localStorage active (persists across reloads)'
+          : 'Storage: Sandboxed/Restricted — using Safe In-Memory Fallback (100% functional)';
+      }
+
+      const dot = document.getElementById('hdrSyncDot');
+      const lbl = document.getElementById('hdrSyncLabel');
+      if (dot && lbl) {
+        dot.className = 'sync-dot ' + (state.isOnline ? 'online' : 'offline');
+        if (state.isOnline) {
+          lbl.textContent = 'Online';
+        } else {
+          lbl.textContent = qLen > 0 ? `Offline (${qLen})` : 'Offline';
+        }
+      }
+    }
+
+    // =========================================================================
+    // 4. BRANCH, CATEGORY BALANCE & PERIOD ANALYTICS ENGINE
+    // =========================================================================
+    function getBranchById(id) {
+      if (!id || id === 'all') return branches[0] || buildDefaultBranches()[0];
+      return branches.find(b => b.id === id) || branches[0] || buildDefaultBranches()[0];
+    }
+
+    function getBranchLabel(id) {
+      if (!id || id === 'all') return 'All Branches (Overall)';
+      const b = branches.find(x => x.id === id);
+      return b ? `${b.name} (${b.shortCode})` : 'Main Campus';
+    }
+
+    function getOperationalBranch() {
+      if (activeBranchId && activeBranchId !== 'all') return getBranchById(activeBranchId);
+      if (currentUser && currentUser.branchId && currentUser.branchId !== 'all') return getBranchById(currentUser.branchId);
+      return branches.find(b => b.active !== false) || branches[0];
+    }
+
+    function matchesBranch(itemBranchId, scopeId, includeAll = false) {
+      if (!scopeId || scopeId === 'all') return true;
+      if (includeAll && itemBranchId === 'all') return true;
+      return (itemBranchId || 'br-stoneridge') === scopeId;
+    }
+
+    function matchesActiveBranch(itemBranchId, includeAll = false) {
+      return matchesBranch(itemBranchId, activeBranchId, includeAll);
+    }
+
+    function centsToUSD(totalCents) {
+      const safe = Math.round(Number(totalCents) || 0);
+      const sign = safe < 0 ? '-' : '';
+      return sign + '$' + (Math.abs(safe) / 100).toFixed(2);
+    }
+
+    function formatReceiptNo(raw) {
+      const digits = String(raw ?? '').replace(/\D/g, '');
+      const num = parseInt(digits, 10);
+      if (isNaN(num) || num < 1) return '0328';
+      return String(num).padStart(4, '0');
+    }
+
+    function parseReceiptNum(recNo) {
+      const n = parseInt(String(recNo ?? '').replace(/\D/g, ''), 10);
+      return isNaN(n) ? 0 : n;
+    }
+
+    function inferReceiptCategorySplit(rec) {
+      if (rec.categorySplitCents && typeof rec.categorySplitCents === 'object') {
+        const base = emptyCategoryMap();
+        Object.keys(base).forEach(k => {
+          base[k] = Math.round(Number(rec.categorySplitCents[k]) || 0);
+        });
+        const sum = Object.values(base).reduce((a, b) => a + b, 0);
+        if (sum > 0) return base;
+      }
+
+      const amt = Math.round(Number(rec.totalCents) || 0);
+      const txt = String(rec.forText || '').toLowerCase();
+      const out = emptyCategoryMap();
+      if (txt.includes('uniform')) out.uniforms = amt;
+      else if (txt.includes('reg')) out.registrations = amt;
+      else if (txt.includes('meal') || txt.includes('snack') || txt.includes('food')) out.meals = amt;
+      else if (txt.includes('sport')) out.sportsFee = amt;
+      else if (txt.includes('fee') || txt.includes('school') || txt.includes('daycare') || txt.includes('playgroup') || txt.includes('reception') || txt.includes('pre-school')) {
+        out.schoolFees = amt;
+      } else {
+        out.other = amt;
+      }
+      return out;
+    }
+
+    function getLearnerExpectedCategories(learner) {
+      const base = emptyCategoryMap();
+      if (learner.categoryFeesCents && typeof learner.categoryFeesCents === 'object') {
+        FEE_CATEGORIES.forEach(cat => {
+          base[cat.key] = Math.round(Number(learner.categoryFeesCents[cat.key]) || 0);
+        });
+        const catSum = FEE_CATEGORIES.reduce((s, cat) => s + base[cat.key], 0);
+        if (catSum > 0) return base;
+      }
+      const total = Math.round(Number(learner.termFeeCents) || 0);      base.schoolFees = total;
+      return base;
+    }
+
+    function getLearnerPaidCategories(learnerId) {
+      const paid = emptyCategoryMap();
+      state.receipts
+        .filter(r => r.status !== 'Voided' && r.learnerId === learnerId)
+        .forEach(r => {
+          const split = inferReceiptCategorySplit(r);
+          Object.keys(paid).forEach(k => {
+            paid[k] += split[k] || 0;
+          });
+        });
+      return paid;
+    }
+
+    function getLearnerPaidCents(learnerId) {
+      return state.receipts
+        .filter(r => r.status !== 'Voided' && r.learnerId === learnerId)
+        .reduce((sum, r) => sum + Math.round(Number(r.totalCents) || 0), 0);
+    }
+
+    // Returns per-category { expected, collected, balance } for a branch or 'all'
+    function getBranchCategoryBalances(branchScope = activeBranchId) {
+      const scopedLearners = state.learners.filter(l => l.active !== false && matchesBranch(l.branchId, branchScope));
+      const scopedReceipts = state.receipts.filter(r => r.status !== 'Voided' && matchesBranch(r.branchId, branchScope));
+
+      const expected = emptyCategoryMap();
+      const collected = emptyCategoryMap();
+      const balance = emptyCategoryMap();
+
+      scopedLearners.forEach(l => {
+        const exp = getLearnerExpectedCategories(l);
+        FEE_CATEGORIES.forEach(cat => {
+          expected[cat.key] += exp[cat.key];
+        });
+      });
+
+      scopedReceipts.forEach(r => {
+        const split = inferReceiptCategorySplit(r);
+        Object.keys(collected).forEach(k => {
+          collected[k] += split[k] || 0;
+        });
+      });
+
+      FEE_CATEGORIES.forEach(cat => {
+        balance[cat.key] = Math.max(0, expected[cat.key] - collected[cat.key]);
+      });
+
+      const totalExpected = FEE_CATEGORIES.reduce((s, c) => s + expected[c.key], 0);
+      const totalCollected = Object.values(collected).reduce((s, v) => s + v, 0);
+      const totalBalance = FEE_CATEGORIES.reduce((s, c) => s + balance[c.key], 0);
+
+      return { expected, collected, balance, totalExpected, totalCollected, totalBalance };
+    }
+
+    // Period filtering: 'daily' | 'weekly' | 'monthly' | 'yearly' | 'custom'
+    function isDateInPeriod(isoDate, periodMode = adminPeriodMode, customStart = adminCustomStart, customEnd = adminCustomEnd) {
+      const d = String(isoDate || getTodayISO());
+      const today = getTodayISO();
+      if (periodMode === 'daily') {
+        return d === today;
+      }
+      if (periodMode === 'weekly') {
+        const start7 = shiftISODate(today, -6);
+        return d >= start7 && d <= today;
+      }
+      if (periodMode === 'monthly') {
+        return d.slice(0, 7) === today.slice(0, 7);
+      }
+      if (periodMode === 'yearly') {
+        return d.slice(0, 4) === today.slice(0, 4);
+      }
+      if (periodMode === 'custom') {
+        const s = customStart || '0000-01-01';
+        const e = customEnd || '9999-12-31';
+        return d >= s && d <= e;
+      }
+      return true;
+    }
+
+    function getPeriodLabel(periodMode = adminPeriodMode) {
+      const today = getTodayISO();
+      if (periodMode === 'daily') return `Daily (${today})`;
+      if (periodMode === 'weekly') return `Weekly (${shiftISODate(today, -6)} to ${today})`;
+      if (periodMode === 'monthly') return `Monthly (${today.slice(0, 7)})`;
+      if (periodMode === 'yearly') return `Yearly (${today.slice(0, 4)})`;
+      return `Custom (${adminCustomStart} to ${adminCustomEnd})`;
+    }
+
+    function getIncomeExpenditureReport(branchScope = activeBranchId, periodMode = adminPeriodMode) {
+      const periodReceipts = state.receipts.filter(r =>
+        r.status !== 'Voided' &&
+        matchesBranch(r.branchId, branchScope) &&
+        isDateInPeriod(r.date, periodMode)
+      );
+      const periodExpenses = state.expenses.filter(e =>
+        matchesBranch(e.branchId, branchScope) &&
+        isDateInPeriod(e.date, periodMode)
+      );
+
+      const incomeByCat = emptyCategoryMap();
+      let totalIncomeCents = 0;
+      const byMethod = { Cash: 0, EcoCash: 0, 'Bank/Swipe': 0 };
+
+      periodReceipts.forEach(r => {
+        const amt = Math.round(Number(r.totalCents) || 0);
+        totalIncomeCents += amt;
+        const m = r.paymentMethod || 'Cash';
+        byMethod[m] = (byMethod[m] || 0) + amt;
+
+        const split = inferReceiptCategorySplit(r);
+        Object.keys(incomeByCat).forEach(k => {
+          incomeByCat[k] += split[k] || 0;
+        });
+      });
+
+      let totalExpenseCents = 0;
+      const expenseByCat = {};
+      periodExpenses.forEach(e => {
+        const amt = Math.round(Number(e.amountCents) || 0);
+        totalExpenseCents += amt;
+        const cat = e.category || 'General Expense';
+        expenseByCat[cat] = (expenseByCat[cat] || 0) + amt;
+      });
+
+      const netCents = totalIncomeCents - totalExpenseCents;
+      const catBalances = getBranchCategoryBalances(branchScope);
+
+      return {
+        periodReceipts,
+        periodExpenses,
+        totalIncomeCents,
+        totalExpenseCents,
+        netCents,
+        incomeByCat,
+        expenseByCat,
+        byMethod,
+        catBalances
+      };
+    }
+
+    function getSchoolFinancials(branchScope = activeBranchId) {
+      const validRecs = state.receipts.filter(r => r.status !== 'Voided' && matchesBranch(r.branchId, branchScope));
+      const scopedLearners = state.learners.filter(l => l.active !== false && matchesBranch(l.branchId, branchScope));
+      const scopedExpenses = state.expenses.filter(e => matchesBranch(e.branchId, branchScope));
+
+      const collectedCents = validRecs.reduce((s, r) => s + Math.round(Number(r.totalCents) || 0), 0);
+      const expectedCents = scopedLearners.reduce((s, l) => s + Math.round(Number(l.termFeeCents) || 0), 0);
+      const arrearsCents = scopedLearners.reduce((s, l) => {
+        const paid = getLearnerPaidCents(l.id);
+        return s + Math.max(0, Math.round(Number(l.termFeeCents) || 0) - paid);
+      }, 0);
+      const expenseCents = scopedExpenses.reduce((s, e) => s + Math.round(Number(e.amountCents) || 0), 0);
+      const netCashflowCents = collectedCents - expenseCents;
+      const collectionPct = expectedCents > 0 ? Math.min(100, Math.round((collectedCents / expectedCents) * 100)) : 0;
+
+      const byMethod = { Cash: 0, EcoCash: 0, 'Bank/Swipe': 0 };
+      validRecs.forEach(r => {
+        const m = r.paymentMethod || 'Cash';
+        byMethod[m] = (byMethod[m] || 0) + Math.round(Number(r.totalCents) || 0);
+      });
+
+      return { collectedCents, expectedCents, arrearsCents, expenseCents, netCashflowCents, collectionPct, byMethod };
+    }
+
+    function toWordsUnder1000(num) {
+      const ones = ['', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine'];
+      const teens = ['Ten', 'Eleven', 'Twelve', 'Thirteen', 'Fourteen', 'Fifteen', 'Sixteen', 'Seventeen', 'Eighteen', 'Nineteen'];
+      const tens = ['', '', 'Twenty', 'Thirty', 'Forty', 'Fifty', 'Sixty', 'Seventy', 'Eighty', 'Ninety'];
+      let n = Math.floor(num);
+      let out = '';
+      if (n >= 100) {
+        out += ones[Math.floor(n / 100)] + ' Hundred';
+        n %= 100;
+        if (n > 0) out += ' and ';
+      }
+      if (n >= 20) {
+        out += tens[Math.floor(n / 10)];
+        n %= 10;
+        if (n > 0) out += '-' + ones[n];
+      } else if (n >= 10) {
+        out += teens[n - 10];
+      } else if (n > 0) {
+        out += ones[n];
+      }
+      return out;
+    }
+
+    function buildAmountWords(dollars, cents) {
+      const d = Math.max(0, Math.floor(Number(dollars) || 0));
+      const c = Math.max(0, Math.min(99, Math.floor(Number(cents) || 0)));
+      let dPart = 'Zero';
+      if (d > 0) {
+        const chunks = [];
+        let rem = d;
+        if (rem >= 1000000) {
+          chunks.push(toWordsUnder1000(Math.floor(rem / 1000000)) + ' Million');
+          rem %= 1000000;
+        }
+        if (rem >= 1000) {
+          chunks.push(toWordsUnder1000(Math.floor(rem / 1000)) + ' Thousand');
+          rem %= 1000;
+        }
+        if (rem > 0) chunks.push(toWordsUnder1000(rem));
+        dPart = chunks.join(' ');
+      }
+      const dUnit = d === 1 ? 'Dollar' : 'Dollars';
+      const cPart = c === 0 ? 'Zero' : (toWordsUnder1000(c) || 'Zero');
+      const cUnit = c === 1 ? 'Cent' : 'Cents';
+      return `${dPart} ${dUnit} and ${cPart} ${cUnit} Only`;
+    }
+
+    function esc(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function mountEmblems() {
+      const tpl = document.getElementById('schoolEmblemTpl');
+      if (!tpl) return;
+      document.querySelectorAll('[data-emblem-slot]').forEach(el => {
+        el.innerHTML = '';
+        el.appendChild(tpl.content.cloneNode(true));
+      });
+    }
+
+    function showToast(msg) {
+      const host = document.getElementById('toastHost');
+      if (!host) return;
+      const pill = document.createElement('div');
+      pill.className = 'toast-pill';
+      pill.textContent = msg;
+      host.appendChild(pill);
+      setTimeout(() => {
+        pill.style.opacity = '0';
+        pill.style.transition = 'opacity 0.2s ease';
+        setTimeout(() => pill.remove(), 220);
+      }, 2200);
+    }
+
+    // =========================================================================
+    // 5. LOGIN, BRANCH SELECTION & ROLE SESSION ROUTING
+    // =========================================================================
+    const ROLE_TABS = {
+      Admin: [
+        { id: 'overview', label: 'Reports & Bal', icon: '📊' },
+        { id: 'receipts_rep', label: 'Receipts', icon: '🧾' },
+        { id: 'alerts', label: 'Alerts', icon: '🔔' },
+        { id: 'branches', label: 'Branches', icon: '🏫' },
+        { id: 'learners', label: 'Learners', icon: '🧒' },
+        { id: 'staff', label: 'Staff', icon: '🔐' }
+      ],
+      Teacher: [
+        { id: 'attendance', label: 'Attendance', icon: '✅' },
+        { id: 'care', label: 'Care & Meals', icon: '🥣' },
+        { id: 'notices', label: 'Notices', icon: '📢' },
+        { id: 'roster', label: 'My Class', icon: '🧒' }
+      ],
+      Cashier: [
+        { id: 'issue', label: 'New Receipt', icon: '🧾' },
+        { id: 'history', label: 'Receipts', icon: '📒' },
+        { id: 'cashup', label: 'Cash-Up', icon: '💵' },
+        { id: 'balances', label: 'Balances', icon: '🧒' }
+      ],
+      Accountant: [
+        { id: 'finance', label: 'Income/Exp', icon: '📈' },
+        { id: 'expenses', label: 'Expenses', icon: '💸' },
+        { id: 'arrears', label: 'Fee Arrears', icon: '📋' },
+        { id: 'ledger', label: 'Audit & CSV', icon: '📑' }
+      ],
+      Parent: [
+        { id: 'child', label: 'My Child', icon: '💛' },
+        { id: 'fees', label: 'Fees & Slips', icon: '🧾' },
+        { id: 'school_news', label: 'Notices', icon: '📢' },
+        { id: 'contact', label: 'School Info', icon: '🏫' }
+      ]
+    };
+
+    function populateLoginBranchSelect(user) {
+      const bSel = document.getElementById('loginBranchSelect');
+      if (!bSel) return;
+      const activeBranches = branches.filter(b => b.active !== false);
+      const allowAll = !user || user.role === 'Admin' || user.role === 'Accountant' || user.branchId === 'all';
+
+      let html = '';
+      if (allowAll) {
+        html += `<option value="all">All Branches (Overall)</option>`;
+      }
+      html += activeBranches.map(b => `
+        <option value="${esc(b.id)}">${esc(b.name)} [${esc(b.shortCode)}]</option>
+      `).join('');
+
+      bSel.innerHTML = html;
+      if (user && user.branchId && user.branchId !== 'all' && activeBranches.some(b => b.id === user.branchId)) {
+        bSel.value = user.branchId;
+      } else if (allowAll) {
+        bSel.value = 'all';
+      } else if (activeBranches[0]) {
+        bSel.value = activeBranches[0].id;
+      }
+    }
+
+    function onLoginUserChange() {
+      const uid = document.getElementById('loginUserSelect').value;
+      const user = state.users.find(u => u.id === uid);
+      populateLoginBranchSelect(user);
+    }
+
+    function renderLoginScreen() {
+      const sel = document.getElementById('loginUserSelect');
+      const chips = document.getElementById('demoRoleChips');
+      const activeUsers = state.users.filter(u => u.active !== false);
+
+      sel.innerHTML = activeUsers.map(u => `
+        <option value="${esc(u.id)}">${esc(u.role)} — ${esc(u.name)} (${esc(u.title)})</option>
+      `).join('');
+
+      populateLoginBranchSelect(activeUsers[0]);
+
+      chips.innerHTML = activeUsers.map(u => {
+        const bTag = u.branchId === 'all' ? 'ALL' : getBranchById(u.branchId).shortCode;
+        return `
+          <button type="button" onclick="quickLogin('${esc(u.id)}')" class="role-chip">
+            <div class="min-w-0">
+              <div style="font-size:12.5px;font-weight:800;color:var(--ink);" class="truncate">${esc(u.name)}</div>
+              <div style="font-size:11px;color:var(--muted);" class="truncate">${esc(u.title)}</div>
+            </div>
+            <div class="flex-center shrink-0" style="gap:5px;">
+              <span class="badge badge-sky">${esc(bTag)}</span>
+              <span class="badge badge-plum">${esc(u.role)}</span>
+              <span style="font-size:10.5px;font-weight:800;color:var(--muted);">PIN ${esc(u.pin)}</span>
+            </div>
+          </button>
+        `;
+      }).join('');
+
+      updateSyncAndStorageUI();
+      mountEmblems();
+    }
+
+    function handlePinLoginSubmit(e) {
+      e.preventDefault();
+      const uid = document.getElementById('loginUserSelect').value;
+      const chosenBranch = document.getElementById('loginBranchSelect').value;
+      const pin = document.getElementById('loginPinInput').value.trim();
+      const user = state.users.find(u => u.id === uid && u.active !== false);
+      if (!user) {
+        showToast('Account not found');
+        return;
+      }
+      if (user.pin !== pin) {
+        showToast('Invalid 4-digit PIN');
+        return;
+      }
+      startSession(user, chosenBranch);
+    }
+
+    function quickLogin(userId) {
+      const user = state.users.find(u => u.id === userId && u.active !== false);
+      if (!user) return;
+      document.getElementById('loginUserSelect').value = user.id;
+      populateLoginBranchSelect(user);
+      const chosenBranch = document.getElementById('loginBranchSelect').value || user.branchId || 'all';
+      document.getElementById('loginPinInput').value = user.pin;
+      startSession(user, chosenBranch);
+    }
+
+    function renderHeaderBranchSwitcher() {
+      const host = document.getElementById('hdrBranchHost');
+      if (!host || !currentUser) return;
+      const activeBranches = branches.filter(b => b.active !== false);
+      const canSwitch = currentUser.role === 'Admin' || currentUser.role === 'Accountant' || currentUser.branchId === 'all';
+
+      if (canSwitch) {
+        host.innerHTML = `
+          <select aria-label="Active Branch Switcher" onchange="switchActiveBranch(this.value)"
+            style="background:rgba(255,255,255,0.16);color:#ffffff;border:1px solid rgba(255,255,255,0.28);border-radius:999px;padding:3px 8px;font-size:10.5px;font-weight:800;max-width:142px;">
+            <option value="all" style="color:#18181b;" ${activeBranchId === 'all' ? 'selected' : ''}>All Branches</option>
+            ${activeBranches.map(b => `
+              <option value="${esc(b.id)}" style="color:#18181b;" ${activeBranchId === b.id ? 'selected' : ''}>${esc(b.shortCode)} • ${esc(b.name)}</option>
+            `).join('')}
+          </select>
+        `;
+      } else {
+        const b = getBranchById(activeBranchId);
+        host.innerHTML = `
+          <span class="badge" style="background:rgba(255,255,255,0.18);color:#fff;border:1px solid rgba(255,255,255,0.25);font-size:10px;">
+            ${esc(b.shortCode)}
+          </span>
+        `;
+      }
+    }
+
+    function switchActiveBranch(newBranchId) {
+      activeBranchId = newBranchId;
+      adminReceiptBranchFilter = newBranchId;
+      const opBranch = getOperationalBranch();
+      cashierDraft.branchId = opBranch.id;
+      cashierDraft.receiptNo = formatReceiptNo(opBranch.nextReceiptNo);
+      renderHeaderBranchSwitcher();
+      renderCurrentRoleView();
+      showToast(`Scope: ${getBranchLabel(activeBranchId)}`);
+    }
+
+    function startSession(user, chosenBranch = '') {
+      currentUser = user;
+      if (chosenBranch) {
+        activeBranchId = chosenBranch;
+      } else if (user.branchId && user.branchId !== 'all') {
+        activeBranchId = user.branchId;
+      } else {
+        activeBranchId = 'all';
+      }
+
+      adminReceiptBranchFilter = activeBranchId;
+      document.getElementById('loginPinInput').value = '';
+      document.getElementById('loginView').classList.add('hidden');
+      document.getElementById('workspaceView').classList.remove('hidden');
+
+      document.getElementById('hdrSchoolName').textContent = state.settings.schoolName;
+      document.getElementById('hdrSchoolTagline').textContent = state.settings.tagline;
+      document.getElementById('hdrRoleBadge').textContent = user.role.toUpperCase();
+      document.getElementById('hdrUserName').textContent = user.name;
+
+      renderHeaderBranchSwitcher();
+
+      const opBranch = getOperationalBranch();
+      cashierDraft.branchId = opBranch.id;
+      cashierDraft.signature = user.name;
+      cashierDraft.receiptNo = formatReceiptNo(opBranch.nextReceiptNo);
+      cashierDraft.date = getTodayISO();
+
+      teacherClassFilter = 'All';
+      const tabs = ROLE_TABS[user.role] || ROLE_TABS.Admin;
+      currentTab = tabs[0].id;
+      renderBottomNav();
+      renderCurrentRoleView();
+      updateSyncAndStorageUI();
+      updateNotificationBadges();
+      showToast(`Signed in: ${user.name}`);
+    }
+
+    function logoutUser() {
+      currentUser = null;
+      activeBranchId = 'all';
+      currentTab = '';
+      closeNotificationsModal();
+      closeSlipModal();
+      document.getElementById('workspaceView').classList.add('hidden');
+      document.getElementById('loginView').classList.remove('hidden');
+      renderLoginScreen();
+      showToast('Signed out');
+    }
+
+    function renderBottomNav() {
+      const nav = document.getElementById('roleBottomNav');
+      if (!nav || !currentUser) return;
+      const tabs = ROLE_TABS[currentUser.role] || ROLE_TABS.Admin;
+      nav.style.gridTemplateColumns = `repeat(${tabs.length}, minmax(0, 1fr))`;
+      nav.innerHTML = tabs.map(t => `
+        <button type="button" data-tab="${t.id}" onclick="switchRoleTab('${t.id}')" class="nav-btn ${currentTab === t.id ? 'active' : ''}">
+          <span class="nav-ico">${t.icon}</span>
+          <span>${t.label}</span>
+        </button>
+      `).join('');
+      updateNotificationBadges();
+    }
+
+    function switchRoleTab(tabId) {
+      currentTab = tabId;
+      renderBottomNav();
+      renderCurrentRoleView();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function renderCurrentRoleView() {
+      const container = document.getElementById('roleMainContainer');
+      if (!container || !currentUser) return;
+
+      let html = '';
+      if (currentUser.role === 'Admin') html = renderAdminTab(currentTab);
+      else if (currentUser.role === 'Teacher') html = renderTeacherTab(currentTab);
+      else if (currentUser.role === 'Cashier') html = renderCashierTab(currentTab);
+      else if (currentUser.role === 'Accountant') html = renderAccountantTab(currentTab);
+      else html = renderParentTab(currentTab);
+
+      container.innerHTML = html;
+      mountEmblems();
+      updateNotificationBadges();
+      if (currentUser.role === 'Cashier' && currentTab === 'issue') {
+        syncCashierPreviewDOM();
+      }
+    }
+
+    // =========================================================================
+    // 6. ADMIN DASHBOARD (REPORTS, CATEGORY BALANCES, ALERTS, BRANCHES, STAFF)
+    // =========================================================================
+    function renderPeriodControlsHTML() {
+      const periods = [
+        { id: 'daily', label: 'Daily' },
+        { id: 'weekly', label: 'Weekly' },
+        { id: 'monthly', label: 'Monthly' },
+        { id: 'yearly', label: 'Yearly' },
+        { id: 'custom', label: 'Custom' }
+      ];
+      return `
+        <div class="sub-card stack-2">
+          <div class="flex-between">
+            <span style="font-size:11px;font-weight:800;color:var(--plum);text-transform:uppercase;">Report Period</span>
+            <span class="badge badge-plum">${esc(getPeriodLabel(adminPeriodMode))}</span>
+          </div>
+          <div class="flex-wrap">
+            ${periods.map(p => `
+              <button type="button" onclick="adminPeriodMode='${p.id}';renderCurrentRoleView();"
+                class="btn btn-xs ${adminPeriodMode === p.id ? 'btn-plum' : 'btn-soft'}">${p.label}</button>
+            `).join('')}
+          </div>
+          ${adminPeriodMode === 'custom' ? `
+            <div class="grid-2" style="margin-top:4px;">
+              <div>
+                <label class="label">From</label>
+                <input type="date" value="${esc(adminCustomStart)}" onchange="adminCustomStart=this.value;renderCurrentRoleView();" class="input" style="padding:6px 8px;font-size:12px;" />
+              </div>
+              <div>
+                <label class="label">To</label>
+                <input type="date" value="${esc(adminCustomEnd)}" onchange="adminCustomEnd=this.value;renderCurrentRoleView();" class="input" style="padding:6px 8px;font-size:12px;" />
+              </div>
+            </div>
+          ` : ''}
+        </div>
+      `;
+    }
+
+    function renderCategoryBalancesCard(branchScope, titleLabel) {
+      const catBal = getBranchCategoryBalances(branchScope);
+      return `
+        <div class="card stack-3">
+          <div class="flex-between">
+            <div>
+              <h2 class="section-title">${esc(titleLabel)}</h2>
+              <div style="font-size:11px;color:var(--muted);">School Fees • Uniforms • Registrations • Meals • Sports Fee</div>
+            </div>
+            <span class="badge badge-emerald">Collected ${centsToUSD(catBal.totalCollected)}</span>
+          </div>
+
+          <div class="grid-3 text-center sub-card" style="background:var(--plum-soft);border-color:var(--plum-border);">
+            <div><div class="kpi-label">Expected</div><strong style="font-size:13px;">${centsToUSD(catBal.totalExpected)}</strong></div>
+            <div><div class="kpi-label">Collected</div><strong style="font-size:13px;color:var(--emerald);">${centsToUSD(catBal.totalCollected)}</strong></div>
+            <div><div class="kpi-label">Balance Due</div><strong style="font-size:13px;color:var(--crimson);">${centsToUSD(catBal.totalBalance)}</strong></div>
+          </div>
+
+          <div class="stack-2">
+            ${FEE_CATEGORIES.map(cat => {
+              const exp = catBal.expected[cat.key] || 0;
+              const col = catBal.collected[cat.key] || 0;
+              const bal = catBal.balance[cat.key] || 0;
+              const pct = exp > 0 ? Math.min(100, Math.round((col / exp) * 100)) : (col > 0 ? 100 : 0);
+              return `
+                <div class="sub-card" style="padding:9px 11px;">
+                  <div class="flex-between">
+                    <strong style="font-size:12.5px;color:var(--ink);">${esc(cat.label)}</strong>
+                    <div class="flex-center" style="gap:6px;">
+                      <span class="badge badge-emerald">Got ${centsToUSD(col)}</span>
+                      <span class="badge ${bal > 0 ? 'badge-crimson' : 'badge-slate'}">Bal ${centsToUSD(bal)}</span>
+                    </div>
+                  </div>
+                  <div class="progress-track">
+                    <div class="progress-fill" style="width:${pct}%;"></div>
+                  </div>
+                  <div class="flex-between" style="font-size:10.5px;color:var(--muted);margin-top:3px;">
+                    <span>Target/Billed: ${centsToUSD(exp)}</span>
+                    <span>${pct}% collected</span>
+                  </div>
+                </div>
+              `;
+            }).join('')}
+          </div>
+        </div>
+      `;
+    }
+
+    function renderAdminTab(tab) {
+      const today = getTodayISO();
+      const voidReqs = state.receipts.filter(r => r.status === 'Void Requested' && matchesActiveBranch(r.branchId));
+
+      if (tab === 'overview') {
+        const rep = getIncomeExpenditureReport(activeBranchId, adminPeriodMode);
+        const overallRep = getIncomeExpenditureReport('all', adminPeriodMode);
+        const activeLearners = state.learners.filter(l => l.active !== false && matchesActiveBranch(l.branchId));
+        const todayAtt = state.attendance.filter(a => a.date === today && matchesActiveBranch(a.branchId));
+        const presentCount = todayAtt.filter(a => a.status === 'Present' || a.status === 'Late').length;
+        const attPct = activeLearners.length > 0 ? Math.round((presentCount / activeLearners.length) * 100) : 0;
+
+        return `
+          <div class="flex-between sub-card" style="background:var(--plum-soft);border-color:var(--plum-border);">
+            <div style="font-size:12px;font-weight:800;color:var(--plum);">
+              Scope: ${esc(getBranchLabel(activeBranchId))} • Attendance ${attPct}%
+            </div>
+            <button type="button" onclick="openNotificationsDrawer()" class="btn btn-xs btn-crimson">
+              Alerts (${getUnreadNotificationCount()})
+            </button>
+          </div>
+
+          ${renderPeriodControlsHTML()}
+
+          <!-- Period Income vs Expenditure Summary -->
+          <div class="card stack-3">
+            <div class="flex-between">
+              <h2 class="section-title">Income vs. Expenditure (${esc(getBranchLabel(activeBranchId))})</h2>
+              <span class="badge ${rep.netCents >= 0 ? 'badge-emerald' : 'badge-crimson'}">
+                Net ${rep.netCents >= 0 ? 'Surplus' : 'Deficit'}: ${centsToUSD(rep.netCents)}
+              </span>
+            </div>
+
+            <div class="grid-3">
+              <div class="kpi-tile">
+                <div class="kpi-label">Period Income</div>
+                <div class="kpi-val" style="color:var(--emerald);">${centsToUSD(rep.totalIncomeCents)}</div>
+                <div class="kpi-sub">${rep.periodReceipts.length} receipts</div>
+              </div>
+              <div class="kpi-tile">
+                <div class="kpi-label">Expenditure</div>
+                <div class="kpi-val" style="color:var(--crimson);">${centsToUSD(rep.totalExpenseCents)}</div>
+                <div class="kpi-sub">${rep.periodExpenses.length} expenses</div>
+              </div>
+              <div class="kpi-tile">
+                <div class="kpi-label">Net Cashflow</div>
+                <div class="kpi-val" style="color:${rep.netCents >= 0 ? 'var(--plum)' : 'var(--crimson)'};">${centsToUSD(rep.netCents)}</div>
+                <div class="kpi-sub">${esc(adminPeriodMode)}</div>
+              </div>
+            </div>
+
+            <!-- Income Breakdown by Fee Category -->
+            <div class="sub-card stack-2">
+              <div style="font-size:11px;font-weight:800;color:var(--plum);text-transform:uppercase;">Period Income by Category</div>
+              ${FEE_CATEGORIES.map(c => `
+                <div class="flex-between" style="font-size:12px;padding:2px 0;border-bottom:1px dashed var(--border);">
+                  <span>${esc(c.label)}</span>
+                  <strong style="color:var(--emerald);">${centsToUSD(rep.incomeByCat[c.key] || 0)}</strong>
+                </div>
+              `).join('')}
+            </div>
+
+            <!-- Expenditure Breakdown -->
+            <div class="sub-card stack-2">
+              <div style="font-size:11px;font-weight:800;color:var(--crimson);text-transform:uppercase;">Period Expenditure Breakdown</div>
+              ${Object.keys(rep.expenseByCat).length > 0 ? Object.entries(rep.expenseByCat).map(([cat, amt]) => `
+                <div class="flex-between" style="font-size:12px;padding:2px 0;border-bottom:1px dashed var(--border);">
+                  <span>${esc(cat)}</span>
+                  <strong style="color:var(--crimson);">-${centsToUSD(amt)}</strong>
+                </div>
+              `).join('') : '<div style="font-size:12px;color:var(--muted);">No expenses recorded in this period.</div>'}
+            </div>
+          </div>
+
+          <!-- Per-Branch & Overall Category Balances (School Fees, Uniforms, Registrations, Meals, Sports Fee) -->
+          ${renderCategoryBalancesCard(activeBranchId, `${activeBranchId === 'all' ? 'Overall All-Branches' : getBranchById(activeBranchId).shortCode} Category Balances`)}
+
+          ${activeBranchId !== 'all' ? renderCategoryBalancesCard('all', 'Overall School-Wide Category Balances (All Branches)') : ''}
+
+          <!-- Overall Schools Summary + Branch-by-Branch Performance -->
+          <div class="card stack-3">
+            <div class="flex-between">
+              <h2 class="section-title">Overall Schools &amp; Branch Performance</h2>
+              <span class="badge badge-sky">${esc(getPeriodLabel(adminPeriodMode))}</span>
+            </div>
+
+            <div class="sub-card" style="background:var(--plum-soft);border-color:var(--plum-border);">
+              <div style="font-size:11px;font-weight:800;color:var(--plum);text-transform:uppercase;">Overall All-Branches Total (${esc(adminPeriodMode)})</div>
+              <div class="grid-3 text-center" style="margin-top:6px;">
+                <div><div style="font-size:10px;color:var(--muted);">INCOME</div><strong style="color:var(--emerald);">${centsToUSD(overallRep.totalIncomeCents)}</strong></div>
+                <div><div style="font-size:10px;color:var(--muted);">EXPENSE</div><strong style="color:var(--crimson);">${centsToUSD(overallRep.totalExpenseCents)}</strong></div>
+                <div><div style="font-size:10px;color:var(--muted);">NET</div><strong style="color:var(--plum);">${centsToUSD(overallRep.netCents)}</strong></div>
+              </div>
+            </div>
+
+            <div class="stack-2">
+              ${branches.map(b => {
+                const bRep = getIncomeExpenditureReport(b.id, adminPeriodMode);
+                const bLearners = state.learners.filter(l => l.active !== false && (l.branchId || 'br-stoneridge') === b.id);
+                const bPresent = state.attendance.filter(a => a.date === today && (a.branchId || 'br-stoneridge') === b.id && (a.status === 'Present' || a.status === 'Late')).length;
+                const bAttPct = bLearners.length > 0 ? Math.round((bPresent / bLearners.length) * 100) : 0;
+                const bFin = getSchoolFinancials(b.id);
+                return `
+                  <div class="sub-card stack-2">
+                    <div class="flex-between">
+                      <div class="min-w-0">
+                        <div style="font-weight:800;font-size:13px;" class="truncate">${esc(b.name)} <span class="badge badge-plum">${esc(b.shortCode)}</span></div>
+                        <div style="font-size:11px;color:var(--muted);">${bLearners.length} learners • Att ${bAttPct}% • Collection ${bFin.collectionPct}%</div>
+                      </div>
+                      <span class="badge ${bRep.netCents >= 0 ? 'badge-emerald' : 'badge-crimson'}">
+                        Net ${centsToUSD(bRep.netCents)}
+                      </span>
+                    </div>
+                    <div class="grid-3 text-center" style="background:#fff;padding:6px;border-radius:8px;border:1px solid var(--border);">
+                      <div><div style="font-size:10px;color:var(--muted);">INCOME</div><strong style="font-size:12px;color:var(--emerald);">${centsToUSD(bRep.totalIncomeCents)}</strong></div>
+                      <div><div style="font-size:10px;color:var(--muted);">EXPENSE</div><strong style="font-size:12px;color:var(--crimson);">${centsToUSD(bRep.totalExpenseCents)}</strong></div>
+                      <div><div style="font-size:10px;color:var(--muted);">BALANCE DUE</div><strong style="font-size:12px;color:var(--amber);">${centsToUSD(bRep.catBalances.totalBalance)}</strong></div>
+                    </div>
+                    <div style="font-size:10.5px;color:var(--muted);">
+                      Fees: ${centsToUSD(bRep.catBalances.collected.schoolFees)} • Uniforms: ${centsToUSD(bRep.catBalances.collected.uniforms)} • Reg: ${centsToUSD(bRep.catBalances.collected.registrations)} • Meals: ${centsToUSD(bRep.catBalances.collected.meals)} • Sports: ${centsToUSD(bRep.catBalances.collected.sportsFee)}
+                    </div>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+          </div>
+
+          ${voidReqs.length > 0 ? `
+            <div class="card stack-2" style="border-color:#fca5a5;background:#fff8f8;">
+              <div class="flex-between">
+                <h2 class="section-title" style="color:var(--crimson);">Void Approval Queue (${voidReqs.length})</h2>
+                <span class="badge badge-crimson">Action Required</span>
+              </div>
+              ${voidReqs.map(r => `
+                <div class="sub-card stack-2" style="background:#fff;">
+                  <div>
+                    <strong style="color:var(--crimson);">Receipt No. ${esc(formatReceiptNo(r.receiptNo))}</strong> • ${centsToUSD(r.totalCents)} <span class="badge badge-sky">${esc(getBranchById(r.branchId).shortCode)}</span>
+                    <div style="font-size:12px;color:var(--muted);">${esc(r.receivedFrom)} (${esc(r.forText)})</div>
+                  </div>
+                  <div class="grid-2">
+                    <button type="button" onclick="adminDecideVoid('${r.id}', true)" class="btn btn-xs btn-crimson">Approve Void</button>
+                    <button type="button" onclick="adminDecideVoid('${r.id}', false)" class="btn btn-xs btn-soft">Reject</button>
+                  </div>
+                </div>
+              `).join('')}
+            </div>
+          ` : ''}
+
+          <div class="card stack-2">
+            <h2 class="section-title">Reports Export &amp; Backup</h2>
+            <div class="flex-wrap">
+              <button type="button" onclick="exportReceiptsCSV()" class="btn btn-xs btn-emerald">Receipts CSV</button>
+              <button type="button" onclick="exportExpensesCSV()" class="btn btn-xs btn-rose-soft">Expenses CSV</button>
+              <button type="button" onclick="exportIncomeExpenditureCSV()" class="btn btn-xs btn-sky-soft">Income vs Exp CSV</button>
+              <button type="button" onclick="exportFullJSON()" class="btn btn-xs btn-plum-soft">Full JSON Backup</button>
+              <label class="btn btn-xs btn-soft" style="cursor:pointer;">
+                Restore JSON
+                <input type="file" accept=".json,application/json" onchange="importJSONBackup(event)" class="hidden" />
+              </label>
+              <button type="button" onclick="resetDemoData()" class="btn btn-xs btn-rose-soft">Reset Demo</button>
+            </div>
+          </div>
+        `;
+      }
+
+      if (tab === 'receipts_rep') {
+        const filteredRecs = state.receipts
+          .filter(r => {
+            const bMatch = adminReceiptBranchFilter === 'all' || (r.branchId || 'br-stoneridge') === adminReceiptBranchFilter;
+            const pMatch = isDateInPeriod(r.date, adminPeriodMode);
+            const mMatch = adminReceiptMethodFilter === 'all' || (r.paymentMethod || 'Cash') === adminReceiptMethodFilter;
+            const split = inferReceiptCategorySplit(r);
+            const cMatch = adminReceiptCategoryFilter === 'all' || (split[adminReceiptCategoryFilter] || 0) > 0;
+            const qMatch = !adminReceiptSearch ||
+              String(r.receiptNo).toLowerCase().includes(adminReceiptSearch) ||
+              String(r.receivedFrom).toLowerCase().includes(adminReceiptSearch) ||
+              String(r.issuedBy || r.signature || '').toLowerCase().includes(adminReceiptSearch) ||
+              String(r.forText).toLowerCase().includes(adminReceiptSearch);
+            return bMatch && pMatch && mMatch && cMatch && qMatch;
+          })
+          .sort((a, b) => parseReceiptNum(b.receiptNo) - parseReceiptNum(a.receiptNo));
+
+        const validFilteredTotal = filteredRecs
+          .filter(r => r.status !== 'Voided')
+          .reduce((s, r) => s + (r.totalCents || 0), 0);
+
+        return `
+          <div class="card stack-3">
+            <div class="flex-between">
+              <div>
+                <h2 class="section-title">Admin Receipt Report</h2>
+                <div style="font-size:11px;color:var(--muted);">${filteredRecs.length} matching • Valid Total: <strong style="color:var(--emerald);">${centsToUSD(validFilteredTotal)}</strong></div>
+              </div>
+              <button type="button" onclick="exportReceiptsCSV()" class="btn btn-xs btn-emerald">Export CSV</button>
+            </div>
+
+            ${renderPeriodControlsHTML()}
+
+            <div class="grid-3">
+              <div>
+                <label class="label">Branch</label>
+                <select onchange="adminReceiptBranchFilter=this.value;renderCurrentRoleView();" class="select" style="padding:6px 8px;font-size:12px;">
+                  <option value="all" ${adminReceiptBranchFilter === 'all' ? 'selected' : ''}>All Branches</option>
+                  ${branches.map(b => `<option value="${esc(b.id)}" ${adminReceiptBranchFilter === b.id ? 'selected' : ''}>${esc(b.shortCode)}</option>`).join('')}
+                </select>
+              </div>
+              <div>
+                <label class="label">Category</label>
+                <select onchange="adminReceiptCategoryFilter=this.value;renderCurrentRoleView();" class="select" style="padding:6px 8px;font-size:12px;">
+                  <option value="all" ${adminReceiptCategoryFilter === 'all' ? 'selected' : ''}>All Items</option>
+                  ${FEE_CATEGORIES.map(c => `<option value="${c.key}" ${adminReceiptCategoryFilter === c.key ? 'selected' : ''}>${esc(c.short)}</option>`).join('')}
+                </select>
+              </div>
+              <div>
+                <label class="label">Channel</label>
+                <select onchange="adminReceiptMethodFilter=this.value;renderCurrentRoleView();" class="select" style="padding:6px 8px;font-size:12px;">
+                  <option value="all" ${adminReceiptMethodFilter === 'all' ? 'selected' : ''}>All Modes</option>
+                  <option value="Cash" ${adminReceiptMethodFilter === 'Cash' ? 'selected' : ''}>Cash</option>
+                  <option value="EcoCash" ${adminReceiptMethodFilter === 'EcoCash' ? 'selected' : ''}>EcoCash</option>
+                  <option value="Bank/Swipe" ${adminReceiptMethodFilter === 'Bank/Swipe' ? 'selected' : ''}>Swipe</option>
+                </select>
+              </div>
+            </div>
+
+            <input type="text" value="${esc(adminReceiptSearch)}" oninput="adminReceiptSearch=this.value.toLowerCase();renderCurrentRoleView();" placeholder="Search receipt #, payer, cashier, or item..." class="input" />
+          </div>
+
+          <div class="stack-2">
+            ${filteredRecs.map(r => {
+              const br = getBranchById(r.branchId);
+              return `
+                <div class="card stack-2" style="padding:12px;${r.status === 'Voided' ? 'opacity:0.65;' : ''}">
+                  <div class="flex-between">
+                    <div>
+                      <strong style="color:var(--crimson);">No. ${esc(formatReceiptNo(r.receiptNo))}</strong>
+                      <span class="badge badge-sky">${esc(br.shortCode)}</span>
+                      <span style="font-size:11px;color:var(--muted);">${esc(r.date)}</span>
+                      <div style="font-weight:800;">${esc(r.receivedFrom)}</div>
+                      <div style="font-size:11.5px;color:var(--muted);">For: ${esc(r.forText)} • By ${esc(r.issuedBy || r.signature || 'Cashier')} (${esc(r.paymentMethod || 'Cash')})</div>
+                    </div>
+                    <div class="text-right shrink-0">
+                      <div style="font-weight:900;font-size:15px;color:var(--plum);">${centsToUSD(r.totalCents)}</div>
+                      <span class="badge ${r.status === 'Voided' ? 'badge-crimson' : r.status === 'Void Requested' ? 'badge-amber' : 'badge-emerald'}">${esc(r.status || 'Valid')}</span>
+                    </div>
+                  </div>
+                  <div class="flex-between" style="padding-top:6px;border-top:1px solid var(--border);">
+                    <button type="button" onclick="openSlipModal('${r.id}')" class="btn btn-xs btn-plum-soft">View / Print Slip</button>
+                    ${r.status === 'Void Requested' ? `
+                      <div class="flex-center">
+                        <button type="button" onclick="adminDecideVoid('${r.id}',true)" class="btn btn-xs btn-crimson">Approve Void</button>
+                        <button type="button" onclick="adminDecideVoid('${r.id}',false)" class="btn btn-xs btn-soft">Reject</button>
+                      </div>
+                    ` : ''}
+                  </div>
+                </div>
+              `;
+            }).join('') || '<div class="card text-center" style="color:var(--muted);font-size:12px;">No receipts match the selected filters.</div>'}
+          </div>
+        `;
+      }
+
+      if (tab === 'alerts') {
+        const allVis = getVisibleNotifications();
+        const filteredNotifs = allVis.filter(n => {
+          if (adminNotifFilter === 'unread') return !n.read;
+          if (adminNotifFilter === 'receipt') return n.type === 'receipt' || n.type === 'void_req';
+          if (adminNotifFilter === 'admin_post') return n.type === 'admin_post';
+          return true;
+        });
+
+        return `
+          <div class="card stack-3">
+            <div class="flex-between">
+              <h2 class="section-title">Post Admin Alert / Notice</h2>
+              <button type="button" onclick="markAllNotificationsRead()" class="btn btn-xs btn-plum-soft">Mark All Read</button>
+            </div>
+            <form onsubmit="adminPostAlert(event)" class="stack-3">
+              <div class="grid-2">
+                <div>
+                  <label class="label">Target Branch</label>
+                  <select id="admAlertBranch" class="select">
+                    <option value="all">All Branches</option>
+                    ${branches.filter(b => b.active !== false).map(b => `<option value="${esc(b.id)}">${esc(b.name)}</option>`).join('')}
+                  </select>
+                </div>
+                <div>
+                  <label class="label">Notify Roles</label>
+                  <select id="admAlertAudience" class="select">
+                    <option value="all_staff">All Staff (Cashier, Teacher, Accountant)</option>
+                    <option value="Cashier">Cashiers Only</option>
+                    <option value="Teacher">Teachers Only</option>
+                    <option value="Accountant">Accountant Only</option>
+                    <option value="all_including_parent">Everyone (Staff + Parents)</option>
+                  </select>
+                </div>
+              </div>
+              <div>
+                <label class="label">Alert Title</label>
+                <input type="text" id="admAlertTitle" class="input" placeholder="e.g. Daily Cash-Up Reminder or Uniform Fee Update" required />
+              </div>
+              <div>
+                <label class="label">Message</label>
+                <textarea id="admAlertMsg" rows="2" class="textarea" placeholder="Details for staff..." required></textarea>
+              </div>
+              <button type="submit" class="btn btn-plum w-full">Send Alert &amp; Notify Staff</button>
+            </form>
+          </div>
+
+          <div class="card stack-3">
+            <div class="flex-between">
+              <h2 class="section-title">Alerts Feed (${filteredNotifs.length})</h2>
+              <div class="flex-wrap">
+                <button type="button" onclick="adminNotifFilter='all';renderCurrentRoleView();" class="btn btn-xs ${adminNotifFilter === 'all' ? 'btn-plum' : 'btn-soft'}">All</button>                <button type="button" onclick="adminNotifFilter='unread';renderCurrentRoleView();" class="btn btn-xs ${adminNotifFilter === 'unread' ? 'btn-crimson' : 'btn-soft'}">Unread</button>
+                <button type="button" onclick="adminNotifFilter='receipt';renderCurrentRoleView();" class="btn btn-xs ${adminNotifFilter === 'receipt' ? 'btn-emerald' : 'btn-soft'}">Receipts</button>
+              </div>
+            </div>
+
+            <div class="stack-2">
+              ${filteredNotifs.map(n => {
+                const bTag = n.branchId === 'all' ? 'ALL' : getBranchById(n.branchId).shortCode;
+                return `
+                  <div class="sub-card stack-2" style="${!n.read ? 'background:#fff8f8;border-color:#fca5a5;' : ''}">
+                    <div class="flex-between">
+                      <div class="flex-center">
+                        <span class="badge ${n.type === 'receipt' ? 'badge-emerald' : n.type === 'void_req' ? 'badge-crimson' : 'badge-plum'}">${esc(n.actorRole || 'Alert')}</span>
+                        <span class="badge badge-sky">${esc(bTag)}</span>
+                      </div>
+                      <span style="font-size:10.5px;color:var(--muted);">${esc(n.ts)}</span>
+                    </div>
+                    <div style="font-weight:800;font-size:13px;">${esc(n.title)}</div>
+                    <div style="font-size:12px;color:#334155;">${esc(n.message)}</div>
+                    ${!n.read ? `<button type="button" onclick="markNotificationRead('${n.id}')" class="btn btn-xs btn-plum-soft">Mark Read</button>` : ''}
+                  </div>
+                `;
+              }).join('') || '<div style="font-size:12px;color:var(--muted);">No notifications in this filter.</div>'}
+            </div>
+          </div>
+        `;
+      }
+
+      if (tab === 'branches') {
+        const editObj = editingBranchId ? branches.find(b => b.id === editingBranchId) : null;
+        return `
+          <div class="card stack-3">
+            <div class="flex-between">
+              <h2 class="section-title">${editObj ? 'Edit Branch' : 'Add New Branch'}</h2>
+              ${editObj ? `<button type="button" onclick="editingBranchId='';renderCurrentRoleView();" class="btn btn-xs btn-soft">Cancel</button>` : ''}
+            </div>
+            <form onsubmit="adminSaveBranch(event)" class="stack-3">
+              <div class="grid-2-1">
+                <div>
+                  <label class="label">Branch Name</label>
+                  <input type="text" id="brName" value="${esc(editObj ? editObj.name : '')}" class="input" placeholder="e.g. Borrowdale Campus" required />
+                </div>
+                <div>
+                  <label class="label">Code</label>
+                  <input type="text" id="brCode" maxlength="5" value="${esc(editObj ? editObj.shortCode : '')}" class="input" placeholder="BRW" style="text-transform:uppercase;font-weight:800;" required />
+                </div>
+              </div>
+              <div class="grid-2">
+                <div>
+                  <label class="label">Street Address</label>
+                  <input type="text" id="brAddr1" value="${esc(editObj ? editObj.address1 : '')}" class="input" placeholder="Street address" required />
+                </div>
+                <div>
+                  <label class="label">Suburb / City</label>
+                  <input type="text" id="brAddr2" value="${esc(editObj ? editObj.address2 : '')}" class="input" placeholder="Harare" required />
+                </div>
+              </div>
+              <div class="grid-2">
+                <div>
+                  <label class="label">Phone</label>
+                  <input type="text" id="brPhone" value="${esc(editObj ? editObj.phone : '')}" class="input" placeholder="+263 7..." required />
+                </div>
+                <div>
+                  <label class="label">Email</label>
+                  <input type="email" id="brEmail" value="${esc(editObj ? editObj.email : '')}" class="input" placeholder="branch@tinytoes.co.zw" required />
+                </div>
+              </div>
+              <div>
+                <label class="label">Next Receipt No.</label>
+                <input type="text" id="brNextRec" inputmode="numeric" value="${esc(editObj ? formatReceiptNo(editObj.nextReceiptNo) : '0001')}" class="input input-rec" required />
+              </div>
+              <button type="submit" class="btn btn-plum w-full">${editObj ? 'Save Branch Changes' : 'Add Branch'}</button>
+            </form>
+          </div>
+
+          <div class="card stack-3">
+            <h2 class="section-title">All Branches (${branches.length})</h2>
+            <div class="stack-2">
+              ${branches.map(b => {
+                const count = state.learners.filter(l => l.active !== false && (l.branchId || 'br-stoneridge') === b.id).length;
+                return `
+                  <div class="sub-card stack-2">
+                    <div class="flex-between">
+                      <div class="min-w-0">
+                        <div class="flex-center">
+                          <strong style="font-size:13.5px;" class="truncate">${esc(b.name)}</strong>
+                          <span class="badge badge-plum">${esc(b.shortCode)}</span>
+                        </div>
+                        <div style="font-size:11.5px;color:var(--muted);">${esc(b.address1)}, ${esc(b.address2)}</div>
+                        <div style="font-size:11px;color:var(--muted);">${esc(b.phone)} • ${esc(b.email)}</div>
+                      </div>
+                      <div class="text-right shrink-0">
+                        <div style="font-size:11px;font-weight:800;color:var(--crimson);">Next #${esc(formatReceiptNo(b.nextReceiptNo))}</div>
+                        <div style="font-size:11px;color:var(--muted);">${count} learners</div>
+                      </div>
+                    </div>
+                    <div class="flex-between" style="padding-top:6px;border-top:1px solid var(--border);">
+                      <button type="button" onclick="switchActiveBranch('${b.id}')" class="btn btn-xs btn-plum-soft">Select Branch</button>
+                      <div class="flex-center">
+                        <button type="button" onclick="editingBranchId='${b.id}';renderCurrentRoleView();" class="btn btn-xs btn-soft">Edit</button>
+                        <button type="button" onclick="adminToggleBranchActive('${b.id}')" class="btn btn-xs ${b.active !== false ? 'btn-emerald' : 'btn-rose-soft'}">
+                          ${b.active !== false ? 'Active' : 'Inactive'}
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+          </div>
+        `;
+      }
+
+      if (tab === 'learners') {
+        const filtered = state.learners.filter(l => matchesActiveBranch(l.branchId) && (!adminSearchQuery ||
+          l.name.toLowerCase().includes(adminSearchQuery) ||
+          l.guardian.toLowerCase().includes(adminSearchQuery) ||
+          l.group.toLowerCase().includes(adminSearchQuery)
+        ));
+        const defaultBranch = activeBranchId === 'all' ? (branches[0]?.id || 'br-stoneridge') : activeBranchId;
+        return `
+          <div class="card stack-3">
+            <h2 class="section-title">Enroll Learner &amp; Category Fees</h2>
+            <form onsubmit="adminAddLearner(event)" class="stack-3">
+              <div class="grid-2">
+                <div>
+                  <label class="label">Branch</label>
+                  <select id="admLBranch" class="select">
+                    ${branches.filter(b => b.active !== false).map(b => `
+                      <option value="${esc(b.id)}" ${b.id === defaultBranch ? 'selected' : ''}>${esc(b.name)}</option>
+                    `).join('')}
+                  </select>
+                </div>
+                <div>
+                  <label class="label">Class</label>
+                  <select id="admLGroup" class="select">
+                    <option value="Daycare">Daycare</option>
+                    <option value="Playgroup">Playgroup</option>
+                    <option value="Pre-School">Pre-School</option>
+                    <option value="Reception">Reception</option>
+                  </select>
+                </div>
+              </div>
+              <div>
+                <label class="label">Learner Name</label>
+                <input type="text" id="admLName" class="input" placeholder="Child full name" required />
+              </div>
+              <div class="grid-2">
+                <div>
+                  <label class="label">Guardian</label>
+                  <input type="text" id="admLGuardian" class="input" placeholder="Parent/guardian name" required />
+                </div>
+                <div>
+                  <label class="label">Phone</label>
+                  <input type="text" id="admLPhone" class="input" placeholder="+263 7..." required />
+                </div>
+              </div>
+              <div class="grid-3">
+                <div>
+                  <label class="label">School Fees ($)</label>
+                  <input type="number" id="admLFeeSchool" inputmode="decimal" step="0.01" min="0" value="100" class="input" required />
+                </div>
+                <div>
+                  <label class="label">Uniforms ($)</label>
+                  <input type="number" id="admLFeeUniform" inputmode="decimal" step="0.01" min="0" value="35" class="input" required />
+                </div>
+                <div>
+                  <label class="label">Registrations ($)</label>
+                  <input type="number" id="admLFeeReg" inputmode="decimal" step="0.01" min="0" value="20" class="input" required />
+                </div>
+              </div>
+              <div class="grid-2">
+                <div>
+                  <label class="label">Meals ($)</label>
+                  <input type="number" id="admLFeeMeals" inputmode="decimal" step="0.01" min="0" value="30" class="input" required />
+                </div>
+                <div>
+                  <label class="label">Sports Fee ($)</label>
+                  <input type="number" id="admLFeeSports" inputmode="decimal" step="0.01" min="0" value="15" class="input" required />
+                </div>
+              </div>
+              <button type="submit" class="btn btn-plum w-full">Save Learner</button>
+            </form>
+          </div>
+
+          <div class="card stack-3">
+            <div class="flex-between">
+              <h2 class="section-title">Learners (${filtered.length})</h2>
+              <span class="badge badge-sky">${esc(getBranchLabel(activeBranchId))}</span>
+            </div>
+            <input type="text" value="${esc(adminSearchQuery)}" oninput="adminSearchQuery=this.value.toLowerCase();renderCurrentRoleView();" placeholder="Search learner, guardian, or class..." class="input" />
+            <div class="stack-2">
+              ${filtered.map(l => {
+                const paid = getLearnerPaidCents(l.id);
+                const bal = Math.max(0, (l.termFeeCents || 0) - paid);
+                return `
+                  <div class="sub-card stack-2">
+                    <div class="flex-between">
+                      <div>
+                        <div style="font-weight:800;font-size:13.5px;">${esc(l.name)} <span class="badge badge-sky">${esc(getBranchById(l.branchId).shortCode)}</span></div>
+                        <div style="font-size:11.5px;color:var(--muted);">${esc(l.group)} • ${esc(l.guardian)}</div>
+                      </div>
+                      <span class="badge ${bal === 0 ? 'badge-emerald' : 'badge-amber'}">${bal === 0 ? 'Paid' : 'Bal ' + centsToUSD(bal)}</span>
+                    </div>
+                    <div class="grid-3 text-center" style="background:#fff;padding:6px;border-radius:8px;border:1px solid var(--border);">
+                      <div><div style="font-size:10px;color:var(--muted);">TOTAL</div><strong style="font-size:12px;">${centsToUSD(l.termFeeCents)}</strong></div>
+                      <div><div style="font-size:10px;color:var(--muted);">PAID</div><strong style="font-size:12px;color:var(--emerald);">${centsToUSD(paid)}</strong></div>
+                      <div><div style="font-size:10px;color:var(--muted);">BALANCE</div><strong style="font-size:12px;color:var(--crimson);">${centsToUSD(bal)}</strong></div>
+                    </div>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+          </div>
+        `;
+      }
+
+      // Admin Tab 6: Staff & PINs
+      return `
+        <div class="card stack-3">
+          <h2 class="section-title">Add Staff Login</h2>
+          <form onsubmit="adminAddUser(event)" class="stack-3">
+            <div class="grid-2">
+              <div>
+                <label class="label">Full Name</label>
+                <input type="text" id="admUName" class="input" placeholder="Staff full name" required />
+              </div>
+              <div>
+                <label class="label">Role</label>
+                <select id="admURole" class="select">
+                  <option value="Teacher">Teacher</option>
+                  <option value="Cashier">Cashier</option>
+                  <option value="Accountant">Accountant</option>
+                  <option value="Admin">Admin</option>
+                  <option value="Parent">Parent</option>
+                </select>
+              </div>
+            </div>
+            <div class="grid-2">
+              <div>
+                <label class="label">Assigned Branch</label>
+                <select id="admUBranch" class="select">
+                  <option value="all">All Branches (Overall)</option>
+                  ${branches.filter(b => b.active !== false).map(b => `<option value="${esc(b.id)}">${esc(b.name)}</option>`).join('')}
+                </select>
+              </div>
+              <div>
+                <label class="label">4-Digit PIN</label>
+                <input type="text" id="admUPin" inputmode="numeric" maxlength="4" pattern="[0-9]{4}" placeholder="6789" class="input" required />
+              </div>
+            </div>
+            <div>
+              <label class="label">Title</label>
+              <input type="text" id="admUTitle" class="input" placeholder="e.g. ECD Teacher" required />
+            </div>
+            <button type="submit" class="btn btn-plum w-full">Save Staff Account</button>
+          </form>
+        </div>
+
+        <div class="card stack-3">
+          <h2 class="section-title">Staff &amp; Portal Accounts (${state.users.length})</h2>
+          <div class="stack-2">
+            ${state.users.map(u => {
+              const bTag = u.branchId === 'all' ? 'ALL' : getBranchById(u.branchId).shortCode;
+              return `
+                <div class="sub-card flex-between">
+                  <div class="min-w-0">
+                    <div class="flex-center">
+                      <strong style="font-size:13px;" class="truncate">${esc(u.name)}</strong>
+                      <span class="badge badge-plum">${esc(u.role)}</span>
+                      <span class="badge badge-sky">${esc(bTag)}</span>
+                    </div>
+                    <div style="font-size:11.5px;color:var(--muted);">${esc(u.title)} • PIN: <strong>${esc(u.pin)}</strong></div>
+                  </div>
+                  <button type="button" onclick="adminToggleUser('${u.id}')" class="btn btn-xs ${u.active !== false ? 'btn-emerald' : 'btn-rose-soft'} shrink-0">
+                    ${u.active !== false ? 'Active' : 'Disabled'}
+                  </button>
+                </div>
+              `;
+            }).join('')}
+          </div>
+        </div>
+      `;
+    }
+
+    function adminPostAlert(e) {
+      e.preventDefault();
+      const branchId = document.getElementById('admAlertBranch').value;
+      const aud = document.getElementById('admAlertAudience').value;
+      const title = document.getElementById('admAlertTitle').value.trim();
+      const message = document.getElementById('admAlertMsg').value.trim();
+
+      let targetRoles = ['Admin', 'Cashier', 'Teacher', 'Accountant'];
+      if (aud === 'Cashier') targetRoles = ['Admin', 'Cashier'];
+      else if (aud === 'Teacher') targetRoles = ['Admin', 'Teacher'];
+      else if (aud === 'Accountant') targetRoles = ['Admin', 'Accountant'];
+      else if (aud === 'all_including_parent') targetRoles = ['Admin', 'Cashier', 'Teacher', 'Accountant', 'Parent'];
+
+      persistAll(`Admin posted alert: ${title}`, {
+        branchId,
+        type: 'admin_post',
+        title,
+        message,
+        targetRoles
+      });
+      showToast('Admin alert sent & logged');
+      renderCurrentRoleView();
+    }
+
+    function adminSaveBranch(e) {
+      e.preventDefault();
+      const name = document.getElementById('brName').value.trim();
+      const shortCode = document.getElementById('brCode').value.trim().toUpperCase().slice(0, 5);
+      const address1 = document.getElementById('brAddr1').value.trim();
+      const address2 = document.getElementById('brAddr2').value.trim();
+      const phone = document.getElementById('brPhone').value.trim();
+      const email = document.getElementById('brEmail').value.trim();
+      const nextReceiptNo = formatReceiptNo(document.getElementById('brNextRec').value);
+
+      if (editingBranchId) {
+        const idx = branches.findIndex(b => b.id === editingBranchId);
+        if (idx !== -1) {
+          branches[idx] = { ...branches[idx], name, shortCode, address1, address2, phone, email, nextReceiptNo };
+          persistAll(`Updated branch ${name} (${shortCode})`, {
+            branchId: branches[idx].id,
+            type: 'admin_post',
+            title: `Branch Updated: ${name} (${shortCode})`,
+            message: `${currentUser.name} updated branch details or receipt sequence (#${nextReceiptNo}).`,
+            targetRoles: ['Admin', 'Cashier', 'Accountant', 'Teacher']
+          });
+          showToast(`Updated ${name}`);
+        }
+        editingBranchId = '';
+      } else {
+        const newId = 'br-' + shortCode.toLowerCase().replace(/[^a-z0-9]/g, '') + '-' + Date.now().toString().slice(-3);
+        branches.push({
+          id: newId,
+          name,
+          shortCode,
+          address1,
+          address2,
+          phone,
+          email,
+          nextReceiptNo,
+          active: true
+        });
+        persistAll(`Added branch ${name} (${shortCode})`, {
+          branchId: newId,
+          type: 'admin_post',
+          title: `New Branch Added: ${name} (${shortCode})`,
+          message: `${currentUser.name} added ${name} starting at Receipt #${nextReceiptNo}.`,
+          targetRoles: ['Admin', 'Cashier', 'Accountant', 'Teacher']
+        });
+        showToast(`Added ${name}`);
+      }
+      renderHeaderBranchSwitcher();
+      renderCurrentRoleView();
+    }
+
+    function adminToggleBranchActive(branchId) {
+      const b = branches.find(x => x.id === branchId);
+      if (!b) return;
+      if (b.active !== false && branches.filter(x => x.active !== false).length <= 1) {
+        showToast('At least one branch must remain active');
+        return;
+      }
+      b.active = b.active === false ? true : false;
+      if (!b.active && activeBranchId === b.id) {
+        activeBranchId = 'all';
+      }
+      persistAll(`${b.active ? 'Activated' : 'Deactivated'} branch ${b.name}`);
+      renderHeaderBranchSwitcher();
+      renderCurrentRoleView();
+    }
+
+    function adminAddLearner(e) {
+      e.preventDefault();
+      const branchId = document.getElementById('admLBranch').value;
+      const name = document.getElementById('admLName').value.trim();
+      const group = document.getElementById('admLGroup').value;
+      const guardian = document.getElementById('admLGuardian').value.trim();
+      const phone = document.getElementById('admLPhone').value.trim();
+
+      const categoryFeesCents = {
+        schoolFees: Math.round((Math.max(0, parseFloat(document.getElementById('admLFeeSchool').value) || 0)) * 100),
+        uniforms: Math.round((Math.max(0, parseFloat(document.getElementById('admLFeeUniform').value) || 0)) * 100),
+        registrations: Math.round((Math.max(0, parseFloat(document.getElementById('admLFeeReg').value) || 0)) * 100),
+        meals: Math.round((Math.max(0, parseFloat(document.getElementById('admLFeeMeals').value) || 0)) * 100),
+        sportsFee: Math.round((Math.max(0, parseFloat(document.getElementById('admLFeeSports').value) || 0)) * 100)
+      };
+      const termFeeCents = Object.values(categoryFeesCents).reduce((a, b) => a + b, 0);
+
+      state.learners.push({
+        id: 'lrn-' + Date.now(),
+        branchId,
+        name,
+        group,
+        guardian,
+        phone,
+        termFeeCents,
+        categoryFeesCents,
+        active: true
+      });
+      persistAll(`Enrolled ${name} (${group}) at ${getBranchById(branchId).shortCode}`, {
+        branchId,
+        type: 'admin_post',
+        title: `New Learner Enrolled: ${name}`,
+        message: `${currentUser.name} enrolled ${name} in ${group} (${getBranchById(branchId).shortCode}) • Total ${centsToUSD(termFeeCents)}.`,
+        targetRoles: ['Admin', 'Cashier', 'Teacher']
+      });
+      showToast(`Enrolled ${name}`);
+      renderCurrentRoleView();
+    }
+
+    function adminAddUser(e) {
+      e.preventDefault();
+      const name = document.getElementById('admUName').value.trim();
+      const role = document.getElementById('admURole').value;
+      const branchId = document.getElementById('admUBranch').value;
+      const title = document.getElementById('admUTitle').value.trim();
+      const pin = document.getElementById('admUPin').value.replace(/\D/g, '').slice(0, 4);
+      if (pin.length !== 4) {
+        showToast('PIN must be 4 digits');
+        return;
+      }
+      state.users.push({
+        id: 'usr-' + Date.now(),
+        name,
+        role,
+        branchId,
+        title,
+        pin,
+        assignedClass: 'All',
+        active: true
+      });
+      persistAll(`Created ${role} login for ${name}`, {
+        branchId,
+        type: 'admin_post',
+        title: `Staff Account Created: ${name} (${role})`,
+        message: `${currentUser.name} added ${role} access for ${name}.`,
+        targetRoles: ['Admin', 'Accountant']
+      });
+      showToast(`Added login for ${name}`);
+      renderCurrentRoleView();
+    }
+
+    function adminToggleUser(userId) {
+      const u = state.users.find(x => x.id === userId);
+      if (!u) return;
+      if (u.id === currentUser.id) {
+        showToast('Cannot disable active account');
+        return;
+      }
+      u.active = u.active === false ? true : false;
+      persistAll(`${u.active ? 'Enabled' : 'Disabled'} user ${u.name}`);
+      renderCurrentRoleView();
+    }
+
+    function adminDecideVoid(receiptId, approve) {
+      const rec = state.receipts.find(r => r.id === receiptId);
+      if (!rec) return;
+      if (approve) {
+        rec.status = 'Voided';
+        persistAll(`Approved VOID for Receipt No. ${rec.receiptNo}`, {
+          branchId: rec.branchId,
+          type: 'admin_post',
+          title: `Void Approved: Receipt No. ${formatReceiptNo(rec.receiptNo)}`,
+          message: `Admin approved void for ${rec.receivedFrom} (${centsToUSD(rec.totalCents)}).`,
+          targetRoles: ['Admin', 'Cashier', 'Accountant']
+        });
+        showToast(`Voided Receipt No. ${rec.receiptNo}`);
+      } else {
+        rec.status = 'Valid';
+        rec.voidReason = '';
+        persistAll(`Rejected void for Receipt No. ${rec.receiptNo}`, {
+          branchId: rec.branchId,
+          type: 'admin_post',
+          title: `Void Rejected: Receipt No. ${formatReceiptNo(rec.receiptNo)}`,
+          message: `Admin kept Receipt No. ${formatReceiptNo(rec.receiptNo)} valid.`,
+          targetRoles: ['Admin', 'Cashier']
+        });
+        showToast('Void request rejected');
+      }
+      renderCurrentRoleView();
+    }
+
+    // =========================================================================
+    // 7. TEACHER DASHBOARD
+    // =========================================================================
+    function getTeacherLearners() {
+      const list = state.learners.filter(l => l.active !== false && matchesActiveBranch(l.branchId));
+      return teacherClassFilter === 'All' ? list : list.filter(l => l.group === teacherClassFilter);
+    }
+
+    function renderClassSelector() {
+      const classes = ['All', 'Daycare', 'Playgroup', 'Pre-School', 'Reception'];
+      return `
+        <div class="flex-wrap">
+          ${classes.map(c => `
+            <button type="button" onclick="teacherClassFilter='${c}';renderCurrentRoleView();"
+              class="btn btn-xs ${teacherClassFilter === c ? 'btn-plum' : 'btn-soft'}">
+              ${c}
+            </button>
+          `).join('')}
+        </div>
+      `;
+    }
+
+    function renderTeacherTab(tab) {
+      const today = getTodayISO();
+      const learners = getTeacherLearners();
+
+      if (tab === 'attendance') {
+        const present = learners.filter(l => {
+          const r = state.attendance.find(a => a.date === today && a.learnerId === l.id);
+          return r && (r.status === 'Present' || r.status === 'Late');
+        }).length;
+
+        return `
+          <div class="card stack-3">
+            <div class="flex-between">
+              <div>
+                <h2 class="section-title">Daily Attendance (${today})</h2>
+                <div style="font-size:11.5px;color:var(--muted);">${present}/${learners.length} present/late</div>
+              </div>
+              <button type="button" onclick="markAllTeacherPresent()" class="btn btn-xs btn-emerald">All Present</button>
+            </div>
+            ${renderClassSelector()}
+          </div>
+
+          <div class="stack-2">
+            ${learners.map(l => {
+              const att = state.attendance.find(a => a.date === today && a.learnerId === l.id) || { status: 'Unmarked', timeIn: '' };
+              const bCls = att.status === 'Present' ? 'badge-emerald' : att.status === 'Late' ? 'badge-amber' : att.status === 'Absent' ? 'badge-crimson' : 'badge-slate';
+              return `
+                <div class="card stack-2" style="padding:12px;">
+                  <div class="flex-between">
+                    <div>
+                      <div style="font-weight:800;font-size:13.5px;">${esc(l.name)}</div>
+                      <div style="font-size:11.5px;color:var(--muted);">${esc(l.group)} • ${esc(l.guardian)}</div>
+                    </div>
+                    <span class="badge ${bCls}">${esc(att.status)}${att.timeIn ? ' ' + att.timeIn : ''}</span>
+                  </div>
+                  <div class="grid-3">
+                    <button type="button" onclick="setLearnerAttendance('${l.id}','Present')" class="btn btn-xs ${att.status === 'Present' ? 'btn-emerald' : 'btn-soft'}">Present</button>
+                    <button type="button" onclick="setLearnerAttendance('${l.id}','Late')" class="btn btn-xs ${att.status === 'Late' ? 'btn-amber-soft' : 'btn-soft'}">Late</button>
+                    <button type="button" onclick="setLearnerAttendance('${l.id}','Absent')" class="btn btn-xs ${att.status === 'Absent' ? 'btn-crimson' : 'btn-soft'}">Absent</button>
+                  </div>
+                </div>
+              `;
+            }).join('')}
+          </div>
+        `;
+      }
+
+      if (tab === 'care') {
+        return `
+          <div class="card stack-3">
+            <h2 class="section-title">Daily Care Log</h2>
+            <form onsubmit="saveCareEntry(event)" class="stack-3">
+              <div>
+                <label class="label">Learner</label>
+                <select id="careLrn" class="select" required>
+                  ${learners.map(l => `<option value="${l.id}">${esc(l.name)} (${esc(l.group)})</option>`).join('')}
+                </select>
+              </div>
+              <div class="grid-2">
+                <div>
+                  <label class="label">Meal</label>
+                  <input type="text" id="careMeal" class="input" placeholder="e.g. Porridge & lunch finished" required />
+                </div>
+                <div>
+                  <label class="label">Nap</label>
+                  <input type="text" id="careNap" class="input" placeholder="e.g. Slept 12:30 - 13:45" required />
+                </div>
+              </div>
+              <div>
+                <label class="label">Note</label>
+                <textarea id="careNote" rows="2" class="textarea" placeholder="Daily activity or care note..." required></textarea>
+              </div>
+              <button type="submit" class="btn btn-plum w-full">Save Care Log</button>
+            </form>
+          </div>
+
+          <div class="card stack-2">
+            <h2 class="section-title">Today's Care Logs</h2>
+            ${state.careLogs.filter(c => c.date === today && matchesActiveBranch(c.branchId)).map(c => {
+              const lrn = state.learners.find(x => x.id === c.learnerId);
+              return `
+                <div class="sub-card stack-2">
+                  <div class="flex-between">
+                    <strong style="color:var(--plum);">${esc(lrn ? lrn.name : 'Learner')}</strong>
+                    <span class="badge badge-sky">${esc(c.nap)}</span>
+                  </div>
+                  <div style="font-size:12px;"><strong>Meal:</strong> ${esc(c.meals)}</div>
+                  <div style="font-size:12px;"><strong>Note:</strong> ${esc(c.note)}</div>
+                </div>
+              `;
+            }).join('') || '<div style="font-size:12px;color:var(--muted);">No care logs yet today.</div>'}
+          </div>
+        `;
+      }
+
+      if (tab === 'notices') {
+        const list = state.notices.filter(n => matchesActiveBranch(n.branchId, true));
+        return `
+          <div class="card stack-3">
+            <h2 class="section-title">Post Parent Announcement</h2>
+            <form onsubmit="postAnnouncement(event)" class="stack-3">
+              <div class="grid-2">
+                <div>
+                  <label class="label">Group</label>
+                  <select id="annGroup" class="select">
+                    <option value="All Classes">All Classes</option>
+                    <option value="Daycare">Daycare</option>
+                    <option value="Playgroup">Playgroup</option>
+                    <option value="Pre-School">Pre-School</option>
+                    <option value="Reception">Reception</option>
+                  </select>
+                </div>
+                <div>
+                  <label class="label">Title</label>
+                  <input type="text" id="annTitle" class="input" placeholder="Announcement title" required />
+                </div>
+              </div>
+              <div>
+                <label class="label">Message</label>
+                <textarea id="annBody" rows="2" class="textarea" placeholder="Message for parents..." required></textarea>
+              </div>
+              <button type="submit" class="btn btn-plum w-full">Post Announcement</button>
+            </form>
+          </div>
+
+          <div class="stack-2">
+            ${list.map(n => `
+              <div class="card stack-2">
+                <div class="flex-between">
+                  <strong style="color:var(--plum);">${esc(n.title)}</strong>
+                  <span class="badge badge-plum">${esc(n.targetGroup)}</span>
+                </div>
+                <p style="margin:0;font-size:12.5px;">${esc(n.body)}</p>
+                <div style="font-size:11px;color:var(--muted);">${esc(n.date)} • ${esc(n.author)}</div>
+              </div>
+            `).join('')}
+          </div>
+        `;
+      }
+
+      return `
+        <div class="card stack-3">
+          <h2 class="section-title">Guardian Contact List</h2>
+          ${renderClassSelector()}
+          <div class="stack-2">
+            ${learners.map(l => `
+              <div class="sub-card flex-between">
+                <div>
+                  <div style="font-weight:800;">${esc(l.name)}</div>
+                  <div style="font-size:11.5px;color:var(--muted);">${esc(l.group)} • ${esc(l.guardian)}</div>
+                </div>
+                <a href="tel:${esc(l.phone || '')}" class="btn btn-xs btn-plum-soft">${esc(l.phone || 'Call')}</a>
+              </div>
+            `).join('')}
+          </div>
+        </div>
+      `;
+    }
+
+    function setLearnerAttendance(learnerId, status) {
+      const today = getTodayISO();
+      const now = new Date().toTimeString().slice(0, 5);
+      const lrn = state.learners.find(l => l.id === learnerId);
+      let rec = state.attendance.find(a => a.date === today && a.learnerId === learnerId);
+      if (!rec) {
+        rec = { id: 'att-' + Date.now(), branchId: lrn ? lrn.branchId : getOperationalBranch().id, date: today, learnerId, status, timeIn: '', timeOut: '', markedBy: currentUser.name };
+        state.attendance.push(rec);
+      }
+      rec.status = status;
+      rec.timeIn = (status === 'Present' || status === 'Late') ? (rec.timeIn || now) : '';
+      persistAll(`Marked ${lrn ? lrn.name : learnerId} ${status}`);
+      renderCurrentRoleView();
+    }
+
+    function markAllTeacherPresent() {
+      const today = getTodayISO();
+      const now = new Date().toTimeString().slice(0, 5);
+      getTeacherLearners().forEach(l => {
+        let rec = state.attendance.find(a => a.date === today && a.learnerId === l.id);
+        if (!rec) {
+          state.attendance.push({ id: 'att-' + Date.now() + Math.random(), branchId: l.branchId, date: today, learnerId: l.id, status: 'Present', timeIn: now, timeOut: '', markedBy: currentUser.name });
+        } else if (rec.status === 'Unmarked') {
+          rec.status = 'Present';
+          rec.timeIn = now;
+        }
+      });
+      persistAll(`Marked ${teacherClassFilter} class present`);
+      showToast('Marked class present');
+      renderCurrentRoleView();
+    }
+
+    function saveCareEntry(e) {
+      e.preventDefault();
+      const learnerId = document.getElementById('careLrn').value;
+      const meals = document.getElementById('careMeal').value.trim();
+      const nap = document.getElementById('careNap').value.trim();
+      const note = document.getElementById('careNote').value.trim();
+      const lrn = state.learners.find(l => l.id === learnerId);
+      state.careLogs.unshift({
+        id: 'care-' + Date.now(),
+        branchId: lrn ? lrn.branchId : getOperationalBranch().id,
+        date: getTodayISO(),
+        learnerId,
+        meals,
+        nap,
+        mood: 'Happy',
+        note,
+        loggedBy: currentUser.name
+      });
+      persistAll(`Logged care note for ${lrn ? lrn.name : learnerId}`);
+      showToast('Care log saved');
+      renderCurrentRoleView();
+    }
+
+    function postAnnouncement(e) {
+      e.preventDefault();
+      const targetGroup = document.getElementById('annGroup').value;
+      const title = document.getElementById('annTitle').value.trim();
+      const body = document.getElementById('annBody').value.trim();
+      const brId = activeBranchId === 'all' ? 'all' : getOperationalBranch().id;
+      state.notices.unshift({
+        id: 'not-' + Date.now(),
+        branchId: brId,
+        date: getTodayISO(),
+        targetGroup,
+        title,
+        body,
+        author: `${currentUser.name} (${currentUser.role})`
+      });
+      persistAll(`Posted notice: ${title}`, {
+        branchId: brId,
+        type: 'posting',
+        title: `Teacher Notice: ${title}`,
+        message: `${currentUser.name} posted an announcement for ${targetGroup}.`,
+        targetRoles: ['Admin', 'Teacher', 'Parent']
+      });
+      showToast('Notice posted');
+      renderCurrentRoleView();
+    }
+
+    // =========================================================================
+    // 8. CASHIER / BURSAR DASHBOARD (SPLIT & SINGLE CATEGORY RECEIPTS)
+    // =========================================================================
+    function computeDraftSplitTotals() {
+      let d = 0;
+      const split = emptyCategoryMap();
+
+      if (cashierDraft.splitMode) {
+        Object.keys(split).forEach(k => {
+          const val = Math.max(0, Math.floor(Number(cashierDraft.splitDollars[k]) || 0));
+          split[k] = val;
+          d += val;
+        });
+      } else {
+        const singleVal = Math.max(0, Math.floor(Number(cashierDraft.splitDollars[cashierDraft.singleCategory]) || 0));
+        split[cashierDraft.singleCategory] = singleVal;
+        d = singleVal;
+      }
+
+      let c = parseInt(cashierDraft.cents, 10);
+      if (isNaN(c) || c < 0) c = 0;
+      if (c > 99) c = 99;
+
+      const totalCents = d * 100 + c;
+      return { d, c, splitDollars: split, totalCents };
+    }
+
+    function buildAutoForTextFromSplit(splitDollars) {
+      const parts = [];
+      FEE_CATEGORIES.forEach(cat => {
+        const val = splitDollars[cat.key] || 0;
+        if (val > 0) parts.push(`${cat.label} ($${val})`);
+      });
+      if ((splitDollars.other || 0) > 0) parts.push(`Other ($${splitDollars.other})`);
+      return parts.join(', ');
+    }
+
+    function renderCashierTab(tab) {
+      const opBranch = getOperationalBranch();
+
+      if (tab === 'issue') {
+        const branchLearners = state.learners.filter(l => l.active !== false && (l.branchId || 'br-stoneridge') === opBranch.id);
+        const allCats = [...FEE_CATEGORIES, { key: 'other', label: 'Other', short: 'Other' }];
+
+        return `
+          <div class="book-slip">
+            <div class="book-header">
+              <div class="book-brand-row">
+                <div data-emblem-slot></div>
+                <div>
+                  <div class="book-school-name">${esc(state.settings.schoolName)}</div>
+                  <div class="book-tagline">${esc(state.settings.tagline)}</div>
+                </div>
+              </div>
+              <div class="book-contact">
+                <div>${esc(opBranch.address1)}</div>
+                <div>${esc(opBranch.address2)}</div>
+                <div>Cell: ${esc(opBranch.phone)}</div>
+                <div>${esc(opBranch.email)}</div>
+              </div>
+            </div>
+
+            <div class="book-meta-row">
+              <div class="book-date-wrap">
+                <span class="book-rec-label">Date:</span>
+                <span id="cSlipDate" class="book-date-line"></span>
+              </div>
+              <div class="shrink-0">
+                <span class="book-rec-label">RECEIPT No.</span>
+                <span id="cSlipRecNo" class="book-rec-num">${esc(formatReceiptNo(opBranch.nextReceiptNo))}</span>
+              </div>
+            </div>
+
+            <div class="book-body">
+              <div class="book-fields">
+                <div class="book-field-line">
+                  <span class="book-field-label">Received From:</span>
+                  <span id="cSlipFrom" class="book-field-value"></span>
+                </div>
+                <div class="book-field-line">
+                  <span class="book-field-label">The Sum of:</span>
+                  <span id="cSlipWords" class="book-field-value"></span>
+                </div>
+                <div class="book-field-line">
+                  <span class="book-field-label">For:</span>
+                  <span id="cSlipFor" class="book-field-value"></span>
+                </div>
+              </div>
+
+              <div class="book-ledger-box">
+                <div class="book-ledger-head"><div>$</div><div>c</div></div>
+                <div class="book-ledger-vals">
+                  <div id="cSlipDollars">0</div>
+                  <div id="cSlipCents">00</div>
+                </div>
+              </div>
+            </div>
+
+            <div class="book-footer">
+              <div class="book-sig-wrap">
+                <span class="book-field-label">Signature:</span>
+                <span id="cSlipSig" class="book-sig-line"></span>
+              </div>
+              <span id="cSlipMode" class="book-mode-pill">CASH</span>
+              <div style="font-size:11px;font-weight:800;">With Thanks</div>
+            </div>
+          </div>
+
+          <div class="card stack-3">
+            <div class="flex-between">
+              <div>
+                <h2 class="section-title">Receipt Entry (${esc(opBranch.shortCode)})</h2>
+                <div style="font-size:11px;color:var(--muted);">${esc(opBranch.name)}</div>
+              </div>
+              <div class="flex-center">
+                <button type="button" onclick="cashierDraft.splitMode=!cashierDraft.splitMode;renderCurrentRoleView();" class="btn btn-xs btn-plum-soft">
+                  ${cashierDraft.splitMode ? 'Split Categories: ON' : 'Single Category'}
+                </button>
+                <button type="button" onclick="resetCashierDraft()" class="btn btn-xs btn-soft">Clear</button>
+              </div>
+            </div>
+
+            <form onsubmit="saveCashierReceipt(event)" class="stack-3">
+              <div>
+                <label class="label">Learner Auto-Fill (Category Balances)</label>
+                <select id="cLrnPick" onchange="applyCashierLearner(this.value)" class="select">
+                  <option value="">-- Optional: Select Learner --</option>
+                  ${branchLearners.map(l => {
+                    const bal = Math.max(0, (l.termFeeCents || 0) - getLearnerPaidCents(l.id));
+                    return `<option value="${l.id}" ${cashierDraft.learnerId === l.id ? 'selected' : ''}>${esc(l.name)} (${esc(l.group)}) • Bal ${centsToUSD(bal)}</option>`;
+                  }).join('')}
+                </select>
+              </div>
+
+              <div class="grid-2">
+                <div>
+                  <label class="label">Date</label>
+                  <input type="date" id="cDate" value="${esc(cashierDraft.date)}" oninput="cashierDraft.date=this.value;syncCashierPreviewDOM();" class="input" required />
+                </div>
+                <div>
+                  <label class="label">Receipt No.</label>
+                  <input type="text" id="cRecNo" inputmode="numeric" value="${esc(cashierDraft.receiptNo)}" oninput="cashierDraft.receiptNo=this.value;syncCashierPreviewDOM();" class="input input-rec" required />
+                </div>
+              </div>
+
+              <div>
+                <label class="label">Received From</label>
+                <input type="text" id="cFrom" value="${esc(cashierDraft.receivedFrom)}" oninput="cashierDraft.receivedFrom=this.value;syncCashierPreviewDOM();" placeholder="Parent / guardian name" class="input" required />
+              </div>
+
+              ${cashierDraft.splitMode ? `
+                <div class="sub-card stack-2">                  <div class="flex-between">
+                    <span class="label" style="margin:0;color:var(--plum);">Category Amounts ($)</span>
+                    <span id="cSplitSumBadge" class="badge badge-emerald">Total: $0</span>
+                  </div>
+                  <div class="grid-2">
+                    ${allCats.map(cat => `
+                      <div>
+                        <label class="label">${esc(cat.label)} ($)</label>
+                        <input type="number" inputmode="numeric" min="0" step="1"
+                          value="${esc(cashierDraft.splitDollars[cat.key])}"
+                          oninput="cashierDraft.splitDollars['${cat.key}']=this.value;cashierDraft.customWords=false;cashierDraft.customFor=false;syncCashierPreviewDOM();"
+                          placeholder="0" class="input" style="padding:7px 9px;font-weight:700;" />
+                      </div>
+                    `).join('')}
+                  </div>
+                </div>
+              ` : `
+                <div class="grid-2">
+                  <div>
+                    <label class="label">Fee Category</label>
+                    <select onchange="cashierDraft.singleCategory=this.value;cashierDraft.customFor=false;syncCashierPreviewDOM();" class="select">
+                      ${allCats.map(cat => `<option value="${cat.key}" ${cashierDraft.singleCategory === cat.key ? 'selected' : ''}>${esc(cat.label)}</option>`).join('')}
+                    </select>
+                  </div>
+                  <div>
+                    <label class="label">Amount ($)</label>
+                    <input type="number" id="cSingleDollars" inputmode="numeric" min="0" step="1"
+                      value="${esc(cashierDraft.splitDollars[cashierDraft.singleCategory])}"
+                      oninput="cashierDraft.splitDollars[cashierDraft.singleCategory]=this.value;cashierDraft.customWords=false;cashierDraft.customFor=false;syncCashierPreviewDOM();"
+                      placeholder="0" class="input" style="font-weight:800;" required />
+                  </div>
+                </div>
+              `}
+
+              <div class="grid-2-1">
+                <div>
+                  <label class="label">Cents (c, 0–99)</label>
+                  <input type="number" id="cCents" inputmode="numeric" min="0" max="99" step="1" value="${esc(cashierDraft.cents)}" oninput="cashierDraft.cents=this.value;cashierDraft.customWords=false;syncCashierPreviewDOM();" placeholder="00" class="input" style="font-weight:800;" />
+                </div>
+                <div>
+                  <label class="label">Payment Method</label>
+                  <select id="cMethod" onchange="cashierDraft.paymentMethod=this.value;syncCashierPreviewDOM();" class="select">
+                    <option value="Cash" ${cashierDraft.paymentMethod === 'Cash' ? 'selected' : ''}>Cash</option>
+                    <option value="EcoCash" ${cashierDraft.paymentMethod === 'EcoCash' ? 'selected' : ''}>EcoCash</option>
+                    <option value="Bank/Swipe" ${cashierDraft.paymentMethod === 'Bank/Swipe' ? 'selected' : ''}>Swipe</option>
+                  </select>
+                </div>
+              </div>
+
+              <div>
+                <label class="label">For (Auto-built from categories, editable)</label>
+                <input type="text" id="cFor" value="${esc(cashierDraft.forText)}" oninput="cashierDraft.forText=this.value;cashierDraft.customFor=!!this.value.trim();syncCashierPreviewDOM();" placeholder="e.g. School Fees ($100), Uniforms ($35)" class="input" required />
+              </div>
+
+              <div>
+                <label class="label">Sum of in Words (Editable)</label>
+                <input type="text" id="cWords" value="${esc(cashierDraft.sumWords)}" oninput="cashierDraft.sumWords=this.value;cashierDraft.customWords=!!this.value.trim();syncCashierPreviewDOM();" class="input" style="font-size:12px;background:#f8fafc;" />
+              </div>
+
+              <div>
+                <label class="label">Signature</label>
+                <input type="text" id="cSig" value="${esc(cashierDraft.signature)}" oninput="cashierDraft.signature=this.value;syncCashierPreviewDOM();" class="input" required />
+              </div>
+
+              <button type="submit" class="btn btn-plum w-full" style="padding:12px;">Save, Notify Admin &amp; Open Slip</button>
+            </form>
+          </div>
+        `;
+      }
+
+      if (tab === 'history') {
+        const list = getOrderedReceipts(false, opBranch.id).filter(r => !cashierSearchQuery ||
+          String(r.receiptNo).includes(cashierSearchQuery) ||
+          String(r.receivedFrom).toLowerCase().includes(cashierSearchQuery) ||
+          String(r.forText).toLowerCase().includes(cashierSearchQuery)
+        );
+        return `
+          <div class="card stack-3">
+            <h2 class="section-title">${esc(opBranch.shortCode)} Receipts (${list.length})</h2>
+            <input type="text" value="${esc(cashierSearchQuery)}" oninput="cashierSearchQuery=this.value.toLowerCase();renderCurrentRoleView();" placeholder="Search receipt no., payer, or item..." class="input" />
+          </div>
+          <div class="stack-2">
+            ${list.map(r => `
+              <div class="card stack-2" style="padding:12px;${r.status === 'Voided' ? 'opacity:0.65;' : ''}">
+                <div class="flex-between">
+                  <div>
+                    <strong style="color:var(--crimson);">No. ${esc(formatReceiptNo(r.receiptNo))}</strong> <span style="font-size:11px;color:var(--muted);">${esc(r.date)}</span>
+                    <div style="font-weight:800;">${esc(r.receivedFrom)}</div>
+                    <div style="font-size:12px;color:var(--muted);">For: ${esc(r.forText)} • ${esc(r.paymentMethod || 'Cash')}</div>
+                  </div>
+                  <div class="text-right">
+                    <div style="font-weight:900;font-size:15px;color:var(--plum);">${centsToUSD(r.totalCents)}</div>
+                    <span class="badge ${r.status === 'Voided' ? 'badge-crimson' : r.status === 'Void Requested' ? 'badge-amber' : 'badge-emerald'}">${esc(r.status || 'Valid')}</span>
+                  </div>
+                </div>
+                <div class="flex-between" style="padding-top:6px;border-top:1px solid var(--border);">
+                  <button type="button" onclick="openSlipModal('${r.id}')" class="btn btn-xs btn-plum-soft">Slip / Print / SMS</button>
+                  ${r.status === 'Valid' ? `<button type="button" onclick="requestReceiptVoid('${r.id}')" class="btn btn-xs btn-rose-soft">Request Void</button>` : ''}
+                </div>
+              </div>
+            `).join('')}
+          </div>
+        `;
+      }
+
+      if (tab === 'cashup') {
+        const today = getTodayISO();
+        const todayRecs = getValidReceipts(opBranch.id).filter(r => r.date === today);
+        const total = todayRecs.reduce((s, r) => s + (r.totalCents || 0), 0);
+        const modes = { Cash: 0, EcoCash: 0, 'Bank/Swipe': 0 };
+        todayRecs.forEach(r => {
+          const m = r.paymentMethod || 'Cash';
+          modes[m] = (modes[m] || 0) + (r.totalCents || 0);
+        });
+        return `
+          <div class="card stack-3">
+            <div class="flex-between">
+              <h2 class="section-title">${esc(opBranch.shortCode)} Daily Cash-Up (${today})</h2>
+              <span class="badge badge-emerald">${todayRecs.length} Receipts</span>
+            </div>
+            <div class="kpi-tile" style="background:var(--plum-soft);border-color:var(--plum-border);">
+              <div class="kpi-label">Total Collected Today</div>
+              <div class="kpi-val" style="font-size:24px;">${centsToUSD(total)}</div>
+            </div>
+            <div class="grid-3">
+              <div class="sub-card text-center"><div class="kpi-label">Cash</div><strong style="color:var(--emerald);">${centsToUSD(modes.Cash)}</strong></div>
+              <div class="sub-card text-center"><div class="kpi-label">EcoCash</div><strong style="color:var(--sky);">${centsToUSD(modes.EcoCash)}</strong></div>
+              <div class="sub-card text-center"><div class="kpi-label">Swipe</div><strong style="color:var(--plum);">${centsToUSD(modes['Bank/Swipe'])}</strong></div>
+            </div>
+            <button type="button" onclick="exportReceiptsCSV()" class="btn btn-emerald w-full">Export Receipts CSV</button>
+          </div>
+          ${renderCategoryBalancesCard(opBranch.id, `${opBranch.shortCode} Category Balances`)}
+        `;
+      }
+
+      return `
+        <div class="card stack-3">
+          <h2 class="section-title">${esc(opBranch.shortCode)} Learner Balances</h2>
+          <div class="stack-2">
+            ${state.learners.filter(l => l.active !== false && (l.branchId || 'br-stoneridge') === opBranch.id).map(l => {
+              const exp = getLearnerExpectedCategories(l);
+              const paidCat = getLearnerPaidCategories(l.id);
+              const bal = Math.max(0, (l.termFeeCents || 0) - getLearnerPaidCents(l.id));
+              return `
+                <div class="sub-card stack-2">
+                  <div class="flex-between">
+                    <div>
+                      <div style="font-weight:800;">${esc(l.name)}</div>
+                      <div style="font-size:11.5px;color:var(--muted);">${esc(l.group)} • ${esc(l.guardian)}</div>
+                    </div>
+                    <button type="button" onclick="cashierJumpToLearner('${l.id}')" class="btn btn-xs ${bal > 0 ? 'btn-plum' : 'btn-emerald'}">
+                      ${bal > 0 ? 'Pay ' + centsToUSD(bal) : 'Cleared ✓'}
+                    </button>
+                  </div>
+                  <div style="font-size:10.5px;color:var(--muted);">
+                    ${FEE_CATEGORIES.map(c => `${c.short}: ${centsToUSD(paidCat[c.key] || 0)}/${centsToUSD(exp[c.key] || 0)}`).join(' • ')}
+                  </div>
+                </div>
+              `;
+            }).join('')}
+          </div>
+        </div>
+      `;
+    }
+
+    function applyCashierLearner(learnerId) {
+      cashierDraft.learnerId = learnerId;
+      const lrn = state.learners.find(l => l.id === learnerId);
+      if (lrn) {
+        const exp = getLearnerExpectedCategories(lrn);
+        const paidCat = getLearnerPaidCategories(lrn.id);
+        cashierDraft.receivedFrom = lrn.guardian || lrn.name;
+        cashierDraft.splitMode = true;
+        FEE_CATEGORIES.forEach(c => {
+          const remCents = Math.max(0, (exp[c.key] || 0) - (paidCat[c.key] || 0));
+          cashierDraft.splitDollars[c.key] = remCents > 0 ? String(Math.floor(remCents / 100)) : '';
+        });
+        cashierDraft.splitDollars.other = '';
+        cashierDraft.customWords = false;
+        cashierDraft.customFor = false;
+      }
+      renderCurrentRoleView();
+    }
+
+    function cashierJumpToLearner(learnerId) {
+      currentTab = 'issue';
+      renderBottomNav();
+      applyCashierLearner(learnerId);
+    }
+
+    function resetCashierDraft() {
+      const opBranch = getOperationalBranch();
+      cashierDraft = {
+        branchId: opBranch.id,
+        learnerId: '',
+        date: getTodayISO(),
+        receiptNo: formatReceiptNo(opBranch.nextReceiptNo),
+        receivedFrom: '',
+        splitMode: true,
+        singleCategory: 'schoolFees',
+        splitDollars: { schoolFees: '', uniforms: '', registrations: '', meals: '', sportsFee: '', other: '' },
+        cents: '00',
+        sumWords: '',
+        customWords: false,
+        forText: '',
+        customFor: false,
+        paymentMethod: 'Cash',
+        signature: currentUser ? currentUser.name : 'Cashier'
+      };
+      renderCurrentRoleView();
+    }
+
+    function syncCashierPreviewDOM() {
+      const opBranch = getOperationalBranch();
+      const { d, c, splitDollars } = computeDraftSplitTotals();
+
+      if (!cashierDraft.customFor) {
+        const autoFor = buildAutoForTextFromSplit(splitDollars);
+        if (autoFor) cashierDraft.forText = autoFor;
+        const fInput = document.getElementById('cFor');
+        if (fInput) fInput.value = cashierDraft.forText;
+      }
+
+      if (!cashierDraft.customWords) {
+        cashierDraft.sumWords = buildAmountWords(d, c);
+        const wInput = document.getElementById('cWords');
+        if (wInput) wInput.value = cashierDraft.sumWords;
+      }
+
+      const sumBadge = document.getElementById('cSplitSumBadge');
+      if (sumBadge) sumBadge.textContent = `Total: $${d}.${String(c).padStart(2, '0')}`;
+
+      const fields = {
+        cSlipDate: cashierDraft.date || getTodayISO(),
+        cSlipRecNo: formatReceiptNo(cashierDraft.receiptNo || opBranch.nextReceiptNo),
+        cSlipFrom: cashierDraft.receivedFrom,
+        cSlipWords: cashierDraft.sumWords,
+        cSlipFor: cashierDraft.forText,
+        cSlipDollars: d.toLocaleString(),
+        cSlipCents: String(c).padStart(2, '0'),
+        cSlipSig: cashierDraft.signature,
+        cSlipMode: (cashierDraft.paymentMethod || 'Cash').toUpperCase()
+      };
+      Object.entries(fields).forEach(([id, val]) => {
+        const el = document.getElementById(id);
+        if (el) el.textContent = val;
+      });
+    }
+
+    function saveCashierReceipt(e) {
+      e.preventDefault();
+      const opBranch = getOperationalBranch();
+      const recNo = formatReceiptNo(cashierDraft.receiptNo);
+      const exists = state.receipts.some(r => (r.branchId || 'br-stoneridge') === opBranch.id && formatReceiptNo(r.receiptNo) === recNo);
+      if (exists) {
+        showToast(`Receipt No. ${recNo} already used at ${opBranch.shortCode}`);
+        return;
+      }
+
+      const { d, c, splitDollars, totalCents } = computeDraftSplitTotals();
+      if (totalCents <= 0) {
+        showToast('Enter an amount above $0.00');
+        return;
+      }
+
+      const categorySplitCents = emptyCategoryMap();
+      Object.keys(categorySplitCents).forEach(k => {
+        categorySplitCents[k] = (Math.max(0, Math.floor(Number(splitDollars[k]) || 0))) * 100;
+      });
+
+      const forText = cashierDraft.forText.trim() || buildAutoForTextFromSplit(splitDollars) || 'School Fees';
+
+      const rec = {
+        id: 'rec-' + Date.now(),
+        branchId: opBranch.id,
+        receiptNo: recNo,
+        date: cashierDraft.date || getTodayISO(),
+        learnerId: cashierDraft.learnerId || '',
+        receivedFrom: cashierDraft.receivedFrom.trim(),
+        dollars: d,
+        cents: c,
+        totalCents,
+        categorySplitCents,
+        forText,
+        paymentMethod: cashierDraft.paymentMethod || 'Cash',
+        signature: cashierDraft.signature.trim(),
+        issuedBy: currentUser.name,
+        sumWords: cashierDraft.sumWords.trim() || buildAmountWords(d, c),
+        status: 'Valid',
+        voidReason: ''
+      };
+
+      state.receipts.push(rec);
+      opBranch.nextReceiptNo = formatReceiptNo(Math.max(parseReceiptNum(opBranch.nextReceiptNo), parseReceiptNum(recNo) + 1));
+
+      persistAll(`Issued ${opBranch.shortCode} Receipt No. ${recNo} (${centsToUSD(totalCents)})`, {
+        branchId: opBranch.id,
+        type: 'receipt',
+        title: `New Receipt No. ${recNo} (${centsToUSD(totalCents)}) • ${opBranch.shortCode}`,
+        message: `${currentUser.name} received ${centsToUSD(totalCents)} from ${rec.receivedFrom} (${rec.paymentMethod}) for ${forText}.`,
+        targetRoles: ['Admin', 'Accountant']
+      });
+
+      showToast(`Saved Receipt No. ${recNo}`);
+      resetCashierDraft();
+      openSlipModal(rec.id);
+    }
+
+    function requestReceiptVoid(id) {
+      const rec = state.receipts.find(r => r.id === id);
+      if (!rec) return;
+      rec.status = 'Void Requested';
+      rec.voidReason = 'Cashier requested void review';
+      persistAll(`Requested void for Receipt No. ${rec.receiptNo}`, {
+        branchId: rec.branchId,
+        type: 'void_req',
+        title: `Void Request: Receipt No. ${formatReceiptNo(rec.receiptNo)}`,
+        message: `${currentUser.name} requested void approval for ${rec.receivedFrom} (${centsToUSD(rec.totalCents)}).`,
+        targetRoles: ['Admin', 'Accountant']
+      });
+      showToast(`Void requested for No. ${rec.receiptNo}`);
+      renderCurrentRoleView();
+    }
+
+    // =========================================================================
+    // 9. ACCOUNTANT DASHBOARD
+    // =========================================================================
+    function renderAccountantTab(tab) {
+      const rep = getIncomeExpenditureReport(activeBranchId, adminPeriodMode);
+      const fin = getSchoolFinancials(activeBranchId);
+      const scopedExp = state.expenses.filter(e => matchesActiveBranch(e.branchId) && isDateInPeriod(e.date, adminPeriodMode));
+
+      if (tab === 'finance') {
+        return `
+          <div class="sub-card flex-between" style="background:var(--plum-soft);border-color:var(--plum-border);">
+            <span style="font-size:12px;font-weight:800;color:var(--plum);">Scope: ${esc(getBranchLabel(activeBranchId))}</span>
+            <span class="badge badge-plum">${esc(getPeriodLabel(adminPeriodMode))}</span>
+          </div>
+
+          ${renderPeriodControlsHTML()}
+
+          <div class="grid-2">
+            <div class="kpi-tile">
+              <div class="kpi-label">Period Income</div>
+              <div class="kpi-val" style="color:var(--emerald);">${centsToUSD(rep.totalIncomeCents)}</div>
+              <div class="kpi-sub">${rep.periodReceipts.length} receipts</div>
+            </div>
+            <div class="kpi-tile">
+              <div class="kpi-label">Period Expenses</div>
+              <div class="kpi-val" style="color:var(--crimson);">${centsToUSD(rep.totalExpenseCents)}</div>
+              <div class="kpi-sub">${scopedExp.length} entries</div>
+            </div>
+            <div class="kpi-tile">
+              <div class="kpi-label">Net Cashflow</div>
+              <div class="kpi-val" style="color:${rep.netCents >= 0 ? 'var(--plum)' : 'var(--crimson)'};">${centsToUSD(rep.netCents)}</div>
+              <div class="kpi-sub">Income - Expenses</div>
+            </div>
+            <div class="kpi-tile">
+              <div class="kpi-label">Total Arrears</div>
+              <div class="kpi-val" style="color:var(--amber);">${centsToUSD(fin.arrearsCents)}</div>
+              <div class="kpi-sub">All-time due</div>
+            </div>
+          </div>
+
+          ${renderCategoryBalancesCard(activeBranchId, `${activeBranchId === 'all' ? 'Overall' : getBranchById(activeBranchId).shortCode} Category Balances`)}
+
+          <div class="card stack-3">
+            <h2 class="section-title">Period Payment Channels</h2>
+            <div class="grid-3">
+              <div class="sub-card text-center"><div class="kpi-label">Cash</div><strong style="color:var(--emerald);">${centsToUSD(rep.byMethod.Cash)}</strong></div>
+              <div class="sub-card text-center"><div class="kpi-label">EcoCash</div><strong style="color:var(--sky);">${centsToUSD(rep.byMethod.EcoCash)}</strong></div>
+              <div class="sub-card text-center"><div class="kpi-label">Swipe</div><strong style="color:var(--plum);">${centsToUSD(rep.byMethod['Bank/Swipe'])}</strong></div>
+            </div>
+          </div>
+        `;
+      }
+
+      if (tab === 'expenses') {
+        const defBranch = activeBranchId === 'all' ? (branches[0]?.id || 'br-stoneridge') : activeBranchId;
+        return `
+          <div class="card stack-3">
+            <h2 class="section-title">Record Expense / Payroll</h2>
+            <form onsubmit="addExpenseEntry(event)" class="stack-3">
+              <div class="grid-2">
+                <div>
+                  <label class="label">Branch</label>
+                  <select id="expBranch" class="select">
+                    ${branches.filter(b => b.active !== false).map(b => `
+                      <option value="${esc(b.id)}" ${b.id === defBranch ? 'selected' : ''}>${esc(b.name)}</option>
+                    `).join('')}
+                  </select>
+                </div>
+                <div>
+                  <label class="label">Type</label>
+                  <select id="expCat" class="select">
+                    <option value="Staff Payroll">Staff Payroll</option>
+                    <option value="Meals & Kitchen">Meals &amp; Kitchen</option>
+                    <option value="Uniform Stock">Uniform Stock</option>
+                    <option value="Sports & Activities">Sports &amp; Activities</option>
+                    <option value="Utilities & ZESA">Utilities &amp; ZESA</option>
+                  </select>
+                </div>
+              </div>
+              <div class="grid-2">
+                <div>
+                  <label class="label">Amount ($)</label>
+                  <input type="number" id="expAmt" inputmode="decimal" step="0.01" min="0.01" placeholder="0.00" class="input" required />
+                </div>
+                <div>
+                  <label class="label">Payment Method</label>
+                  <select id="expMode" class="select">
+                    <option value="Cash">Cash</option>
+                    <option value="EcoCash">EcoCash</option>
+                    <option value="Bank/Swipe">Swipe</option>
+                  </select>
+                </div>
+              </div>
+              <div>
+                <label class="label">Description / Ref</label>
+                <input type="text" id="expDesc" class="input" placeholder="e.g. October Teacher Payroll or Kitchen supplies" required />
+              </div>
+              <button type="submit" class="btn btn-plum w-full">Save Expense Entry</button>
+            </form>
+          </div>
+
+          <div class="card stack-2">
+            <h2 class="section-title">Expense &amp; Payroll Entries (${scopedExp.length})</h2>
+            ${scopedExp.map(ex => `
+              <div class="sub-card flex-between">
+                <div class="min-w-0">
+                  <div style="font-weight:800;" class="truncate">${esc(ex.description)} <span class="badge badge-sky">${esc(getBranchById(ex.branchId).shortCode)}</span></div>
+                  <div style="font-size:11px;color:var(--muted);">${esc(ex.category)} • ${esc(ex.paymentMethod)} • ${esc(ex.date)}</div>
+                </div>
+                <strong style="color:var(--crimson);" class="shrink-0">-${centsToUSD(ex.amountCents)}</strong>
+              </div>
+            `).join('')}
+          </div>
+        `;
+      }
+
+      if (tab === 'arrears') {
+        const rows = state.learners
+          .filter(l => l.active !== false && matchesActiveBranch(l.branchId))
+          .map(l => {
+            const paid = getLearnerPaidCents(l.id);
+            const bal = Math.max(0, (l.termFeeCents || 0) - paid);
+            return { ...l, paid, bal };
+          })
+          .sort((a, b) => b.bal - a.bal);
+
+        return `
+          <div class="card stack-3">
+            <div class="flex-between">
+              <h2 class="section-title">Fee Arrears List</h2>
+              <span class="badge badge-crimson">${centsToUSD(fin.arrearsCents)} Due</span>
+            </div>
+            <div class="stack-2">
+              ${rows.map(r => `
+                <div class="sub-card flex-between">
+                  <div>
+                    <div style="font-weight:800;">${esc(r.name)} <span class="badge badge-sky">${esc(getBranchById(r.branchId).shortCode)}</span></div>
+                    <div style="font-size:11.5px;color:var(--muted);">${esc(r.guardian)} • ${esc(r.phone || '')}</div>
+                  </div>
+                  <div class="text-right">
+                    <div style="font-weight:900;color:${r.bal > 0 ? 'var(--crimson)' : 'var(--emerald)'};">${r.bal > 0 ? centsToUSD(r.bal) : 'Paid'}</div>
+                    <div style="font-size:10.5px;color:var(--muted);">Paid ${centsToUSD(r.paid)}</div>
+                  </div>
+                </div>
+              `).join('')}
+            </div>
+          </div>
+        `;
+      }
+
+      const recs = getOrderedReceipts(false, activeBranchId).filter(r => !accountantSearchQuery ||
+        String(r.receiptNo).includes(accountantSearchQuery) ||
+        String(r.receivedFrom).toLowerCase().includes(accountantSearchQuery)
+      );
+      return `
+        <div class="card stack-3">
+          <h2 class="section-title">Exports &amp; Receipt Register</h2>
+          <div class="grid-3">
+            <button type="button" onclick="exportReceiptsCSV()" class="btn btn-xs btn-emerald">Receipts CSV</button>
+            <button type="button" onclick="exportExpensesCSV()" class="btn btn-xs btn-rose-soft">Expenses CSV</button>
+            <button type="button" onclick="exportIncomeExpenditureCSV()" class="btn btn-xs btn-sky-soft">Income/Exp CSV</button>
+          </div>
+          <input type="text" value="${esc(accountantSearchQuery)}" oninput="accountantSearchQuery=this.value.toLowerCase();renderCurrentRoleView();" placeholder="Filter receipts..." class="input" />
+        </div>
+        <div class="stack-2">
+          ${recs.map(r => `
+            <div class="card flex-between" style="padding:11px;">
+              <div>
+                <strong style="color:var(--crimson);">No. ${esc(formatReceiptNo(r.receiptNo))}</strong> <span class="badge badge-sky">${esc(getBranchById(r.branchId).shortCode)}</span> • <span style="font-size:12px;">${esc(r.receivedFrom)}</span>
+                <div style="font-size:11px;color:var(--muted);">${esc(r.date)} • ${esc(r.paymentMethod || 'Cash')} • ${esc(r.status || 'Valid')}</div>
+              </div>
+              <div class="flex-center">
+                <strong style="color:var(--plum);">${centsToUSD(r.totalCents)}</strong>
+                <button type="button" onclick="openSlipModal('${r.id}')" class="btn btn-xs btn-soft">View</button>
+              </div>
+            </div>
+          `).join('')}
+        </div>
+      `;
+    }
+
+    function addExpenseEntry(e) {
+      e.preventDefault();
+      const branchId = document.getElementById('expBranch').value;
+      const category = document.getElementById('expCat').value;
+      const amountCents = Math.round((Math.max(0, parseFloat(document.getElementById('expAmt').value) || 0)) * 100);
+      const paymentMethod = document.getElementById('expMode').value;
+      const description = document.getElementById('expDesc').value.trim();
+      if (amountCents <= 0) {
+        showToast('Enter a valid amount');
+        return;
+      }
+      state.expenses.unshift({
+        id: 'exp-' + Date.now(),
+        branchId,
+        date: getTodayISO(),
+        category,
+        description,
+        amountCents,
+        paymentMethod,
+        refNo: 'PV-' + String(Math.floor(100 + Math.random() * 899)),
+        recordedBy: currentUser.name
+      });
+      persistAll(`Recorded ${category}: ${description} (${centsToUSD(amountCents)})`, {
+        branchId,
+        type: 'posting',
+        title: `Expense Logged: ${centsToUSD(amountCents)} (${getBranchById(branchId).shortCode})`,
+        message: `${currentUser.name} posted ${category} (${paymentMethod}): ${description}.`,
+        targetRoles: ['Admin', 'Accountant']
+      });
+      showToast('Expense saved');
+      renderCurrentRoleView();
+    }
+
+    // =========================================================================
+    // 10. PARENT PORTAL
+    // =========================================================================
+    function renderParentTab(tab) {
+      const parentLearners = state.learners.filter(l => l.active !== false);
+      const selectedId = currentUser.learnerId || (parentLearners[0] && parentLearners[0].id) || 'lrn-1';
+      const child = state.learners.find(l => l.id === selectedId) || parentLearners[0];
+      const br = getBranchById(child.branchId);
+      const today = getTodayISO();
+      const paid = getLearnerPaidCents(child.id);
+      const bal = Math.max(0, (child.termFeeCents || 0) - paid);
+      const att = state.attendance.find(a => a.date === today && a.learnerId === child.id);
+      const notes = state.careLogs.filter(c => c.learnerId === child.id);
+      const slips = getOrderedReceipts(false, 'all').filter(r => r.learnerId === child.id && r.status !== 'Voided');
+
+      const childSwitcherHTML = `
+        <div class="card">
+          <label class="label">Select Child</label>
+          <select onchange="currentUser.learnerId=this.value;renderCurrentRoleView();" class="select">
+            ${parentLearners.map(l => `<option value="${l.id}" ${l.id === child.id ? 'selected' : ''}>${esc(l.name)} (${esc(l.group)} • ${esc(getBranchById(l.branchId).shortCode)})</option>`).join('')}
+          </select>
+        </div>
+      `;
+
+      if (tab === 'child') {
+        return `
+          ${childSwitcherHTML}
+          <div class="card stack-3">
+            <div class="flex-between">
+              <div>
+                <div style="font-size:16px;font-weight:900;color:var(--plum);">${esc(child.name)}</div>
+                <div style="font-size:12px;color:var(--muted);">${esc(child.group)} • ${esc(br.name)}</div>
+              </div>
+              <span class="badge ${att && (att.status === 'Present' || att.status === 'Late') ? 'badge-emerald' : 'badge-amber'}">
+                ${att ? esc(att.status) : 'Unmarked'}
+              </span>
+            </div>
+            <div class="sub-card stack-2">
+              <div class="section-title">Daily Care Notes</div>
+              ${notes.map(n => `
+                <div style="padding:6px 0;border-bottom:1px solid var(--border);font-size:12px;">
+                  <div><strong>${esc(n.date)}</strong> • Meal: ${esc(n.meals)} • Nap: ${esc(n.nap)}</div>
+                  <div style="margin-top:2px;">"${esc(n.note)}"</div>
+                </div>
+              `).join('') || '<div style="font-size:12px;color:var(--muted);">No care notes recorded yet.</div>'}
+            </div>
+          </div>
+        `;
+      }
+
+      if (tab === 'fees') {
+        return `
+          ${childSwitcherHTML}
+          <div class="card stack-3">
+            <h2 class="section-title">Fee Statement</h2>
+            <div class="grid-3 text-center">
+              <div class="sub-card"><div class="kpi-label">Term Fee</div><strong>${centsToUSD(child.termFeeCents)}</strong></div>
+              <div class="sub-card"><div class="kpi-label">Paid</div><strong style="color:var(--emerald);">${centsToUSD(paid)}</strong></div>
+              <div class="sub-card"><div class="kpi-label">Balance</div><strong style="color:var(--crimson);">${centsToUSD(bal)}</strong></div>
+            </div>
+            <div class="stack-2">
+              ${slips.map(r => `
+                <div class="sub-card flex-between">
+                  <div>
+                    <strong style="color:var(--crimson);">No. ${esc(formatReceiptNo(r.receiptNo))}</strong> • <span style="font-size:12px;">${esc(r.date)}</span>
+                    <div style="font-size:11.5px;color:var(--muted);">${esc(r.forText)}</div>
+                  </div>
+                  <div class="flex-center">
+                    <strong>${centsToUSD(r.totalCents)}</strong>
+                    <button type="button" onclick="openSlipModal('${r.id}')" class="btn btn-xs btn-plum-soft">Receipt</button>
+                  </div>
+                </div>
+              `).join('') || '<div style="font-size:12px;color:var(--muted);">No receipts issued yet.</div>'}
+            </div>
+          </div>
+        `;
+      }
+
+      if (tab === 'school_news') {
+        const list = state.notices.filter(n => n.branchId === 'all' || n.branchId === child.branchId);
+        return `
+          ${childSwitcherHTML}
+          <div class="stack-2">
+            ${list.map(n => `
+              <div class="card stack-2">
+                <div class="flex-between">
+                  <strong style="color:var(--plum);">${esc(n.title)}</strong>
+                  <span class="badge badge-plum">${esc(n.targetGroup)}</span>
+                </div>
+                <p style="margin:0;font-size:12.5px;">${esc(n.body)}</p>
+                <div style="font-size:11px;color:var(--muted);">${esc(n.date)} • ${esc(n.author)}</div>
+              </div>
+            `).join('')}
+          </div>
+        `;
+      }
+
+      return `
+        ${childSwitcherHTML}
+        <div class="card stack-3">
+          <h2 class="section-title">Campus Information</h2>
+          <div class="stack-2" style="font-size:13px;">
+            <div><strong>School:</strong> ${esc(state.settings.schoolName)}</div>
+            <div><strong>Branch:</strong> ${esc(br.name)} (${esc(br.shortCode)})</div>
+            <div><strong>Address:</strong> ${esc(br.address1)}, ${esc(br.address2)}</div>
+            <div><strong>Phone:</strong> ${esc(br.phone)}</div>
+            <div><strong>Email:</strong> ${esc(br.email)}</div>
+          </div>
+        </div>
+      `;
+    }
+
+    // =========================================================================
+    // 11. RECEIPT MODAL, CSV/JSON BACKUP & RESTORE
+    // =========================================================================
+    function openSlipModal(receiptId) {
+      const rec = state.receipts.find(r => r.id === receiptId);
+      if (!rec) return;
+      modalReceiptCache = rec;
+      const br = getBranchById(rec.branchId);
+
+      document.getElementById('mSlipSchoolName').textContent = state.settings.schoolName;
+      document.getElementById('mSlipTagline').textContent = state.settings.tagline;
+      document.getElementById('mSlipContact').innerHTML = `
+        <div>${esc(br.address1)}</div>
+        <div>${esc(br.address2)}</div>
+        <div>Cell: ${esc(br.phone)}</div>
+        <div>${esc(br.email)}</div>
+      `;
+
+      document.getElementById('mSlipDate').textContent = rec.date;
+      document.getElementById('mSlipReceiptNo').textContent = formatReceiptNo(rec.receiptNo);
+      document.getElementById('mSlipReceivedFrom').textContent = rec.receivedFrom;
+      document.getElementById('mSlipSumOf').textContent = rec.sumWords || buildAmountWords(rec.dollars, rec.cents);
+      document.getElementById('mSlipFor').textContent = rec.forText;
+      document.getElementById('mSlipDollars').textContent = (rec.dollars ?? Math.floor((rec.totalCents || 0) / 100)).toLocaleString();
+      document.getElementById('mSlipCents').textContent = String(rec.cents ?? ((rec.totalCents || 0) % 100)).padStart(2, '0');
+      document.getElementById('mSlipSignature').textContent = rec.signature || '';
+      document.getElementById('mSlipMode').textContent = (rec.paymentMethod || 'CASH').toUpperCase();
+
+      document.getElementById('printSlipModal').classList.remove('hidden');
+      mountEmblems();
+    }
+
+    function closeSlipModal() {
+      document.getElementById('printSlipModal').classList.add('hidden');
+    }
+
+    function copyCurrentModalReceiptText() {
+      if (!modalReceiptCache) return;
+      const r = modalReceiptCache;
+      const br = getBranchById(r.branchId);
+      const summary = [
+        `${state.settings.schoolName} (${br.name})`,
+        `Receipt No: ${formatReceiptNo(r.receiptNo)} | Date: ${r.date}`,
+        `Received From: ${r.receivedFrom}`,
+        `Amount: ${centsToUSD(r.totalCents)} (${r.paymentMethod || 'Cash'})`,
+        `For: ${r.forText}`,
+        `Signed: ${r.signature || 'Admin'} - With Thanks`
+      ].join('\n');
+
+      const ta = document.createElement('textarea');
+      ta.value = summary;
+      document.body.appendChild(ta);
+      ta.select();
+      try {
+        document.execCommand('copy');
+        showToast('Receipt summary copied');
+      } catch (e) {
+        showToast('Copy unavailable in this browser');
+      }
+      ta.remove();
+    }
+
+    function triggerDownload(content, filename, mimeType) {
+      try {
+        const blob = new Blob([content], { type: mimeType });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = filename;
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 500);
+      } catch (e) {
+        showToast('Export unsupported in sandbox');
+      }
+    }
+
+    function exportReceiptsCSV() {
+      const header = ['Branch', 'Receipt No', 'Date', 'Received From', 'For', 'School Fees USD', 'Uniforms USD', 'Registrations USD', 'Meals USD', 'Sports Fee USD', 'Payment Method', 'Total USD', 'Status'];
+      const rows = getOrderedReceipts(true, activeBranchId).map(r => {
+        const sp = inferReceiptCategorySplit(r);
+        return [
+          getBranchById(r.branchId).name,
+          formatReceiptNo(r.receiptNo),
+          r.date,
+          r.receivedFrom,
+          r.forText,
+          ((sp.schoolFees || 0) / 100).toFixed(2),
+          ((sp.uniforms || 0) / 100).toFixed(2),
+          ((sp.registrations || 0) / 100).toFixed(2),
+          ((sp.meals || 0) / 100).toFixed(2),
+          ((sp.sportsFee || 0) / 100).toFixed(2),
+          r.paymentMethod || 'Cash',
+          ((r.totalCents || 0) / 100).toFixed(2),
+          r.status || 'Valid'
+        ];
+      });
+      const csv = [header, ...rows].map(row => row.map(c => `"${String(c ?? '').replace(/"/g, '""')}"`).join(',')).join('\n');
+      triggerDownload(csv, `tiny-toes-receipts-${getTodayISO()}.csv`, 'text/csv;charset=utf-8;');
+      showToast('Receipts CSV exported');
+    }
+
+    function exportExpensesCSV() {
+      const header = ['Branch', 'Date', 'Category', 'Description', 'Payment Method', 'Amount USD'];
+      const rows = state.expenses.filter(e => matchesActiveBranch(e.branchId)).map(e => [
+        getBranchById(e.branchId).name,
+        e.date,
+        e.category,
+        e.description,
+        e.paymentMethod,
+        ((e.amountCents || 0) / 100).toFixed(2)
+      ]);
+      const csv = [header, ...rows].map(row => row.map(c => `"${String(c ?? '').replace(/"/g, '""')}"`).join(',')).join('\n');
+      triggerDownload(csv, `tiny-toes-expenses-${getTodayISO()}.csv`, 'text/csv;charset=utf-8;');
+      showToast('Expenses CSV exported');
+    }
+
+    function exportIncomeExpenditureCSV() {
+      const rep = getIncomeExpenditureReport(activeBranchId, adminPeriodMode);
+      const header = ['Scope', 'Period', 'Total Income USD', 'Total Expenditure USD', 'Net Surplus/Deficit USD', 'School Fees Collected', 'Uniforms Collected', 'Registrations Collected', 'Meals Collected', 'Sports Fee Collected'];
+      const row = [
+        getBranchLabel(activeBranchId),
+        getPeriodLabel(adminPeriodMode),
+        (rep.totalIncomeCents / 100).toFixed(2),
+        (rep.totalExpenseCents / 100).toFixed(2),
+        (rep.netCents / 100).toFixed(2),
+        ((rep.incomeByCat.schoolFees || 0) / 100).toFixed(2),
+        ((rep.incomeByCat.uniforms || 0) / 100).toFixed(2),
+        ((rep.incomeByCat.registrations || 0) / 100).toFixed(2),
+        ((rep.incomeByCat.meals || 0) / 100).toFixed(2),
+        ((rep.incomeByCat.sportsFee || 0) / 100).toFixed(2)
+      ];
+      const csv = [header, row].map(r => r.map(c => `"${String(c ?? '').replace(/"/g, '""')}"`).join(',')).join('\n');
+      triggerDownload(csv, `tiny-toes-income-expenditure-${adminPeriodMode}-${getTodayISO()}.csv`, 'text/csv;charset=utf-8;');
+      showToast('Income vs. Expenditure CSV exported');
+    }
+
+    function exportFullJSON() {
+      triggerDownload(JSON.stringify({ branches, state }, null, 2), `tiny-toes-backup-${getTodayISO()}.json`, 'application/json');
+      showToast('JSON backup exported');
+    }
+
+    function importJSONBackup(ev) {
+      const file = ev.target.files && ev.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = function () {
+        try {
+          const parsed = JSON.parse(String(reader.result || '{}'));
+          if (Array.isArray(parsed.branches) && parsed.branches.length > 0) {
+            branches = parsed.branches;
+          }
+          if (parsed.state && typeof parsed.state === 'object') {
+            state = { ...buildDefaultState(), ...parsed.state };
+          }
+          persistAll('Restored system data from JSON backup');
+          renderHeaderBranchSwitcher();
+          renderCurrentRoleView();
+          showToast('Backup restored');
+        } catch (err) {
+          showToast('Invalid JSON backup file');
+        }
+      };
+      reader.readAsText(file);
+      ev.target.value = '';
+    }
+
+    function resetDemoData() {
+      branches = buildDefaultBranches();
+      state = buildDefaultState();
+      activeBranchId = currentUser && currentUser.branchId && currentUser.branchId !== 'all' ? currentUser.branchId : 'all';
+      editingBranchId = '';
+      persistAll('Reset demo dataset');
+      renderHeaderBranchSwitcher();
+      renderCurrentRoleView();
+      showToast('Demo data reset');
+    }
+
+    // =========================================================================
+    // 12. INITIALIZATION
+    // =========================================================================
+    window.addEventListener('DOMContentLoaded', function () {
+      renderLoginScreen();
+    });
+  </script>
+</body>
+</html>
