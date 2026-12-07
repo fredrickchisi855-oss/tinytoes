@@ -4614,8 +4614,8 @@
   var originalLogout=logoutUser;
   buildDefaultBranches=function(){return []};
   buildDefaultState=function(){return {isOnline:!!navigator.onLine,pendingSyncQueue:[],settings:{schoolName:"Tiny Toes Daycare & Pre-School",tagline:'"Where Little Minds Grow"'},users:[],learners:[],receipts:[],attendance:[],careLogs:[],notices:[],expenses:[],notifications:[],auditLogs:[]}};
-  populateLoginBranchSelect=populateLoginBranchSelect;
-  renderLoginScreen=renderLoginScreen;
+  window.populateLoginBranchSelect=populateLoginBranchSelect;
+  window.renderLoginScreen=renderLoginScreen;
   handlePinLoginSubmit=handleSecureLogin;
   persistAll=productionPersist;
   updateSyncAndStorageUI=updateProductionSyncUI;
