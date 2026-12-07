@@ -4651,7 +4651,7 @@
     var next=formatReceiptNo(document.getElementById("brNextRec").value),id=editingBranchId||"",isEdit=!!editingBranchId;
     try{
       if(!name||!short)throw new Error("Branch name and short code are required");
-      var payload={name:name,address:[a1,a2].filter(Boolean).join(", "),phone:phone,email:email};
+      var payload={name:name,address:a1,phone:phone,email:email};
       if(id)await api("/api/branches/"+encodeURIComponent(id),{method:"PATCH",body:JSON.stringify(payload)});
       else{var created=await api("/api/branches",{method:"POST",body:JSON.stringify(payload)});id=created.branch.id;}
       await saveBranchMetadata(id,{shortCode:short,address2:a2,nextReceiptNo:next});
