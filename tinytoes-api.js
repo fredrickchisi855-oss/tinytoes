@@ -5,7 +5,7 @@
   const DB_NAME = 'tinytoes-offline-v1';
   const DB_VERSION = 1;
   const STORE = 'operations';
-  const roleToUi = { owner: 'Admin', administrator: 'Admin', branch_manager: 'Teacher', teacher: 'Teacher', parent: 'Parent', cashier: 'Cashier', accountant: 'Accountant' };
+  const roleToUi = { owner: 'Admin', administrator: 'Admin', teacher: 'Teacher', parent: 'Parent', cashier: 'Cashier', accountant: 'Accountant' };
   let dbPromise;
 
   function openDb() {
@@ -27,11 +27,9 @@
 
   async function request(path, options = {}) {
     const response = await fetch(`${API_BASE}${path}`, {
-      method: options.method || 'GET',
-      credentials: 'include',
+      method: options.method || 'GET', credentials: 'include',
       headers: { ...(options.body ? { 'Content-Type': 'application/json' } : {}), ...(options.headers || {}) },
-      body: options.body ? JSON.stringify(options.body) : undefined,
-      cache: 'no-store'
+      body: options.body ? JSON.stringify(options.body) : undefined, cache: 'no-store'
     });
     const data = await response.json().catch(() => ({}));
     if (!response.ok) throw new Error(data.error || data.message || `Request failed (${response.status})`);
@@ -40,10 +38,11 @@
 
   function toUiUser(apiUser) {
     if (!apiUser) return null;
+    const role = roleToUi[apiUser.role];
+    if (!role) throw new Error('This account role does not yet have an integrated workspace. Sign-in has been stopped to prevent access to the wrong dashboard.');
     return {
-      id: apiUser.id, name: apiUser.full_name,
-      title: apiUser.email || apiUser.username, username: apiUser.username,
-      role: roleToUi[apiUser.role] || 'Unassigned', backendRole: apiUser.role,
+      id: apiUser.id, name: apiUser.full_name, title: apiUser.email || apiUser.username,
+      username: apiUser.username, role, backendRole: apiUser.role,
       branchId: apiUser.branch_id || 'all', learnerId: apiUser.learner_id || null,
       active: apiUser.active !== false
     };
@@ -63,9 +62,8 @@
     if (!['upsert', 'delete'].includes(action)) throw new Error('Unsupported offline operation.');
     const op = {
       op_id: crypto.randomUUID ? crypto.randomUUID() : `op-${Date.now()}-${Math.random().toString(36).slice(2)}`,
-      entity_type, record_id: String(record_id), action,
-      branch_id: branch_id || null, data: data || {},
-      client_updated_at: new Date().toISOString(), created_at: Date.now()
+      entity_type, record_id: String(record_id), action, branch_id: branch_id || null,
+      data: data || {}, client_updated_at: new Date().toISOString(), created_at: Date.now()
     };
     const db = await openDb();
     await new Promise((resolve, reject) => {
