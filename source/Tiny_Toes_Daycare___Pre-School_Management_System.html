@@ -4443,6 +4443,7 @@
     state.isOnline=!!navigator.onLine;
   }
   cleanDemoData();
+  var legacyBranches=clone(branches||[]),legacyUsers=clone(state.users||[]);
   function api(path,options){
     options=options||{};
     var headers=Object.assign({"Content-Type":"application/json"},options.headers||{});
@@ -4454,7 +4455,7 @@
   function mapUser(u){return {id:u.id,name:u.full_name||u.name||u.username,username:u.username||"",role:roleName(u.role),apiRole:u.role,title:u.role==="owner"?"Owner / Director":String(u.role||"").replace(/_/g," "),branchId:u.branch_id||"all",assignedClass:"All",active:u.active!==0&&u.active!==false,email:u.email||""}}
   function shortCode(name){return String(name||"").split(/\s+/).filter(Boolean).map(function(x){return x.charAt(0)}).join("").slice(0,4).toUpperCase()||"BR"}
   function mapBranch(b){
-    var old=(branches||[]).find(function(x){return x.id===b.id})||{};
+    var old=(branches||[]).find(function(x){return x.id===b.id})||legacyBranches.find(function(x){return x.id===b.id})||{};
     return {id:b.id,name:b.name,shortCode:b.short_code||old.shortCode||shortCode(b.name),address1:b.address||old.address1||"",address2:old.address2||"",phone:b.phone||old.phone||"",email:b.email||old.email||"",nextReceiptNo:old.nextReceiptNo||"0001",active:b.status?b.status==="active":b.active!==false};
   }
   function populateLoginBranchSelect(user){
@@ -4473,6 +4474,8 @@
     if(!navigator.onLine)return;
     try{
       var result=await api("/api/public/branches");
+      var remoteIds=new Set((result.branches||[]).map(function(b){return String(b.id)}));
+      SafeStorage.setItem("tiny_toes_legacy_branches_v1",JSON.stringify(legacyBranches.filter(function(b){return !remoteIds.has(String(b.id))})));
       branches=(result.branches||[]).map(mapBranch);
       SafeStorage.setItem(BRANCHES_KEY,JSON.stringify(branches));
       populateLoginBranchSelect(null);
@@ -4554,17 +4557,20 @@
   async function loadCloudData(user){
     var local=snapshot(),scope=(user.role==="Admin"||user.role==="Accountant")?(document.getElementById("loginBranchSelect").value||"all"):user.branchId;
     var results=await Promise.all([api("/api/branches"),api("/api/learners"),api("/api/sync/pull?branch_id="+encodeURIComponent(scope||"all"))]);
-    branches=(results[0].branches||[]).map(mapBranch);SafeStorage.setItem(BRANCHES_KEY,JSON.stringify(branches));
+    branches=(results[0].branches||[]).map(mapBranch);
+    var branchIdMap={};legacyBranches.forEach(function(old){var match=branches.find(function(b){return String(b.name||"").trim().toLowerCase()===String(old.name||"").trim().toLowerCase()});if(match)branchIdMap[old.id]=match.id});
+    Object.keys(local).forEach(function(key){(local[key]||[]).forEach(function(item){if(item.branchId&&branchIdMap[item.branchId])item.branchId=branchIdMap[item.branchId]})});
+    SafeStorage.setItem(BRANCHES_KEY,JSON.stringify(branches));
     var normalized=(results[1].learners||[]).map(function(l){return {id:l.id,branchId:l.branch_id,name:l.full_name,group:l.class_name||"",guardian:l.guardian_name||"",phone:l.guardian_phone||"",active:l.status==="active",notes:l.notes||"",dateOfBirth:l.date_of_birth||"",enrollmentDate:l.enrollment_date||""}});
     var remoteIds={};Object.keys(SYNC_MAP).forEach(function(k){remoteIds[k]=new Set()});normalized.forEach(function(l){remoteIds.learners.add(String(l.id))});
     remoteApplying=true;state.learners=normalized;
     (results[2].records||[]).forEach(function(rec){var key=Object.keys(SYNC_MAP).find(function(k){return SYNC_MAP[k]===rec.entity_type});if(key)remoteIds[key].add(String(rec.record_id));var pending=(state.pendingSyncQueue||[]).some(function(op){return op.entity_type===rec.entity_type&&op.record_id===rec.record_id});if(!pending)applyRemoteRecord(rec)});
     remoteApplying=false;
-    if(user.role==="Admin"){try{var usersResult=await api("/api/users"),staffResult=await api("/api/staff"),staffRows=staffResult.staff||[];state.users=(usersResult.users||[]).map(function(u){var item=mapUser(u),staff=staffRows.find(function(s){return s.full_name===u.full_name&&s.branch_id===u.branch_id});if(staff)item.title=staff.job_title||item.title;return item})}catch(e){}}
+    if(user.role==="Admin"){try{SafeStorage.setItem("tiny_toes_legacy_local_users_v1",JSON.stringify(legacyUsers));var usersResult=await api("/api/users"),staffResult=await api("/api/staff"),staffRows=staffResult.staff||[];state.users=(usersResult.users||[]).map(function(u){var item=mapUser(u),staff=staffRows.find(function(s){return s.full_name===u.full_name&&s.branch_id===u.branch_id});if(staff)item.title=staff.job_title||item.title;return item})}catch(e){}}
     var validBranches=new Set(branches.map(function(b){return String(b.id)}));
     Object.keys(SYNC_MAP).forEach(function(key){(local[key]||[]).forEach(function(item){
       var id=String(item.id||"");if(!id||remoteIds[key].has(id))return;
-      if(item.branchId&&!validBranches.has(String(item.branchId)))return;
+      if(item.branchId&&!validBranches.has(String(item.branchId))){if(!(state[key]||[]).some(function(x){return String(x.id)===id}))state[key].push(item);return;}
       if(!(state[key]||[]).some(function(x){return String(x.id)===id}))state[key].push(item);
       state.pendingSyncQueue.push(makeOperation(SYNC_MAP[key],item,"upsert"));
     })});
