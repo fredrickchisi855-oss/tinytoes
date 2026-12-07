@@ -111,3 +111,9 @@ CREATE INDEX IF NOT EXISTS idx_attendance_branch_date ON attendance(branch_id, a
 CREATE INDEX IF NOT EXISTS idx_payments_branch_date ON payments(branch_id, paid_at);
 CREATE INDEX IF NOT EXISTS idx_receipts_branch_date ON receipts(branch_id, issued_at);
 CREATE INDEX IF NOT EXISTS idx_audit_branch_date ON audit_logs(branch_id, created_at);
+
+-- Additive application sync store. Original normalized tables and records remain untouched.
+CREATE TABLE IF NOT EXISTS app_records (entity_type TEXT NOT NULL, record_id TEXT NOT NULL, branch_id TEXT, data_json TEXT NOT NULL, revision INTEGER NOT NULL DEFAULT 1, updated_at TEXT NOT NULL, updated_by TEXT NOT NULL REFERENCES users(id), deleted_at TEXT, PRIMARY KEY(entity_type,record_id));
+CREATE TABLE IF NOT EXISTS app_record_versions (id TEXT PRIMARY KEY, op_id TEXT NOT NULL UNIQUE, entity_type TEXT NOT NULL, record_id TEXT NOT NULL, branch_id TEXT, action TEXT NOT NULL CHECK(action IN ('upsert','delete')), payload_json TEXT, client_updated_at TEXT, server_received_at TEXT NOT NULL, user_id TEXT NOT NULL REFERENCES users(id));
+CREATE INDEX IF NOT EXISTS idx_app_records_branch_type ON app_records(branch_id,entity_type,updated_at);
+CREATE INDEX IF NOT EXISTS idx_app_record_versions_record ON app_record_versions(entity_type,record_id,server_received_at);
