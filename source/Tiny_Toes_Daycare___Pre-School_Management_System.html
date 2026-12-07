@@ -4429,7 +4429,7 @@
 <script>
 (function(){
   "use strict";
-  var API_BASE="https://tinytoes-management-api.tinytoes-preschool.workers.dev";
+  var API_BASE=window.location.origin;
   var OFFLINE_KEY="tiny_toes_offline_accounts_v1";
   var SYNC_MAP={learners:"learner",receipts:"receipt",attendance:"attendance",careLogs:"care_log",notices:"notice",expenses:"expense"};
   var DEMO={users:["usr-admin","usr-teacher","usr-teacher-avd","usr-cashier","usr-cashier-avd","usr-accountant","usr-parent"],learners:["lrn-1","lrn-2","lrn-3","lrn-4","lrn-5","lrn-6","lrn-7"],receipts:["rec-325","rec-326","rec-327","rec-avd-104","rec-avd-103"],attendance:["att-1","att-2","att-3","att-4","att-5","att-6","att-7"],careLogs:["care-1"],notices:["not-1"],expenses:["exp-1","exp-2","exp-3","exp-4","exp-5"],notifications:["ntf-1","ntf-2","ntf-3"]};
