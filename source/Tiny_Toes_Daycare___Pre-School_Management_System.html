@@ -4631,6 +4631,77 @@
   toggleOnlineMode=function(){syncNow()};
   logoutUser=function(){if(navigator.onLine)api("/api/logout",{method:"POST",body:"{}"}).catch(function(){});originalLogout()};
   resetDemoData=function(){showToast("Demo reset is disabled in the production system.")};
+
+  async function refreshBranches(){
+    var result=await api("/api/branches");
+    branches=(result.branches||[]).map(mapBranch);
+    SafeStorage.setItem(BRANCHES_KEY,JSON.stringify(branches));
+    return branches;
+  }
+  async function saveBranchMetadata(branchId,meta){
+    var op={op_id:(crypto.randomUUID?crypto.randomUUID():"branch-meta-"+Date.now()),entity_type:"settings",record_id:"branch-meta-"+branchId,branch_id:branchId,action:"upsert",data:meta,client_updated_at:new Date().toISOString()};
+    var result=await api("/api/sync/push",{method:"POST",body:JSON.stringify({operations:[op]})});
+    if(result.skipped&&result.skipped.length)throw new Error(result.skipped[0].error||"Branch settings were not saved");
+  }
+  window.adminSaveBranch=async function(e){
+    e.preventDefault();
+    var name=document.getElementById("brName").value.trim(),short=document.getElementById("brCode").value.trim().toUpperCase().slice(0,5);
+    var a1=document.getElementById("brAddr1").value.trim(),a2=document.getElementById("brAddr2").value.trim();
+    var phone=document.getElementById("brPhone").value.trim(),email=document.getElementById("brEmail").value.trim();
+    var next=formatReceiptNo(document.getElementById("brNextRec").value),id=editingBranchId||"",isEdit=!!editingBranchId;
+    try{
+      if(!name||!short)throw new Error("Branch name and short code are required");
+      var payload={name:name,address:[a1,a2].filter(Boolean).join(", "),phone:phone,email:email};
+      if(id)await api("/api/branches/"+encodeURIComponent(id),{method:"PATCH",body:JSON.stringify(payload)});
+      else{var created=await api("/api/branches",{method:"POST",body:JSON.stringify(payload)});id=created.branch.id;}
+      await saveBranchMetadata(id,{shortCode:short,address2:a2,nextReceiptNo:next});
+      editingBranchId="";
+      await refreshBranches();await pullRemote();
+      renderHeaderBranchSwitcher();renderCurrentRoleView();showToast(isEdit?"Branch saved":"Branch created");
+    }catch(err){showToast(err.message||"Could not save branch");}
+  };
+  window.adminToggleBranchActive=async function(branchId){
+    var branch=branches.find(function(x){return x.id===branchId});if(!branch)return;
+    if(branch.active!==false&&branches.filter(function(x){return x.active!==false}).length<=1){showToast("At least one branch must remain active");return}
+    try{
+      await api("/api/branches/"+encodeURIComponent(branchId),{method:"PATCH",body:JSON.stringify({status:branch.active===false?"active":"inactive"})});
+      await refreshBranches();if(activeBranchId===branchId&&branch.active!==false)activeBranchId="all";
+      renderHeaderBranchSwitcher();renderCurrentRoleView();showToast("Branch status updated");
+    }catch(err){showToast(err.message||"Could not update branch");}
+  };
+  window.adminAddUser=async function(e){
+    e.preventDefault();
+    var name=document.getElementById("admUName").value.trim(),role=document.getElementById("admURole").value;
+    var branchId=document.getElementById("admUBranch").value,username=document.getElementById("admUUsername").value.trim();
+    var password=document.getElementById("admUPassword").value,title=document.getElementById("admUTitle").value.trim();
+    var roleMap={Teacher:"branch_manager",Cashier:"cashier",Accountant:"accountant",Admin:"administrator"},apiRole=roleMap[role];
+    if(!apiRole){showToast("That account type is not available yet");return}
+    if(role==="Admin"&&currentUser.apiRole!=="owner"){showToast("Only the owner can create another administrator");return}
+    if(role!=="Admin"&&branchId==="all")branchId=activeBranchId!=="all"?activeBranchId:(branches[0]&&branches[0].id)||"";
+    if(role!=="Admin"&&!branchId){showToast("Select an assigned branch");return}
+    try{
+      await api("/api/users",{method:"POST",body:JSON.stringify({full_name:name,username:username,password:password,role:apiRole,branch_id:role==="Admin"?null:branchId})});
+      if(role!=="Admin"){
+        try{await api("/api/staff",{method:"POST",body:JSON.stringify({full_name:name,branch_id:branchId,job_title:title})})}
+        catch(staffError){showToast("Login created. Staff profile needs attention: "+staffError.message)}
+      }
+      var users=await api("/api/users"),staffData=await api("/api/staff"),staffRows=staffData.staff||[];
+      state.users=(users.users||[]).map(function(u){var item=mapUser(u),staff=staffRows.find(function(s){return s.full_name===u.full_name&&s.branch_id===u.branch_id});if(staff)item.title=staff.job_title||item.title;return item});
+      SafeStorage.setItem(STORE_KEY,JSON.stringify(state));
+      document.getElementById("admUName").value="";document.getElementById("admUUsername").value="";document.getElementById("admUPassword").value="";document.getElementById("admUTitle").value="";
+      renderCurrentRoleView();showToast("Secure staff login created");
+    }catch(err){showToast(err.message||"Could not create staff account");}
+  };
+  window.adminToggleUser=async function(userId){
+    var user=state.users.find(function(x){return x.id===userId});if(!user)return;
+    if(user.id===currentUser.id){showToast("Cannot disable the account currently signed in");return}
+    try{
+      await api("/api/users/"+encodeURIComponent(userId),{method:"PATCH",body:JSON.stringify({active:user.active===false?1:0})});
+      user.active=user.active===false;SafeStorage.setItem(STORE_KEY,JSON.stringify(state));
+      renderCurrentRoleView();showToast("Account status updated");
+    }catch(err){showToast(err.message||"Could not update account");}
+  };
+
   window.addEventListener("online",function(){updateProductionSyncUI();if(currentUser)syncNow();else loadPublicBranches()});
   window.addEventListener("offline",updateProductionSyncUI);
   window.setInterval(function(){if(currentUser&&navigator.onLine)syncNow()},30000);
