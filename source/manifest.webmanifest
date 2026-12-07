@@ -1,0 +1,19 @@
+{
+  "name": "Tiny Toes Daycare & Pre-School",
+  "short_name": "Tiny Toes",
+  "description": "Daycare and pre-school management",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#f4f5f8",
+  "theme_color": "#3c1b4c",
+  "icons": [
+    {
+      "src": "/tinytoes-icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

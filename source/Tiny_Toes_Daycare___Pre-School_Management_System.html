@@ -827,6 +827,8 @@
     }
   </style>
   <meta name="tinytoes-build" content="production-integration-3" />
+  <link rel="manifest" href="/manifest.webmanifest" />
+  <link rel="icon" type="image/svg+xml" href="/tinytoes-icon.svg" />
 </head>
 <body>
 
@@ -4585,7 +4587,7 @@
     })});
     if(user.role==="Admin"&&!hasRemoteSchoolSettings)state.pendingSyncQueue.push({op_id:(crypto.randomUUID?crypto.randomUUID():"school-settings-"+Date.now()),entity_type:"settings",record_id:"school-settings",branch_id:"",action:"upsert",data:localSettings,client_updated_at:new Date().toISOString()});
     state.pendingSyncQueue=(state.pendingSyncQueue||[]).filter(function(op){return op&&op.op_id});
-    lastSnapshot=snapshot();lastSettingsSnapshot=JSON.stringify(state.settings||{});SafeStorage.setItem(BRANCHES_KEY,JSON.stringify(branches));SafeStorage.setItem(STORE_KEY,JSON.stringify(state));populateLoginBranchSelect(user);
+    lastSnapshot=snapshot();lastSettingsSnapshot=JSON.stringify(state.settings||{});SafeStorage.setItem(BRANCHES_KEY,JSON.stringify(branches));SafeStorage.setItem(STORE_KEY,JSON.stringify(state));notifyServiceWorkerQueue();populateLoginBranchSelect(user);
   }
   async function syncNow(){
     state.isOnline=!!navigator.onLine;updateProductionSyncUI();
@@ -4629,11 +4631,20 @@
     var dot=document.getElementById("hdrSyncDot"),lbl=document.getElementById("hdrSyncLabel");
     if(dot&&lbl){dot.className="sync-dot "+(state.isOnline?"online":"offline");lbl.textContent=state.isOnline?(count?"Sync pending ("+count+")":"Online"):("Offline ("+count+" queued)")}
   }
+  function notifyServiceWorkerQueue(){
+    if(!("serviceWorker" in navigator))return;
+    var ops=clone(state.pendingSyncQueue||[]);
+    navigator.serviceWorker.ready.then(function(reg){
+      var target=reg.active||reg.waiting||reg.installing;
+      if(target)target.postMessage({type:"QUEUE_OPERATIONS",operations:ops});
+      if(reg.sync&&ops.length)reg.sync.register("tinytoes-sync").catch(function(){});
+    }).catch(function(){});
+  }
   function productionPersist(auditMsg,notifOptions){
     try{
       if(notifOptions)pushNotification(notifOptions);
       if(auditMsg){var stamp=new Date().toTimeString().slice(0,5),actor=currentUser?currentUser.name+" ("+currentUser.role+")":"System",branch=branches.find(function(b){return b.id===activeBranchId})||branches[0];state.auditLogs.unshift({id:"aud-"+Date.now()+"-"+Math.random().toString(36).slice(2,5),branchId:activeBranchId,ts:getTodayISO()+" "+stamp,actor:actor+(branch?" ["+branch.shortCode+"]":""),action:auditMsg});if(state.auditLogs.length>120)state.auditLogs.length=120}
-      queueChanges();SafeStorage.setItem(BRANCHES_KEY,JSON.stringify(branches));SafeStorage.setItem(STORE_KEY,JSON.stringify(state));
+      queueChanges();SafeStorage.setItem(BRANCHES_KEY,JSON.stringify(branches));SafeStorage.setItem(STORE_KEY,JSON.stringify(state));notifyServiceWorkerQueue();
     }catch(e){}
     updateProductionSyncUI();updateNotificationBadges();if(currentUser&&navigator.onLine)syncNow();
   }
@@ -4721,6 +4732,17 @@
 
   window.addEventListener("online",function(){updateProductionSyncUI();if(currentUser)syncNow();else loadPublicBranches()});
   window.addEventListener("offline",updateProductionSyncUI);
+  if("serviceWorker" in navigator){
+    navigator.serviceWorker.register("/sw.js").catch(function(){});
+    navigator.serviceWorker.addEventListener("message",function(event){
+      var data=event.data||{};
+      if(data.type==="SYNC_COMPLETE"&&Array.isArray(data.op_ids)){
+        var done=new Set(data.op_ids);
+        state.pendingSyncQueue=(state.pendingSyncQueue||[]).filter(function(op){return !done.has(op.op_id)});
+        lastSnapshot=snapshot();SafeStorage.setItem(STORE_KEY,JSON.stringify(state));updateProductionSyncUI();
+      }
+    });
+  }
   window.setInterval(function(){if(currentUser&&navigator.onLine)syncNow()},30000);
   lastSnapshot=snapshot();renderLoginScreen();
 })();
