@@ -195,7 +195,29 @@ export default {async fetch(req,env){
     if(branchId){const br=await env.DB.prepare("SELECT id FROM branches WHERE id=? AND status='active'").bind(branchId).first();if(!br){skipped.push({op_id:opId,error:"Branch is unavailable"});continue}}
     if(await env.DB.prepare("SELECT id FROM app_record_versions WHERE op_id=?").bind(opId).first()){duplicates++;continue}
     const old=await env.DB.prepare("SELECT data_json,revision FROM app_records WHERE entity_type=? AND record_id=?").bind(type,recordId).first();
-    const oldData=old?JSON.parse(old.data_json||"{}"):{},merged={...oldData,...data},now=new Dat
+    const oldData=old?JSON.parse(old.data_json||"{}"):{},merged={...oldData,...data},now=new Date().toISOString(),revision=(old?.revision||0)+1;
+    for(const k of ["categoryFeesCents","categorySplitCents"])if(oldData[k]&&data[k]&&typeof data[k]==="object")merged[k]={...oldData[k],...data[k]};
+    await env.DB.batch([
+     env.DB.prepare("INSERT INTO app_record_versions (id,op_id,entity_type,record_id,branch_id,action,payload_json,client_updated_at,server_received_at,user_id) VALUES (?,?,?,?,?,?,?,?,?,?)").bind(crypto.randomUUID(),opId,type,recordId,branchId||null,action,action==="delete"?null:JSON.stringify(data),String(op.client_updated_at||""),now,u.id),
+     env.DB.prepare("INSERT INTO app_records (entity_type,record_id,branch_id,data_json,revision,updated_at,updated_by,deleted_at) VALUES (?,?,?,?,?,?,?,?) ON CONFLICT(entity_type,record_id) DO UPDATE SET branch_id=excluded.branch_id,data_json=excluded.data_json,revision=excluded.revision,updated_at=excluded.updated_at,updated_by=excluded.updated_by,deleted_at=excluded.deleted_at").bind(type,recordId,branchId||null,JSON.stringify(merged),revision,now,u.id,action==="delete"?now:null)
+    ]);
+    if(action==="upsert"&&type==="learner"){
+     const name=String(merged.name||merged.full_name||"").trim();
+     if(name)await env.DB.prepare("INSERT INTO learners (id,branch_id,full_name,guardian_name,guardian_phone,class_name,status,notes,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET branch_id=excluded.branch_id,full_name=excluded.full_name,guardian_name=excluded.guardian_name,guardian_phone=excluded.guardian_phone,class_name=excluded.class_name,status=excluded.status,notes=excluded.notes,updated_at=excluded.updated_at").bind(recordId,branchId,name,merged.guardian||merged.guardian_name||null,merged.phone||merged.guardian_phone||null,merged.group||merged.class_name||null,merged.active===false?"inactive":"active",merged.notes||null,now,now).run();
+    }
+    if(action==="upsert"&&type==="attendance"){
+     const learnerId=String(merged.learnerId||merged.learner_id||""),date=String(merged.date||""),status=String(merged.status||"").toLowerCase();
+     if(learnerId&&/^\\d{4}-\\d{2}-\\d{2}$/.test(date)&&["present","absent","late","excused"].includes(status))await env.DB.prepare("INSERT INTO attendance (id,branch_id,learner_id,attendance_date,status,notes,recorded_by,created_at) VALUES (?,?,?,?,?,?,?,?) ON CONFLICT(learner_id,attendance_date) DO UPDATE SET status=excluded.status,notes=excluded.notes,recorded_by=excluded.recorded_by").bind(recordId,branchId,learnerId,date,status,merged.note||merged.notes||null,u.id,now).run();
+    }
+    if(action==="upsert"&&type==="receipt"){
+     const receiptNo=String(merged.receiptNo||merged.receipt_number||""),amount=Math.max(0,Math.round(Number(merged.totalCents||merged.amount_minor||0)));
+     if(receiptNo&&amount>0)await env.DB.prepare("INSERT OR IGNORE INTO receipts (id,branch_id,learner_id,payment_id,receipt_number,amount_minor,currency,fee_type,issued_at,issued_by) VALUES (?,?,?,?,?,?,?,?,?,?)").bind(recordId,branchId,merged.learnerId||null,null,receiptNo,amount,"USD",merged.forText||"School Fees",(merged.date||now.slice(0,10))+"T12:00:00.000Z",u.id).run();
+    }
+    await audit(env,u,branchId||null,"sync."+action,type,recordId,{op_id:opId,revision});accepted++;
+   }
+   return send({ok:true,accepted,duplicates,skipped,server_time:new Date().toISOString()});
+  }
 
---- TRUNCATED ---
-Response was ~6,895 tokens (limit: 6,000). Use more specific queries to reduce response size.
+  return send({error:"Not found"},404)
+ }catch(e){console.error("TinyToes API failure",path,e?.message||String(e));return send({error:"Server error; request could not be completed",detail:String(e?.message||e).slice(0,180)},500)}
+}};
