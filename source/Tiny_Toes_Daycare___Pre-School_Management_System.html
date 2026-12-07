@@ -459,13 +459,33 @@
        4. LOGIN SCREEN
        ========================================================================= */
     .login-screen {
-      min-height: 100vh;
+      position: fixed;
+      inset: 0;
+      z-index: 100;
+      width: 100%;
+      height: 100vh;
+      height: 100dvh;
+      min-height: 0;
+      box-sizing: border-box;
       background: radial-gradient(circle at top right, #532669 0%, var(--plum) 45%, var(--plum-deep) 100%);
-      padding: 20px 14px 36px 14px;
+      padding: max(14px, env(safe-area-inset-top)) 14px max(14px, env(safe-area-inset-bottom));
       display: flex;
       flex-direction: column;
       align-items: center;
       justify-content: center;
+      overflow: hidden;
+      overscroll-behavior: none;
+    }
+    .login-screen .login-card {
+      flex: 0 1 auto;
+      max-height: 100%;
+      overflow: visible;
+      margin: auto;
+    }
+    @media (max-height: 720px) {
+      .login-screen { padding-top: 10px; padding-bottom: 10px; }
+      .login-card { padding: 16px 15px; }
+      .login-card.stack-4 > * + * { margin-top: 12px; }
     }
 
     .login-card {
@@ -826,7 +846,7 @@
       }
     }
   </style>
-  <meta name="tinytoes-build" content="production-integration-5" />
+  <meta name="tinytoes-build" content="login-centered-no-sync-1" />
   <link rel="manifest" href="/manifest.webmanifest" />
   <link rel="icon" type="image/svg+xml" href="/tinytoes-icon.svg" />
 </head>
@@ -856,19 +876,6 @@
           <p style="margin:2px 0 0 0;font-size:11.5px;font-style:italic;color:var(--muted);">
             "Where Little Minds Grow" • School Management Portal
           </p>
-        </div>
-      </div>
-
-      <!-- Connectivity & Safe Storage Status -->
-      <div class="sub-card stack-2" style="padding:8px 11px;">
-        <div class="flex-between">
-          <span style="font-size:11.5px;font-weight:700;color:#334155;">Sync Mode</span>
-          <button type="button" id="loginNetBtn" onclick="toggleOnlineMode()" class="btn btn-xs btn-plum-soft">
-            ● Online (Local + Cloud Ready)
-          </button>
-        </div>
-        <div id="storageModeBanner" style="font-size:10.5px;color:var(--muted);">
-          Storage: Checking local persistence...
         </div>
       </div>
 
