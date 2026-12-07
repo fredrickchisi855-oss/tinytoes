@@ -161,6 +161,41 @@ export default {async fetch(req,env){
    sets.push("updated_at=?");vals.push(new Date().toISOString(),id);await env.DB.prepare("UPDATE learners SET "+sets.join(",")+" WHERE id=?").bind(...vals).run();
    await audit(env,u,target.branch_id,"learner.updated","learner",id,{fields:Object.keys(x)});return send({ok:true});
   }
-  return send({error:"Not found"},404)
- }catch(e){console.error("TinyToes API failure",path,e?.message||String(e));return send({error:"Server error; request could not be completed",detail:String(e?.message||e).slice(0,180)},500)}
-}};
+
+  if(path==="/api/sync/pull"&&req.method==="GET"){
+   if(!u)return send({error:"Authentication required"},401);
+   let branchId=new URL(req.url).searchParams.get("branch_id")||"";
+   if(!["owner","administrator","accountant"].includes(u.role))branchId=u.branch_id;
+   if(branchId&&branchId!=="all"){const br=await env.DB.prepare("SELECT id FROM branches WHERE id=?").bind(branchId).first();if(!br)return send({error:"Branch not found"},404)}
+   const since=new URL(req.url).searchParams.get("since")||"";
+   let sql="SELECT entity_type,record_id,branch_id,data_json,revision,updated_at,deleted_at FROM app_records";
+   const where=[],vals=[];
+   if(branchId&&branchId!=="all"){where.push("(branch_id=? OR branch_id IS NULL)");vals.push(branchId)}
+   if(since){where.push("updated_at>?");vals.push(since)}
+   if(where.length)sql+=" WHERE "+where.join(" AND ");
+   sql+=" ORDER BY updated_at ASC LIMIT 5000";
+   const rows=await env.DB.prepare(sql).bind(...vals).all();
+   return send({records:rows.results.map(r=>({...r,data:JSON.parse(r.data_json||"{}")})),server_time:new Date().toISOString(),branch_id:branchId||"all"});
+  }
+  if(path==="/api/sync/push"&&req.method==="POST"){
+   if(!u)return send({error:"Authentication required"},401);
+   const x=await req.json(),ops=x.operations;
+   if(!Array.isArray(ops)||!ops.length||ops.length>200)return send({error:"Submit 1–200 queued operations"},400);
+   const admins=["owner","administrator"],roleMap={branch_manager:["learner","attendance","care_log","notice"],cashier:["receipt"],accountant:["expense"]};
+   const types=["learner","receipt","attendance","care_log","notice","expense","notification","settings"];
+   let accepted=0,duplicates=0;const skipped=[];
+   for(const op of ops){
+    const opId=String(op.op_id||""),type=String(op.entity_type||""),recordId=String(op.record_id||""),action=String(op.action||"upsert");
+    if(!opId||opId.length>120||!types.includes(type)||!recordId||recordId.length>160||!["upsert","delete"].includes(action)){skipped.push({op_id:opId,error:"Invalid operation"});continue}
+    if(!admins.includes(u.role)&&!(roleMap[u.role]||[]).includes(type)){skipped.push({op_id:opId,error:"Your role cannot update "+type});continue}
+    const data=op.data&&typeof op.data==="object"&&!Array.isArray(op.data)?op.data:{};
+    const branchId=String(op.branch_id||data.branchId||u.branch_id||"");
+    if(type!=="settings"&&!branchId){skipped.push({op_id:opId,error:"Branch is required"});continue}
+    if(!admins.includes(u.role)&&branchId!==String(u.branch_id||"")){skipped.push({op_id:opId,error:"You can only sync your assigned branch"});continue}
+    if(branchId){const br=await env.DB.prepare("SELECT id FROM branches WHERE id=? AND status='active'").bind(branchId).first();if(!br){skipped.push({op_id:opId,error:"Branch is unavailable"});continue}}
+    if(await env.DB.prepare("SELECT id FROM app_record_versions WHERE op_id=?").bind(opId).first()){duplicates++;continue}
+    const old=await env.DB.prepare("SELECT data_json,revision FROM app_records WHERE entity_type=? AND record_id=?").bind(type,recordId).first();
+    const oldData=old?JSON.parse(old.data_json||"{}"):{},merged={...oldData,...data},now=new Dat
+
+--- TRUNCATED ---
+Response was ~6,895 tokens (limit: 6,000). Use more specific queries to reduce response size.
