@@ -4433,7 +4433,7 @@
   var OFFLINE_KEY="tiny_toes_offline_accounts_v1";
   var SYNC_MAP={learners:"learner",receipts:"receipt",attendance:"attendance",careLogs:"care_log",notices:"notice",expenses:"expense"};
   var DEMO={users:["usr-admin","usr-teacher","usr-teacher-avd","usr-cashier","usr-cashier-avd","usr-accountant","usr-parent"],learners:["lrn-1","lrn-2","lrn-3","lrn-4","lrn-5","lrn-6","lrn-7"],receipts:["rec-325","rec-326","rec-327","rec-avd-104","rec-avd-103"],attendance:["att-1","att-2","att-3","att-4","att-5","att-6","att-7"],careLogs:["care-1"],notices:["not-1"],expenses:["exp-1","exp-2","exp-3","exp-4","exp-5"],notifications:["ntf-1","ntf-2","ntf-3"]};
-  var lastSnapshot=null,syncBusy=false,remoteApplying=false;
+  var lastSnapshot=null,lastSettingsSnapshot=null,syncBusy=false,remoteApplying=false;
   function clone(v){return JSON.parse(JSON.stringify(v||[]))}
   function snapshot(){var x={};Object.keys(SYNC_MAP).forEach(function(k){x[k]=clone(state[k]||[])});return x}
   function cleanDemoData(){
@@ -4524,9 +4524,18 @@
       after.forEach(function(item){var id=String(item.id),old=oldMap.get(id);if(!old||JSON.stringify(old)!==JSON.stringify(item))state.pendingSyncQueue.push(makeOperation(type,item,"upsert"))});
       before.forEach(function(item){var id=String(item.id);if(!newMap.has(id))state.pendingSyncQueue.push(makeOperation(type,item,"delete"))});
     });
+    if(currentUser.role==="Admin"){
+      var settingsNow=JSON.stringify(state.settings||{});
+      if(lastSettingsSnapshot!==null&&settingsNow!==lastSettingsSnapshot)state.pendingSyncQueue.push({op_id:(crypto.randomUUID?crypto.randomUUID():"school-settings-"+Date.now()),entity_type:"settings",record_id:"school-settings",branch_id:"",action:"upsert",data:clone(state.settings||{}),client_updated_at:new Date().toISOString()});
+      lastSettingsSnapshot=settingsNow;
+    }
     lastSnapshot=snapshot();
   }
   function applyRemoteRecord(rec){
+    if(rec.entity_type==="settings"&&rec.record_id==="school-settings"){
+      if(!rec.deleted_at)state.settings=Object.assign({},state.settings||{},rec.data||{});
+      return;
+    }
     if(rec.entity_type==="settings"&&String(rec.record_id).indexOf("branch-meta-")===0){
       var branchId=String(rec.record_id).slice("branch-meta-".length),branch=branches.find(function(b){return b.id===branchId});
       if(branch&&!rec.deleted_at)Object.assign(branch,rec.data||{});
@@ -4551,20 +4560,20 @@
     });
     (results[2].records||[]).forEach(function(rec){if(!pending.has(rec.entity_type+"|"+rec.record_id))applyRemoteRecord(rec)});
     remoteApplying=false;
-    lastSnapshot=snapshot();state.lastSyncAt=results[2].server_time||new Date().toISOString();
+    lastSnapshot=snapshot();lastSettingsSnapshot=JSON.stringify(state.settings||{});state.lastSyncAt=results[2].server_time||new Date().toISOString();
     SafeStorage.setItem(BRANCHES_KEY,JSON.stringify(branches));SafeStorage.setItem(STORE_KEY,JSON.stringify(state));updateProductionSyncUI();
   }
   async function loadCloudData(user){
-    var local=snapshot(),scope=(user.role==="Admin"||user.role==="Accountant")?(document.getElementById("loginBranchSelect").value||"all"):user.branchId;
+    var local=snapshot(),localSettings=clone(state.settings||{}),scope=(user.role==="Admin"||user.role==="Accountant")?(document.getElementById("loginBranchSelect").value||"all"):user.branchId;
     var results=await Promise.all([api("/api/branches"),api("/api/learners"),api("/api/sync/pull?branch_id="+encodeURIComponent(scope||"all"))]);
     branches=(results[0].branches||[]).map(mapBranch);
     var branchIdMap={};legacyBranches.forEach(function(old){var match=branches.find(function(b){return String(b.name||"").trim().toLowerCase()===String(old.name||"").trim().toLowerCase()});if(match)branchIdMap[old.id]=match.id});
     Object.keys(local).forEach(function(key){(local[key]||[]).forEach(function(item){if(item.branchId&&branchIdMap[item.branchId])item.branchId=branchIdMap[item.branchId]})});
     SafeStorage.setItem(BRANCHES_KEY,JSON.stringify(branches));
     var normalized=(results[1].learners||[]).map(function(l){return {id:l.id,branchId:l.branch_id,name:l.full_name,group:l.class_name||"",guardian:l.guardian_name||"",phone:l.guardian_phone||"",active:l.status==="active",notes:l.notes||"",dateOfBirth:l.date_of_birth||"",enrollmentDate:l.enrollment_date||""}});
-    var remoteIds={};Object.keys(SYNC_MAP).forEach(function(k){remoteIds[k]=new Set()});normalized.forEach(function(l){remoteIds.learners.add(String(l.id))});
+    var remoteIds={},hasRemoteSchoolSettings=false;Object.keys(SYNC_MAP).forEach(function(k){remoteIds[k]=new Set()});normalized.forEach(function(l){remoteIds.learners.add(String(l.id))});
     remoteApplying=true;state.learners=normalized;
-    (results[2].records||[]).forEach(function(rec){var key=Object.keys(SYNC_MAP).find(function(k){return SYNC_MAP[k]===rec.entity_type});if(key)remoteIds[key].add(String(rec.record_id));var pending=(state.pendingSyncQueue||[]).some(function(op){return op.entity_type===rec.entity_type&&op.record_id===rec.record_id});if(!pending)applyRemoteRecord(rec)});
+    (results[2].records||[]).forEach(function(rec){if(rec.entity_type==="settings"&&rec.record_id==="school-settings")hasRemoteSchoolSettings=true;var key=Object.keys(SYNC_MAP).find(function(k){return SYNC_MAP[k]===rec.entity_type});if(key)remoteIds[key].add(String(rec.record_id));var pending=(state.pendingSyncQueue||[]).some(function(op){return op.entity_type===rec.entity_type&&op.record_id===rec.record_id});if(!pending)applyRemoteRecord(rec)});
     remoteApplying=false;
     if(user.role==="Admin"){try{SafeStorage.setItem("tiny_toes_legacy_local_users_v1",JSON.stringify(legacyUsers));var usersResult=await api("/api/users"),staffResult=await api("/api/staff"),staffRows=staffResult.staff||[];state.users=(usersResult.users||[]).map(function(u){var item=mapUser(u),staff=staffRows.find(function(s){return s.full_name===u.full_name&&s.branch_id===u.branch_id});if(staff)item.title=staff.job_title||item.title;return item})}catch(e){}}
     var validBranches=new Set(branches.map(function(b){return String(b.id)}));
@@ -4574,8 +4583,9 @@
       if(!(state[key]||[]).some(function(x){return String(x.id)===id}))state[key].push(item);
       state.pendingSyncQueue.push(makeOperation(SYNC_MAP[key],item,"upsert"));
     })});
+    if(user.role==="Admin"&&!hasRemoteSchoolSettings)state.pendingSyncQueue.push({op_id:(crypto.randomUUID?crypto.randomUUID():"school-settings-"+Date.now()),entity_type:"settings",record_id:"school-settings",branch_id:"",action:"upsert",data:localSettings,client_updated_at:new Date().toISOString()});
     state.pendingSyncQueue=(state.pendingSyncQueue||[]).filter(function(op){return op&&op.op_id});
-    lastSnapshot=snapshot();SafeStorage.setItem(BRANCHES_KEY,JSON.stringify(branches));SafeStorage.setItem(STORE_KEY,JSON.stringify(state));populateLoginBranchSelect(user);
+    lastSnapshot=snapshot();lastSettingsSnapshot=JSON.stringify(state.settings||{});SafeStorage.setItem(BRANCHES_KEY,JSON.stringify(branches));SafeStorage.setItem(STORE_KEY,JSON.stringify(state));populateLoginBranchSelect(user);
   }
   async function syncNow(){
     state.isOnline=!!navigator.onLine;updateProductionSyncUI();
