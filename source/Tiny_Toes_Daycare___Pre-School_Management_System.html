@@ -869,35 +869,26 @@
         </div>
       </div>
 
-      <!-- PIN Login Form -->
+      <!-- Secure account sign-in -->
       <form id="loginForm" onsubmit="handlePinLoginSubmit(event)" class="stack-3">
         <div>
-          <label for="loginUserSelect" class="label">Select Account / Role</label>
-          <select id="loginUserSelect" onchange="onLoginUserChange()" class="select"></select>
+          <label for="loginUsernameInput" class="label">Username</label>
+          <input id="loginUsernameInput" name="username" type="text" class="input" autocomplete="username" autocapitalize="none" placeholder="Enter your username" required />
+        </div>
+        <div>
+          <label for="loginPasswordInput" class="label">Password</label>
+          <input id="loginPasswordInput" name="password" type="password" class="input" autocomplete="current-password" placeholder="Enter your password" required />
         </div>
         <div>
           <label for="loginBranchSelect" class="label">Select Branch / Campus</label>
-          <select id="loginBranchSelect" class="select"></select>
+          <select id="loginBranchSelect" class="select" required></select>
         </div>
-        <div>
-          <label for="loginPinInput" class="label">4-Digit Security PIN</label>
-          <input type="password" id="loginPinInput" inputmode="numeric" maxlength="4" placeholder="Enter 4-digit PIN"
-            class="input" style="font-weight:800;letter-spacing:0.25em;font-size:16px;" required />
-        </div>
-        <button type="submit" class="btn btn-plum w-full" style="padding:12px;">
-          Sign In to Dashboard
-        </button>
+        <input type="hidden" id="loginPinInput" value="" />
+        <button type="submit" class="btn btn-plum w-full" style="padding:12px;">Sign In to Dashboard</button>
+        <p id="loginMessage" role="status" style="margin:0;font-size:11.5px;color:var(--muted);"></p>
       </form>
-
-      <!-- One-Tap Quick Role Sign-In -->
-      <div class="stack-2" style="border-top:1px solid var(--border);padding-top:12px;">
-        <div class="flex-between">
-          <span class="label" style="margin:0;">Quick One-Tap Role Sign-In</span>
-          <span style="font-size:10.5px;color:var(--muted);">100% Offline Ready</span>
-        </div>
-        <div id="demoRoleChips" class="stack-2"></div>
-      </div>
-    </div>  </div>
+    </div>
+  </div>
 
   <!-- =======================================================================
        VIEW B: AUTHENTICATED ROLE WORKSPACE
@@ -2542,7 +2533,7 @@
                 Restore JSON
                 <input type="file" accept=".json,application/json" onchange="importJSONBackup(event)" class="hidden" />
               </label>
-              <button type="button" onclick="resetDemoData()" class="btn btn-xs btn-rose-soft">Reset Demo</button>
+              
             </div>
           </div>
         `;
@@ -4430,5 +4421,212 @@
       renderLoginScreen();
     });
   </script>
+<script>
+(function(){
+  "use strict";
+  var API_BASE="https://tinytoes-management-api.tinytoes-preschool.workers.dev";
+  var OFFLINE_KEY="tiny_toes_offline_accounts_v1";
+  var SYNC_MAP={learners:"learner",receipts:"receipt",attendance:"attendance",careLogs:"care_log",notices:"notice",expenses:"expense"};
+  var DEMO={users:["usr-admin","usr-teacher","usr-teacher-avd","usr-cashier","usr-cashier-avd","usr-accountant","usr-parent"],learners:["lrn-1","lrn-2","lrn-3","lrn-4","lrn-5","lrn-6","lrn-7"],receipts:["rec-325","rec-326","rec-327","rec-avd-104","rec-avd-103"],attendance:["att-1","att-2","att-3","att-4","att-5","att-6","att-7"],careLogs:["care-1"],notices:["not-1"],expenses:["exp-1","exp-2","exp-3","exp-4","exp-5"],notifications:["ntf-1","ntf-2","ntf-3"]};
+  var lastSnapshot=null,syncBusy=false,remoteApplying=false;
+  function clone(v){return JSON.parse(JSON.stringify(v||[]))}
+  function snapshot(){var x={};Object.keys(SYNC_MAP).forEach(function(k){x[k]=clone(state[k]||[])});return x}
+  function cleanDemoData(){
+    Object.keys(DEMO).forEach(function(k){if(Array.isArray(state[k]))state[k]=state[k].filter(function(x){return !DEMO[k].includes(String(x.id))})});
+    state.pendingSyncQueue=(state.pendingSyncQueue||[]).filter(function(x){return x&&x.op_id});
+    branches=(branches||[]).filter(function(b){return b&&b.id!=="br-stoneridge"&&b.id!=="br-avondale"});
+    state.isOnline=!!navigator.onLine;
+  }
+  cleanDemoData();
+  function api(path,options){
+    options=options||{};
+    var headers=Object.assign({"Content-Type":"application/json"},options.headers||{});
+    return fetch(API_BASE+path,Object.assign({},options,{headers:headers,credentials:"include"})).then(function(r){
+      return r.json().catch(function(){return {}}).then(function(data){if(!r.ok){var e=new Error(data.error||"Request failed ("+r.status+")");e.status=r.status;throw e}return data});
+    });
+  }
+  function roleName(role){return ({owner:"Admin",administrator:"Admin",branch_manager:"Teacher",accountant:"Accountant",cashier:"Cashier",parent:"Parent"})[role]||"Admin"}
+  function mapUser(u){return {id:u.id,name:u.full_name||u.name||u.username,username:u.username||"",role:roleName(u.role),apiRole:u.role,title:u.role==="owner"?"Owner / Director":String(u.role||"").replace(/_/g," "),branchId:u.branch_id||"all",assignedClass:"All",active:u.active!==0&&u.active!==false,email:u.email||""}}
+  function shortCode(name){return String(name||"").split(/\s+/).filter(Boolean).map(function(x){return x.charAt(0)}).join("").slice(0,4).toUpperCase()||"BR"}
+  function mapBranch(b){
+    var old=(branches||[]).find(function(x){return x.id===b.id})||{};
+    return {id:b.id,name:b.name,shortCode:b.short_code||old.shortCode||shortCode(b.name),address1:b.address||old.address1||"",address2:old.address2||"",phone:b.phone||old.phone||"",email:b.email||old.email||"",nextReceiptNo:old.nextReceiptNo||"0001",active:b.status?b.status==="active":b.active!==false};
+  }
+  function populateLoginBranchSelect(user){
+    var sel=document.getElementById("loginBranchSelect");if(!sel)return;
+    var active=(branches||[]).filter(function(b){return b.active!==false});
+    var allowAll=!user||user.role==="Admin"||user.role==="Accountant"||user.branchId==="all";
+    var html=allowAll?'<option value="all">All Branches (Overall)</option>':"";
+    html+=active.map(function(b){return '<option value="'+esc(b.id)+'">'+esc(b.name)+(b.shortCode?" ["+esc(b.shortCode)+"]":"")+"</option>"}).join("");
+    if(!html)html='<option value="all">All Branches</option>';
+    sel.innerHTML=html;
+    if(user&&user.branchId&&user.branchId!=="all"&&active.some(function(b){return b.id===user.branchId}))sel.value=user.branchId;
+    else if(allowAll)sel.value="all";
+    else if(active[0])sel.value=active[0].id;
+  }
+  async function loadPublicBranches(){
+    if(!navigator.onLine)return;
+    try{
+      var result=await api("/api/public/branches");
+      branches=(result.branches||[]).map(mapBranch);
+      SafeStorage.setItem(BRANCHES_KEY,JSON.stringify(branches));
+      populateLoginBranchSelect(null);
+    }catch(e){}
+    updateProductionSyncUI();
+  }
+  function renderLoginScreen(){
+    populateLoginBranchSelect(null);
+    updateProductionSyncUI();
+    mountEmblems();
+    loadPublicBranches();
+  }
+  function deriveVerifier(password,saltBytes){
+    return crypto.subtle.importKey("raw",new TextEncoder().encode(password),"PBKDF2",false,["deriveBits"]).then(function(key){
+      return crypto.subtle.deriveBits({name:"PBKDF2",salt:saltBytes,iterations:100000,hash:"SHA-256"},key,256);
+    }).then(function(bits){return btoa(String.fromCharCode.apply(null,new Uint8Array(bits)))});
+  }
+  function bytesFromBase64(s){return Uint8Array.from(atob(s),function(c){return c.charCodeAt(0)})}
+  async function cacheOfflineAccount(apiUser,password){
+    var salt=crypto.getRandomValues(new Uint8Array(16)),saltText=btoa(String.fromCharCode.apply(null,salt));
+    var verifier=await deriveVerifier(password,salt),user=mapUser(apiUser),list=[];
+    try{list=JSON.parse(SafeStorage.getItem(OFFLINE_KEY)||"[]")}catch(e){}
+    list=list.filter(function(x){return String(x.username).toLowerCase()!==user.username.toLowerCase()});
+    list.push({username:user.username.toLowerCase(),user:user,salt:saltText,verifier:verifier,savedAt:Date.now()});
+    SafeStorage.setItem(OFFLINE_KEY,JSON.stringify(list));
+  }
+  async function offlineLogin(username,password){
+    var list=[];try{list=JSON.parse(SafeStorage.getItem(OFFLINE_KEY)||"[]")}catch(e){}
+    var entry=list.find(function(x){return String(x.username).toLowerCase()===String(username).toLowerCase()});
+    if(!entry||Date.now()-entry.savedAt>7*86400000)throw new Error("This device has no current offline sign-in for that account. Connect and sign in online first.");
+    var candidate=await deriveVerifier(password,bytesFromBase64(entry.salt));
+    if(candidate!==entry.verifier)throw new Error("Incorrect username or password.");
+    return entry.user;
+  }
+  function makeOperation(type,record,action){
+    var branchId=record&&record.branchId?record.branchId:(currentUser&&currentUser.branchId!=="all"?currentUser.branchId:(activeBranchId==="all"&&branches[0]?branches[0].id:activeBranchId));
+    return {op_id:(crypto.randomUUID?crypto.randomUUID():"op-"+Date.now()+"-"+Math.random().toString(36).slice(2)),entity_type:type,record_id:String(record&&record.id||""),branch_id:branchId==="all"?"":branchId,action:action||"upsert",data:action==="delete"?{}:clone(record),client_updated_at:new Date().toISOString()};
+  }
+  function queueChanges(){
+    if(remoteApplying||!currentUser)return;
+    if(!lastSnapshot){lastSnapshot=snapshot();return}
+    Object.keys(SYNC_MAP).forEach(function(key){
+      var type=SYNC_MAP[key],before=lastSnapshot[key]||[],after=state[key]||[];
+      var oldMap=new Map(before.map(function(x){return [String(x.id),x]}));
+      var newMap=new Map(after.map(function(x){return [String(x.id),x]}));
+      after.forEach(function(item){var id=String(item.id),old=oldMap.get(id);if(!old||JSON.stringify(old)!==JSON.stringify(item))state.pendingSyncQueue.push(makeOperation(type,item,"upsert"))});
+      before.forEach(function(item){var id=String(item.id);if(!newMap.has(id))state.pendingSyncQueue.push(makeOperation(type,item,"delete"))});
+    });
+    lastSnapshot=snapshot();
+  }
+  function applyRemoteRecord(rec){
+    var key=Object.keys(SYNC_MAP).find(function(k){return SYNC_MAP[k]===rec.entity_type});if(!key)return;
+    var arr=state[key]||[],id=String(rec.record_id);
+    if(rec.deleted_at){state[key]=arr.filter(function(x){return String(x.id)!==id});return}
+    var data=Object.assign({},rec.data||{},{id:id});if(rec.branch_id)data.branchId=rec.branch_id;
+    var index=arr.findIndex(function(x){return String(x.id)===id});if(index>=0)arr[index]=data;else arr.push(data);state[key]=arr;
+  }
+  async function pullRemote(){
+    var scope=(currentUser.role==="Admin"||currentUser.role==="Accountant")?activeBranchId:currentUser.branchId;
+    var results=await Promise.all([api("/api/branches"),api("/api/learners"),api("/api/sync/pull?branch_id="+encodeURIComponent(scope||"all"))]);
+    branches=(results[0].branches||[]).map(mapBranch);
+    var pending=new Set((state.pendingSyncQueue||[]).map(function(x){return x.entity_type+"|"+x.record_id}));
+    remoteApplying=true;
+    (results[1].learners||[]).forEach(function(l){
+      var id=String(l.id);if(pending.has("learner|"+id))return;
+      var item={id:l.id,branchId:l.branch_id,name:l.full_name,group:l.class_name||"",guardian:l.guardian_name||"",phone:l.guardian_phone||"",active:l.status==="active",notes:l.notes||"",dateOfBirth:l.date_of_birth||"",enrollmentDate:l.enrollment_date||""};
+      var i=state.learners.findIndex(function(x){return String(x.id)===id});if(i>=0)state.learners[i]=Object.assign({},state.learners[i],item);else state.learners.push(item);
+    });
+    (results[2].records||[]).forEach(function(rec){if(!pending.has(rec.entity_type+"|"+rec.record_id))applyRemoteRecord(rec)});
+    remoteApplying=false;
+    lastSnapshot=snapshot();state.lastSyncAt=results[2].server_time||new Date().toISOString();
+    SafeStorage.setItem(BRANCHES_KEY,JSON.stringify(branches));SafeStorage.setItem(STORE_KEY,JSON.stringify(state));updateProductionSyncUI();
+  }
+  async function loadCloudData(user){
+    var local=snapshot(),scope=(user.role==="Admin"||user.role==="Accountant")?(document.getElementById("loginBranchSelect").value||"all"):user.branchId;
+    var results=await Promise.all([api("/api/branches"),api("/api/learners"),api("/api/sync/pull?branch_id="+encodeURIComponent(scope||"all"))]);
+    branches=(results[0].branches||[]).map(mapBranch);SafeStorage.setItem(BRANCHES_KEY,JSON.stringify(branches));
+    var normalized=(results[1].learners||[]).map(function(l){return {id:l.id,branchId:l.branch_id,name:l.full_name,group:l.class_name||"",guardian:l.guardian_name||"",phone:l.guardian_phone||"",active:l.status==="active",notes:l.notes||"",dateOfBirth:l.date_of_birth||"",enrollmentDate:l.enrollment_date||""}});
+    var remoteIds={};Object.keys(SYNC_MAP).forEach(function(k){remoteIds[k]=new Set()});normalized.forEach(function(l){remoteIds.learners.add(String(l.id))});
+    remoteApplying=true;state.learners=normalized;
+    (results[2].records||[]).forEach(function(rec){var key=Object.keys(SYNC_MAP).find(function(k){return SYNC_MAP[k]===rec.entity_type});if(key)remoteIds[key].add(String(rec.record_id));var pending=(state.pendingSyncQueue||[]).some(function(op){return op.entity_type===rec.entity_type&&op.record_id===rec.record_id});if(!pending)applyRemoteRecord(rec)});
+    remoteApplying=false;
+    if(user.role==="Admin"){try{var usersResult=await api("/api/users");state.users=(usersResult.users||[]).map(mapUser)}catch(e){}}
+    var validBranches=new Set(branches.map(function(b){return String(b.id)}));
+    Object.keys(SYNC_MAP).forEach(function(key){(local[key]||[]).forEach(function(item){
+      var id=String(item.id||"");if(!id||remoteIds[key].has(id))return;
+      if(item.branchId&&!validBranches.has(String(item.branchId)))return;
+      if(!(state[key]||[]).some(function(x){return String(x.id)===id}))state[key].push(item);
+      state.pendingSyncQueue.push(makeOperation(SYNC_MAP[key],item,"upsert"));
+    })});
+    state.pendingSyncQueue=(state.pendingSyncQueue||[]).filter(function(op){return op&&op.op_id});
+    lastSnapshot=snapshot();SafeStorage.setItem(BRANCHES_KEY,JSON.stringify(branches));SafeStorage.setItem(STORE_KEY,JSON.stringify(state));populateLoginBranchSelect(user);
+  }
+  async function syncNow(){
+    state.isOnline=!!navigator.onLine;updateProductionSyncUI();
+    if(!state.isOnline||!currentUser||syncBusy)return;
+    syncBusy=true;
+    try{
+      while((state.pendingSyncQueue||[]).length){
+        var batch=state.pendingSyncQueue.slice(0,200),result=await api("/api/sync/push",{method:"POST",body:JSON.stringify({operations:batch})});
+        var skipped=new Set((result.skipped||[]).map(function(x){return x.op_id})),done=new Set(batch.filter(function(x){return !skipped.has(x.op_id)}).map(function(x){return x.op_id}));
+        state.pendingSyncQueue=state.pendingSyncQueue.filter(function(x){return !done.has(x.op_id)});SafeStorage.setItem(STORE_KEY,JSON.stringify(state));
+        if((result.skipped||[]).length){showToast("Some offline records need attention. They remain saved on this device.");break}
+      }
+      await pullRemote();
+    }catch(e){if(e.status===401)showToast("Sign in online again to continue syncing. Your offline records are safe.");else showToast("Sync paused. Your offline records remain saved.");}
+    finally{syncBusy=false;updateProductionSyncUI()}
+  }
+  async function handleSecureLogin(e){
+    e.preventDefault();
+    var username=(document.getElementById("loginUsernameInput").value||"").trim(),password=document.getElementById("loginPasswordInput").value||"",message=document.getElementById("loginMessage");
+    if(message)message.textContent="Signing in…";
+    try{
+      var user;
+      if(!navigator.onLine){
+        user=await offlineLogin(username,password);
+        var offlineBranch=(user.role==="Admin"||user.role==="Accountant")?(document.getElementById("loginBranchSelect").value||"all"):user.branchId;
+        startSession(user,offlineBranch);showToast("Offline sign-in. Changes will sync when the connection returns.");
+      }else{
+        var result=await api("/api/login",{method:"POST",body:JSON.stringify({username:username,password:password})});
+        user=mapUser(result.user);await cacheOfflineAccount(result.user,password);
+        var chosen=(user.role==="Admin"||user.role==="Accountant")?(document.getElementById("loginBranchSelect").value||"all"):user.branchId;
+        activeBranchId=chosen;await loadCloudData(user);startSession(user,chosen);await syncNow();
+      }
+      if(message)message.textContent="";
+    }catch(err){if(message)message.textContent=err.message||"Sign-in failed.";else showToast(err.message||"Sign-in failed.");}
+  }
+  function updateProductionSyncUI(){
+    state.isOnline=!!navigator.onLine;var count=(state.pendingSyncQueue||[]).length,btn=document.getElementById("loginNetBtn");
+    if(btn)btn.textContent=state.isOnline?(count?"● Online · "+count+" pending":"● Online · Sync ready"):"● Offline · "+count+" pending";
+    var banner=document.getElementById("storageModeBanner");
+    if(banner)banner.textContent=SafeStorage.isPersistent()?"Local records are saved on this device for offline work.":"Browser storage is restricted; offline records may not survive closing this app.";
+    var dot=document.getElementById("hdrSyncDot"),lbl=document.getElementById("hdrSyncLabel");
+    if(dot&&lbl){dot.className="sync-dot "+(state.isOnline?"online":"offline");lbl.textContent=state.isOnline?(count?"Sync pending ("+count+")":"Online"):("Offline ("+count+" queued)")}
+  }
+  function productionPersist(auditMsg,notifOptions){
+    try{
+      if(notifOptions)pushNotification(notifOptions);
+      if(auditMsg){var stamp=new Date().toTimeString().slice(0,5),actor=currentUser?currentUser.name+" ("+currentUser.role+")":"System",branch=branches.find(function(b){return b.id===activeBranchId})||branches[0];state.auditLogs.unshift({id:"aud-"+Date.now()+"-"+Math.random().toString(36).slice(2,5),branchId:activeBranchId,ts:getTodayISO()+" "+stamp,actor:actor+(branch?" ["+branch.shortCode+"]":""),action:auditMsg});if(state.auditLogs.length>120)state.auditLogs.length=120}
+      queueChanges();SafeStorage.setItem(BRANCHES_KEY,JSON.stringify(branches));SafeStorage.setItem(STORE_KEY,JSON.stringify(state));
+    }catch(e){}
+    updateProductionSyncUI();updateNotificationBadges();if(currentUser&&navigator.onLine)syncNow();
+  }
+  var originalLogout=logoutUser;
+  buildDefaultBranches=function(){return []};
+  buildDefaultState=function(){return {isOnline:!!navigator.onLine,pendingSyncQueue:[],settings:{schoolName:"Tiny Toes Daycare & Pre-School",tagline:'"Where Little Minds Grow"'},users:[],learners:[],receipts:[],attendance:[],careLogs:[],notices:[],expenses:[],notifications:[],auditLogs:[]}};
+  populateLoginBranchSelect=populateLoginBranchSelect;
+  renderLoginScreen=renderLoginScreen;
+  handlePinLoginSubmit=handleSecureLogin;
+  persistAll=productionPersist;
+  updateSyncAndStorageUI=updateProductionSyncUI;
+  toggleOnlineMode=function(){syncNow()};
+  logoutUser=function(){if(navigator.onLine)api("/api/logout",{method:"POST",body:"{}"}).catch(function(){});originalLogout()};
+  resetDemoData=function(){showToast("Demo reset is disabled in the production system.")};
+  window.addEventListener("online",function(){updateProductionSyncUI();if(currentUser)syncNow();else loadPublicBranches()});
+  window.addEventListener("offline",updateProductionSyncUI);
+  window.setInterval(function(){if(currentUser&&navigator.onLine)syncNow()},30000);
+  lastSnapshot=snapshot();renderLoginScreen();
+})();
+</script>
 </body>
 </html>
