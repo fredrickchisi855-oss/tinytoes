@@ -184,7 +184,26 @@
     });
   }
 
-  window.TinyToesAPI = Object.freeze({ API_BASE, request, login, me, logout, enqueue, pending, flushQueue, pull, syncDown, cachedRecords, isOnline: () => navigator.onLine });
+  async function branches() { const r = await request('/api/branches'); return Array.isArray(r.branches) ? r.branches : []; }
+  async function createBranch(data) { return request('/api/branches', { method: 'POST', body: data }); }
+  async function learners() { const r = await request('/api/learners'); return Array.isArray(r.learners) ? r.learners : []; }
+  async function createLearner(data) { return request('/api/learners', { method: 'POST', body: data }); }
+  async function users() { const r = await request('/api/users'); return Array.isArray(r.users) ? r.users : []; }
+  async function createUser(data) { return request('/api/users', { method: 'POST', body: data }); }
+  async function attendance(date, branchId) {
+    const params = new URLSearchParams();
+    if (date) params.set('date', date);
+    if (branchId) params.set('branch_id', branchId);
+    return request('/api/attendance' + (params.toString() ? '?' + params.toString() : ''));
+  }
+  async function saveAttendance(data) { return request('/api/attendance', { method: 'POST', body: data }); }
+
+  window.TinyToesAPI = Object.freeze({
+    API_BASE, request, login, me, logout,
+    branches, createBranch, learners, createLearner, users, createUser,
+    attendance, saveAttendance, enqueue, pending, flushQueue, pull, syncDown, cachedRecords,
+    isOnline: () => navigator.onLine
+  });
   window.addEventListener('online', () => window.dispatchEvent(new CustomEvent('tinytoes:connectivity', { detail: { online: true } })));
   window.addEventListener('offline', () => window.dispatchEvent(new CustomEvent('tinytoes:connectivity', { detail: { online: false } })));
 })();
