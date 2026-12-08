@@ -190,6 +190,7 @@
   async function createLearner(data) { return request('/api/learners', { method: 'POST', body: data }); }
   async function users() { const r = await request('/api/users'); return Array.isArray(r.users) ? r.users : []; }
   async function createUser(data) { return request('/api/users', { method: 'POST', body: data }); }
+  async function updateUser(userId, data) { return request('/api/users/' + encodeURIComponent(userId), { method: 'PATCH', body: data }); }
   async function attendance(date, branchId) {
     const params = new URLSearchParams();
     if (date) params.set('date', date);

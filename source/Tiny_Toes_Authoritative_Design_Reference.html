@@ -3150,16 +3150,23 @@
       }
     }
 
-    function adminToggleUser(userId) {
+    async function adminToggleUser(userId) {
       const u = state.users.find(x => x.id === userId);
       if (!u) return;
       if (u.id === currentUser.id) {
         showToast('Cannot disable active account');
         return;
       }
-      u.active = u.active === false ? true : false;
-      persistAll(`${u.active ? 'Enabled' : 'Disabled'} user ${u.name}`);
-      renderCurrentRoleView();
+      const nextActive = u.active === false;
+      try {
+        await TinyToesAPI.updateUser(userId, { active: nextActive });
+        u.active = nextActive;
+        persistAll(`${u.active ? 'Enabled' : 'Disabled'} user ${u.name}`);
+        showToast(`${u.name} account ${u.active ? 'enabled' : 'disabled'}`);
+        renderCurrentRoleView();
+      } catch (error) {
+        showToast(error.message || 'Could not update this account on the server.');
+      }
     }
 
     function adminDecideVoid(receiptId, approve) {
