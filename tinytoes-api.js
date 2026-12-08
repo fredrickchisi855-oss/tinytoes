@@ -309,7 +309,10 @@
 
   async function workspaceSnapshot(user) {
     if (!user) throw new Error('A verified account is required to load school data.');
-    if (!navigator.onLine) return cachedWorkspace(user);
+    if (!navigator.onLine) {
+      const cached = await cachedWorkspace(user);
+      return { ...cached, sync: { ...(cached.sync || {}), online: false, pending: (await pending()).length } };
+    }
     const [branchRows, learnerRows] = await Promise.all([branches(), learners()]);
     const branchList = branchRows.map(mapBranch).filter(b => b.active);
     // Parent accounts must never receive another learner's profile in the UI snapshot.
