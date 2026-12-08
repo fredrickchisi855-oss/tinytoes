@@ -1632,6 +1632,46 @@
       }).join('');
     }
 
+    async function saveLearnerToServerOrQueue(learner) {
+      const payload = {
+        name: learner.name, group: learner.group, guardian: learner.guardian,
+        phone: learner.phone, active: learner.active !== false, notes: learner.notes || ''
+      };
+      if (navigator.onLine) {
+        try {
+          const result = await TinyToesAPI.createLearner({
+            full_name: learner.name, branch_id: learner.branchId,
+            guardian_name: learner.guardian, guardian_phone: learner.phone,
+            class_name: learner.group, status: learner.active === false ? 'inactive' : 'active',
+            notes: learner.notes || ''
+          });
+          if (!result || !result.learner || !result.learner.id) throw new Error('The server did not return the saved learner.');
+          learner.id = result.learner.id;
+          return { queued: false };
+        } catch (error) {
+          if (!navigator.onLine) {
+            await TinyToesAPI.enqueue('learner', learner.id, 'upsert', learner.branchId, payload);
+            return { queued: true };
+          }
+          throw error;
+        }
+      }
+      await TinyToesAPI.enqueue('learner', learner.id, 'upsert', learner.branchId, payload);
+      return { queued: true };
+    }
+
+    async function saveBranchToServer(branch) {
+      if (!navigator.onLine) throw new Error('A new branch needs an internet connection before it can be created. Existing branch data has not been changed.');
+      const result = await TinyToesAPI.createBranch({
+        name: branch.name, address: [branch.address1, branch.address2].filter(Boolean).join(', '),
+        phone: branch.phone, email: branch.email
+      });
+      if (!result || !result.branch || !result.branch.id) throw new Error('The server did not return the created branch.');
+      return TinyToesAPI.mapBranch ? TinyToesAPI.mapBranch(result.branch) : {
+        ...branch, id: result.branch.id, active: result.branch.status === 'active'
+      };
+    }
+
     function persistAll(auditMsg = '', notifOptions = null) {
       try {
         if (notifOptions) {
@@ -3023,7 +3063,7 @@
       renderCurrentRoleView();
     }
 
-    function adminSaveBranch(e) {
+    async function adminSaveBranch(e) {
       e.preventDefault();
       const name = document.getElementById('brName').value.trim();
       const shortCode = document.getElementById('brCode').value.trim().toUpperCase().slice(0, 5);
@@ -3032,45 +3072,32 @@
       const phone = document.getElementById('brPhone').value.trim();
       const email = document.getElementById('brEmail').value.trim();
       const nextReceiptNo = formatReceiptNo(document.getElementById('brNextRec').value);
+      if (!name || !shortCode) { showToast('Enter a branch name and code'); return; }
 
       if (editingBranchId) {
-        const idx = branches.findIndex(b => b.id === editingBranchId);
-        if (idx !== -1) {
-          branches[idx] = { ...branches[idx], name, shortCode, address1, address2, phone, email, nextReceiptNo };
-          persistAll(`Updated branch ${name} (${shortCode})`, {
-            branchId: branches[idx].id,
-            type: 'admin_post',
-            title: `Branch Updated: ${name} (${shortCode})`,
-            message: `${currentUser.name} updated branch details or receipt sequence (#${nextReceiptNo}).`,
-            targetRoles: ['Admin', 'Cashier', 'Accountant', 'Teacher']
-          });
-          showToast(`Updated ${name}`);
-        }
-        editingBranchId = '';
-      } else {
-        const newId = 'br-' + shortCode.toLowerCase().replace(/[^a-z0-9]/g, '') + '-' + Date.now().toString().slice(-3);
-        branches.push({
-          id: newId,
-          name,
-          shortCode,
-          address1,
-          address2,
-          phone,
-          email,
-          nextReceiptNo,
-          active: true
-        });
+        showToast('Branch editing is not yet connected to the server. No changes were made.');
+        return;
+      }
+      try {
+        const draft = { name, shortCode, address1, address2, phone, email, nextReceiptNo, active: true };
+        const savedBranch = await saveBranchToServer(draft);
+        savedBranch.shortCode = shortCode;
+        savedBranch.nextReceiptNo = nextReceiptNo;
+        branches.push(savedBranch);
         persistAll(`Added branch ${name} (${shortCode})`, {
-          branchId: newId,
-          type: 'admin_post',
+          branchId: savedBranch.id, type: 'admin_post',
           title: `New Branch Added: ${name} (${shortCode})`,
           message: `${currentUser.name} added ${name} starting at Receipt #${nextReceiptNo}.`,
           targetRoles: ['Admin', 'Cashier', 'Accountant', 'Teacher']
         });
-        showToast(`Added ${name}`);
+        editingBranchId = '';
+        e.target.reset();
+        showToast(`Added ${name} to the server`);
+        renderHeaderBranchSwitcher();
+        renderCurrentRoleView();
+      } catch (error) {
+        showToast('Branch was not saved: ' + (error.message || 'Server error'));
       }
-      renderHeaderBranchSwitcher();
-      renderCurrentRoleView();
     }
 
     function adminToggleBranchActive(branchId) {
@@ -3089,13 +3116,14 @@
       renderCurrentRoleView();
     }
 
-    function adminAddLearner(e) {
+    async function adminAddLearner(e) {
       e.preventDefault();
       const branchId = document.getElementById('admLBranch').value;
       const name = document.getElementById('admLName').value.trim();
       const group = document.getElementById('admLGroup').value;
       const guardian = document.getElementById('admLGuardian').value.trim();
       const phone = document.getElementById('admLPhone').value.trim();
+      if (!branchId || !name) { showToast('Select a branch and enter the learner name'); return; }
 
       const categoryFeesCents = {
         schoolFees: Math.round((Math.max(0, parseFloat(document.getElementById('admLFeeSchool').value) || 0)) * 100),
@@ -3105,27 +3133,24 @@
         sportsFee: Math.round((Math.max(0, parseFloat(document.getElementById('admLFeeSports').value) || 0)) * 100)
       };
       const termFeeCents = Object.values(categoryFeesCents).reduce((a, b) => a + b, 0);
-
-      state.learners.push({
-        id: 'lrn-' + Date.now(),
-        branchId,
-        name,
-        group,
-        guardian,
-        phone,
-        termFeeCents,
-        categoryFeesCents,
-        active: true
-      });
-      persistAll(`Enrolled ${name} (${group}) at ${getBranchById(branchId).shortCode}`, {
-        branchId,
-        type: 'admin_post',
-        title: `New Learner Enrolled: ${name}`,
-        message: `${currentUser.name} enrolled ${name} in ${group} (${getBranchById(branchId).shortCode}) • Total ${centsToUSD(termFeeCents)}.`,
-        targetRoles: ['Admin', 'Cashier', 'Teacher']
-      });
-      showToast(`Enrolled ${name}`);
-      renderCurrentRoleView();
+      const learner = {
+        id: 'lrn-' + (crypto.randomUUID ? crypto.randomUUID() : Date.now()),
+        branchId, name, group, guardian, phone, termFeeCents, categoryFeesCents, active: true
+      };
+      try {
+        const saved = await saveLearnerToServerOrQueue(learner);
+        state.learners.push(learner);
+        persistAll(`Enrolled ${name} (${group}) at ${getBranchById(branchId).shortCode}`, {
+          branchId, type: 'admin_post', title: `New Learner Enrolled: ${name}`,
+          message: `${currentUser.name} enrolled ${name} in ${group} (${getBranchById(branchId).shortCode}) • Total ${centsToUSD(termFeeCents)}.`,
+          targetRoles: ['Admin', 'Cashier', 'Teacher']
+        });
+        showToast(saved.queued ? `${name} saved offline — waiting to sync` : `${name} saved to the server`);
+        e.target.reset();
+        renderCurrentRoleView();
+      } catch (error) {
+        showToast('Learner was not saved: ' + (error.message || 'Server error'));
+      }
     }
 
     async function adminAddUser(e) {
