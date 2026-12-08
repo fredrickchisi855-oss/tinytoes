@@ -107,8 +107,50 @@
   async function cachedWorkspace(user) {
     const cached = await privateCacheGet('workspace:' + user.id);
     if (!cached || !cached.snapshot) throw new Error('No school data has been saved on this device yet. Connect and open the workspace once before using it offline.');
-    return cached.snapshot;
+    return mergePendingWorkspace(cached.snapshot);
   }
+
+  async function mergePendingWorkspace(snapshot) {
+    const merged = {
+      ...snapshot,
+      branches: [...(snapshot.branches || [])],
+      learners: [...(snapshot.learners || [])],
+      receipts: [...(snapshot.receipts || [])],
+      attendance: [...(snapshot.attendance || [])],
+      careLogs: [...(snapshot.careLogs || [])],
+      notices: [...(snapshot.notices || [])],
+      expenses: [...(snapshot.expenses || [])]
+    };
+    const targets = {
+      learner: 'learners', receipt: 'receipts', attendance: 'attendance',
+      care_log: 'careLogs', notice: 'notices', expense: 'expenses'
+    };
+    const queue = await pending();
+    for (const op of queue) {
+      const target = targets[op.entity_type];
+      if (!target) continue;
+      const list = merged[target];
+      const id = String(op.record_id);
+      const index = list.findIndex(item => String(item.id) === id);
+      if (op.action === 'delete') {
+        if (index >= 0) list.splice(index, 1);
+        continue;
+      }
+      let record;
+      if (op.entity_type === 'learner') {
+        record = mapLearner({ ...(op.data || {}), id, branch_id: op.branch_id || (op.data || {}).branch_id });
+      } else {
+        record = { ...(op.data || {}), id, branchId: op.branch_id || (op.data || {}).branchId };
+        if (op.entity_type === 'attendance') {
+          record.status = ({ present: 'Present', absent: 'Absent', late: 'Late', excused: 'Absent' })[String(record.status || '').toLowerCase()] || record.status || 'Unmarked';
+        }
+      }
+      if (index >= 0) list[index] = { ...list[index], ...record };
+      else list.push(record);
+    }
+    return merged;
+  }
+
 
   async function login(username, password) {
     try {
@@ -330,8 +372,9 @@
       careLogs: byType('care_log'), notices: byType('notice'),
       expenses: byType('expense'), sync
     };
-    await cacheWorkspace(user, snapshot);
-    return snapshot;
+    const mergedSnapshot = await mergePendingWorkspace(snapshot);
+    await cacheWorkspace(user, mergedSnapshot);
+    return mergedSnapshot;
   }
 
   window.TinyToesAPI = Object.freeze({
