@@ -869,37 +869,25 @@
         </div>
       </div>
 
-      <!-- PIN Login Form -->
-      <form id="loginForm" onsubmit="handlePinLoginSubmit(event)" class="stack-3">
+      <!-- Secure account sign-in -->
+      <form id="loginForm" onsubmit="handleAccountLogin(event)" class="stack-3">
         <div>
-          <label for="loginUserSelect" class="label">Select Account / Role</label>
-          <select id="loginUserSelect" onchange="onLoginUserChange()" class="select"></select>
+          <label for="loginUsername" class="label">Username</label>
+          <input type="text" id="loginUsername" name="username" autocomplete="username"
+            placeholder="Enter your username" class="input" required />
         </div>
         <div>
-          <label for="loginBranchSelect" class="label">Select Branch / Campus</label>
-          <select id="loginBranchSelect" class="select"></select>
+          <label for="loginPassword" class="label">Password</label>
+          <input type="password" id="loginPassword" name="password" autocomplete="current-password"
+            placeholder="Enter your password" class="input" required />
         </div>
-        <div>
-          <label for="loginPinInput" class="label">4-Digit Security PIN</label>
-          <input type="password" id="loginPinInput" inputmode="numeric" maxlength="4" placeholder="Enter 4-digit PIN"
-            class="input" style="font-weight:800;letter-spacing:0.25em;font-size:16px;" required />
-        </div>
-        <button type="submit" class="btn btn-plum w-full" style="padding:12px;">
-          Sign In to Dashboard
-        </button>
+        <p id="loginError" role="alert" class="hidden" style="margin:0;color:var(--crimson);font-size:12px;"></p>
+        <button id="loginSubmit" type="submit" class="btn btn-plum w-full" style="padding:12px;">Sign In to Dashboard</button>
       </form>
-
-      <!-- One-Tap Quick Role Sign-In -->
-      <div class="stack-2" style="border-top:1px solid var(--border);padding-top:12px;">
-        <div class="flex-between">
-          <span class="label" style="margin:0;">Quick One-Tap Role Sign-In</span>
-          <span style="font-size:10.5px;color:var(--muted);">100% Offline Ready</span>
-        </div>
-        <div id="demoRoleChips" class="stack-2"></div>
-      </div>
     </div>
   </div>
 
+  <script src="./tinytoes-api.js"></script>
   <!-- =======================================================================
        VIEW B: AUTHENTICATED ROLE WORKSPACE
        ======================================================================= -->
@@ -2111,64 +2099,49 @@
     }
 
     function renderLoginScreen() {
-      const sel = document.getElementById('loginUserSelect');
-      const chips = document.getElementById('demoRoleChips');
-      const activeUsers = state.users.filter(u => u.active !== false);
-
-      sel.innerHTML = activeUsers.map(u => `
-        <option value="${esc(u.id)}">${esc(u.role)} — ${esc(u.name)} (${esc(u.title)})</option>
-      `).join('');
-
-      populateLoginBranchSelect(activeUsers[0]);
-
-      chips.innerHTML = activeUsers.map(u => {
-        const bTag = u.branchId === 'all' ? 'ALL' : getBranchById(u.branchId).shortCode;
-        return `
-          <button type="button" onclick="quickLogin('${esc(u.id)}')" class="role-chip">
-            <div class="min-w-0">
-              <div style="font-size:12.5px;font-weight:800;color:var(--ink);" class="truncate">${esc(u.name)}</div>
-              <div style="font-size:11px;color:var(--muted);" class="truncate">${esc(u.title)}</div>
-            </div>
-            <div class="flex-center shrink-0" style="gap:5px;">
-              <span class="badge badge-sky">${esc(bTag)}</span>
-              <span class="badge badge-plum">${esc(u.role)}</span>
-              <span style="font-size:10.5px;font-weight:800;color:var(--muted);">PIN ${esc(u.pin)}</span>
-            </div>
-          </button>
-        `;
-      }).join('');
-
       updateSyncAndStorageUI();
       mountEmblems();
     }
 
-    function handlePinLoginSubmit(e) {
-      e.preventDefault();
-      const uid = document.getElementById('loginUserSelect').value;
-      const chosenBranch = document.getElementById('loginBranchSelect').value;
-      const pin = document.getElementById('loginPinInput').value.trim();
-      const user = state.users.find(u => u.id === uid && u.active !== false);
-      if (!user) {
-        showToast('Account not found');
-        return;
-      }
-      if (user.pin !== pin) {
-        showToast('Invalid 4-digit PIN');
-        return;
-      }
-      startSession(user, chosenBranch);
+    function showLoginError(message) {
+      const node = document.getElementById('loginError');
+      if (!node) return;
+      node.textContent = message || '';
+      node.classList.toggle('hidden', !message);
     }
 
-    function quickLogin(userId) {
-      const user = state.users.find(u => u.id === userId && u.active !== false);
-      if (!user) return;
-      document.getElementById('loginUserSelect').value = user.id;
-      populateLoginBranchSelect(user);
-      const chosenBranch = document.getElementById('loginBranchSelect').value || user.branchId || 'all';
-      document.getElementById('loginPinInput').value = user.pin;
-      startSession(user, chosenBranch);
+    async function handleAccountLogin(event) {
+      event.preventDefault();
+      showLoginError('');
+      const username = document.getElementById('loginUsername').value.trim();
+      const password = document.getElementById('loginPassword').value;
+      const submit = document.getElementById('loginSubmit');
+      submit.disabled = true;
+      submit.textContent = 'Signing in…';
+      try {
+        if (!window.TinyToesAPI) throw new Error('Secure sign-in is not available. Refresh and try again.');
+        const user = await TinyToesAPI.login(username, password);
+        if (!user) throw new Error('The server did not return a valid account.');
+        document.getElementById('loginPassword').value = '';
+        startSession(user);
+      } catch (error) {
+        showLoginError(error && error.message ? error.message : 'Sign-in failed. Please try again.');
+      } finally {
+        submit.disabled = false;
+        submit.textContent = 'Sign In to Dashboard';
+      }
     }
 
+    async function restoreAccountSession() {
+      renderLoginScreen();
+      if (!window.TinyToesAPI || !TinyToesAPI.isOnline()) return;
+      try {
+        const user = await TinyToesAPI.me();
+        if (user) startSession(user);
+      } catch (error) {
+        showLoginError('Could not verify your saved session. Connect to the internet and sign in again.');
+      }
+    }
     function renderHeaderBranchSwitcher() {
       const host = document.getElementById('hdrBranchHost');
       if (!host || !currentUser) return;
@@ -2217,7 +2190,8 @@
       }
 
       adminReceiptBranchFilter = activeBranchId;
-      document.getElementById('loginPinInput').value = '';
+      const passwordField = document.getElementById('loginPassword');
+      if (passwordField) passwordField.value = '';
       document.getElementById('loginView').classList.add('hidden');
       document.getElementById('workspaceView').classList.remove('hidden');
 
@@ -2235,7 +2209,8 @@
       cashierDraft.date = getTodayISO();
 
       teacherClassFilter = 'All';
-      const tabs = ROLE_TABS[user.role] || ROLE_TABS.Admin;
+      const tabs = ROLE_TABS[user.role];
+      if (!tabs) { currentUser = null; throw new Error('This account role does not have an integrated workspace.'); }
       currentTab = tabs[0].id;
       renderBottomNav();
       renderCurrentRoleView();
@@ -2244,7 +2219,8 @@
       showToast(`Signed in: ${user.name}`);
     }
 
-    function logoutUser() {
+    async function logoutUser() {
+      try { if (window.TinyToesAPI && TinyToesAPI.isOnline()) await TinyToesAPI.logout(); } catch (error) { showToast('Could not confirm sign-out with the server'); return; }
       currentUser = null;
       activeBranchId = 'all';
       currentTab = '';
@@ -4427,7 +4403,7 @@
     // 12. INITIALIZATION
     // =========================================================================
     window.addEventListener('DOMContentLoaded', function () {
-      renderLoginScreen();
+      restoreAccountSession();
     });
   </script>
 </body>
