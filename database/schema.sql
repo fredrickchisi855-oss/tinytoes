@@ -21,8 +21,9 @@ CREATE TABLE IF NOT EXISTS users (
   username TEXT NOT NULL UNIQUE,
   email TEXT UNIQUE,
   password_hash TEXT NOT NULL,
-  role TEXT NOT NULL CHECK(role IN ('owner','administrator','branch_manager','accountant','cashier')),
+  role TEXT NOT NULL CHECK(role IN ('owner','administrator','branch_manager','accountant','cashier','teacher','parent')),
   branch_id TEXT REFERENCES branches(id),
+  learner_id TEXT REFERENCES learners(id),
   active INTEGER NOT NULL DEFAULT 1,
   created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
   updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
