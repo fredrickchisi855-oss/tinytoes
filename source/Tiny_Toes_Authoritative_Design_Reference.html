@@ -2199,6 +2199,7 @@
     async function restoreAccountSession() {
       renderLoginScreen();
       if (sessionStorage.getItem('tinytoesSignedOut') === '1') return;
+      try { if (localStorage.getItem('tinytoesSignedOutLocally') === '1') return; } catch (storageError) {}
       if (!window.TinyToesAPI) return;
       try {
         if (TinyToesAPI.isOnline()) {
@@ -2325,6 +2326,7 @@
     async function logoutUser() {
       try { if (window.TinyToesAPI && TinyToesAPI.isOnline()) await TinyToesAPI.logout(); } catch (error) { showToast('Could not confirm sign-out with the server'); return; }
       sessionStorage.setItem('tinytoesSignedOut', '1');
+      try { localStorage.setItem('tinytoesSignedOutLocally', '1'); } catch (storageError) {}
       if (window.TinyToesAPI) TinyToesAPI.clearLastAccount();
       currentUser = null;
       activeBranchId = 'all';
