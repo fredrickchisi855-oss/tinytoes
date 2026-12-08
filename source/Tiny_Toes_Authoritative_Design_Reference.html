@@ -2906,17 +2906,22 @@
             </div>
             <div class="grid-2">
               <div>
-                <label class="label">Assigned Branch</label>
-                <select id="admUBranch" class="select">
-                  <option value="all">All Branches (Overall)</option>
-                  ${branches.filter(b => b.active !== false).map(b => `<option value="${esc(b.id)}">${esc(b.name)}</option>`).join('')}
-                </select>
+                <label class="label">Username</label>
+                <input type="text" id="admUUsername" class="input" autocomplete="off" minlength="3" required />
               </div>
               <div>
-                <label class="label">4-Digit PIN</label>
-                <input type="text" id="admUPin" inputmode="numeric" maxlength="4" pattern="[0-9]{4}" placeholder="6789" class="input" required />
+                <label class="label">Temporary Password</label>
+                <input type="password" id="admUPassword" class="input" autocomplete="new-password" minlength="8" required />
               </div>
             </div>
+            <div>
+              <label class="label">Assigned Branch</label>
+              <select id="admUBranch" class="select">
+                <option value="all">All Branches (Administrator only)</option>
+                ${branches.filter(b => b.active !== false).map(b => `<option value="${esc(b.id)}">${esc(b.name)}</option>`).join('')}
+              </select>
+            </div>
+            <p class="muted">Accounts use a username and password. Passwords are never displayed in the staff list.</p>
             <div>
               <label class="label">Title</label>
               <input type="text" id="admUTitle" class="input" placeholder="e.g. ECD Teacher" required />
@@ -2938,7 +2943,7 @@
                       <span class="badge badge-plum">${esc(u.role)}</span>
                       <span class="badge badge-sky">${esc(bTag)}</span>
                     </div>
-                    <div style="font-size:11.5px;color:var(--muted);">${esc(u.title)} • PIN: <strong>${esc(u.pin)}</strong></div>
+                    <div style="font-size:11.5px;color:var(--muted);">${esc(u.title)} • Username: <strong>${esc(u.username || '—')}</strong></div>
                   </div>
                   <button type="button" onclick="adminToggleUser('${u.id}')" class="btn btn-xs ${u.active !== false ? 'btn-emerald' : 'btn-rose-soft'} shrink-0">
                     ${u.active !== false ? 'Active' : 'Disabled'}
@@ -3079,36 +3084,51 @@
       renderCurrentRoleView();
     }
 
-    function adminAddUser(e) {
+    async function adminAddUser(e) {
       e.preventDefault();
       const name = document.getElementById('admUName').value.trim();
       const role = document.getElementById('admURole').value;
       const branchId = document.getElementById('admUBranch').value;
       const title = document.getElementById('admUTitle').value.trim();
-      const pin = document.getElementById('admUPin').value.replace(/\D/g, '').slice(0, 4);
-      if (pin.length !== 4) {
-        showToast('PIN must be 4 digits');
+      const username = document.getElementById('admUUsername').value.trim();
+      const password = document.getElementById('admUPassword').value;
+      if (!username || username.length < 3 || password.length < 8) {
+        showToast('Use a username (at least 3 characters) and password (at least 8 characters).');
         return;
       }
-      state.users.push({
-        id: 'usr-' + Date.now(),
-        name,
-        role,
-        branchId,
-        title,
-        pin,
-        assignedClass: 'All',
-        active: true
-      });
-      persistAll(`Created ${role} login for ${name}`, {
-        branchId,
-        type: 'admin_post',
-        title: `Staff Account Created: ${name} (${role})`,
-        message: `${currentUser.name} added ${role} access for ${name}.`,
-        targetRoles: ['Admin', 'Accountant']
-      });
-      showToast(`Added login for ${name}`);
-      renderCurrentRoleView();
+      if (role !== 'Admin' && branchId === 'all') {
+        showToast('Select a branch for this account.');
+        return;
+      }
+      const apiRole = role === 'Admin' ? 'administrator' : role.toLowerCase();
+      const payload = {
+        full_name: name,
+        username,
+        password,
+        role: apiRole,
+        branch_id: branchId === 'all' ? null : branchId
+      };
+      try {
+        const result = await TinyToesAPI.createUser(payload);
+        const apiUser = result.user || result;
+        const created = {
+          id: apiUser.id,
+          name: apiUser.full_name || name,
+          username: apiUser.username || username,
+          role,
+          branchId: apiUser.branch_id || (branchId === 'all' ? 'all' : branchId),
+          title,
+          assignedClass: 'All',
+          active: apiUser.active !== false
+        };
+        state.users = (state.users || []).filter(u => u.id !== created.id).concat(created);
+        persistAll(`Created ${role} account for ${name}`);
+        document.getElementById('admUPassword').value = '';
+        showToast(`Created server account for ${name}`);
+        renderCurrentRoleView();
+      } catch (error) {
+        showToast(error.message || 'Could not create account. Check the details and try again.');
+      }
     }
 
     function adminToggleUser(userId) {
