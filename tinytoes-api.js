@@ -396,7 +396,7 @@
 
   window.TinyToesAPI = Object.freeze({
     API_BASE, request, login, me, logout, restoreOfflineSession, clearLastAccount,
-    branches, createBranch, mapBranch, learners, createLearner, users, cachedUsers, createUser,
+    branches, createBranch, mapBranch, learners, createLearner, users, cachedUsers, createUser, updateUser,
     attendance, saveAttendance, workspaceSnapshot, enqueue, pending, flushQueue, pull, syncDown, cachedRecords,
     isOnline: () => navigator.onLine
   });
