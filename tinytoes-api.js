@@ -3,9 +3,10 @@
   'use strict';
   const API_BASE = 'https://tinytoes-management-api-preview.tinytoes-preschool.workers.dev';
   const DB_NAME = 'tinytoes-offline-v1';
-  const DB_VERSION = 1;
+  const DB_VERSION = 2;
   const STORE = 'operations';
   const RECORD_STORE = 'server_records';
+  const PRIVATE_STORE = 'private_cache';
   const roleToUi = { owner: 'Admin', administrator: 'Admin', teacher: 'Teacher', parent: 'Parent', cashier: 'Cashier', accountant: 'Accountant' };
   let dbPromise;
 
@@ -24,6 +25,7 @@
           records.createIndex('branch_id', 'branch_id');
           records.createIndex('entity_type', 'entity_type');
         }
+        if (!db.objectStoreNames.contains(PRIVATE_STORE)) db.createObjectStore(PRIVATE_STORE, { keyPath: 'key' });
       };
       req.onsuccess = () => resolve(req.result);
       req.onerror = () => reject(req.error || new Error('Could not open offline database.'));
@@ -38,7 +40,7 @@
       body: options.body ? JSON.stringify(options.body) : undefined, cache: 'no-store'
     });
     const data = await response.json().catch(() => ({}));
-    if (!response.ok) throw new Error(data.error || data.message || `Request failed (${response.status})`);
+    if (!response.ok) { const error = new Error(data.error || data.message || `Request failed (${response.status})`); error.status = response.status; throw error; }
     return data;
   }
 
@@ -54,9 +56,70 @@
     };
   }
 
+
+  async function privateCacheGet(key) {
+    const db = await openDb();
+    return new Promise((resolve, reject) => {
+      const tx = db.transaction(PRIVATE_STORE, 'readonly');
+      const req = tx.objectStore(PRIVATE_STORE).get(key);
+      req.onsuccess = () => resolve(req.result || null);
+      req.onerror = () => reject(req.error || new Error('Could not read secure offline cache.'));
+    });
+  }
+  async function privateCachePut(value) {
+    const db = await openDb();
+    return new Promise((resolve, reject) => {
+      const tx = db.transaction(PRIVATE_STORE, 'readwrite');
+      tx.objectStore(PRIVATE_STORE).put(value);
+      tx.oncomplete = resolve;
+      tx.onerror = () => reject(tx.error || new Error('Could not save secure offline cache.'));
+      tx.onabort = () => reject(tx.error || new Error('Secure offline cache save was interrupted.'));
+    });
+  }
+  async function deriveOfflineVerifier(password, salt) {
+    if (!crypto.subtle) throw new Error('Secure offline sign-in is not supported on this device.');
+    const material = await crypto.subtle.importKey('raw', new TextEncoder().encode(password), 'PBKDF2', false, ['deriveBits']);
+    const bits = await crypto.subtle.deriveBits({ name: 'PBKDF2', salt, iterations: 100000, hash: 'SHA-256' }, material, 256);
+    return Array.from(new Uint8Array(bits), byte => byte.toString(16).padStart(2, '0')).join('');
+  }
+  async function rememberOfflineLogin(username, password, user) {
+    const salt = crypto.getRandomValues(new Uint8Array(16));
+    const verifier = await deriveOfflineVerifier(password, salt);
+    await privateCachePut({
+      key: 'auth:' + String(username).trim().toLowerCase(),
+      salt: Array.from(salt), verifier, user,
+      verified_at: Date.now(), expires_at: Date.now() + 7 * 24 * 60 * 60 * 1000
+    });
+  }
+  async function loginOffline(username, password) {
+    const key = 'auth:' + String(username).trim().toLowerCase();
+    const cached = await privateCacheGet(key);
+    if (!cached || !cached.user || !cached.salt || !cached.verifier) throw new Error('This account has not been verified on this device while online. Connect once and sign in before using offline mode.');
+    if (cached.expires_at < Date.now()) throw new Error('Offline sign-in has expired. Connect to the internet and sign in again to refresh access.');
+    const attempt = await deriveOfflineVerifier(password, new Uint8Array(cached.salt));
+    if (attempt !== cached.verifier) throw new Error('Incorrect username or password.');
+    if (cached.user.active === false) throw new Error('This account is inactive. Connect to the internet to verify its current status.');
+    return cached.user;
+  }
+  async function cacheWorkspace(user, snapshot) {
+    await privateCachePut({ key: 'workspace:' + user.id, saved_at: Date.now(), snapshot });
+  }
+  async function cachedWorkspace(user) {
+    const cached = await privateCacheGet('workspace:' + user.id);
+    if (!cached || !cached.snapshot) throw new Error('No school data has been saved on this device yet. Connect and open the workspace once before using it offline.');
+    return cached.snapshot;
+  }
+
   async function login(username, password) {
-    const result = await request('/api/login', { method: 'POST', body: { username, password } });
-    return toUiUser(result.user);
+    try {
+      const result = await request('/api/login', { method: 'POST', body: { username, password } });
+      const user = toUiUser(result.user);
+      await rememberOfflineLogin(username, password, user);
+      return user;
+    } catch (error) {
+      if (error && error.status) throw error;
+      return loginOffline(username, password);
+    }
   }
   async function me() {
     try { const result = await request('/api/me'); return toUiUser(result.user); }
@@ -188,7 +251,30 @@
   async function createBranch(data) { return request('/api/branches', { method: 'POST', body: data }); }
   async function learners() { const r = await request('/api/learners'); return Array.isArray(r.learners) ? r.learners : []; }
   async function createLearner(data) { return request('/api/learners', { method: 'POST', body: data }); }
-  async function users() { const r = await request('/api/users'); return Array.isArray(r.users) ? r.users : []; }
+  async function users() {
+    const r = await request('/api/users');
+    const list = Array.isArray(r.users) ? r.users : [];
+    const authEntries = await getPrivateCacheEntriesByPrefix('auth:');
+    for (const entry of authEntries) {
+      if (entry.user && entry.user.role === 'Admin') {
+        await privateCachePut({ ...entry, admin_users: list });
+      }
+    }
+    return list;
+  }
+  async function cachedUsers(user) {
+    const entry = await privateCacheGet('auth:' + String(user.username || '').trim().toLowerCase());
+    return entry && Array.isArray(entry.admin_users) ? entry.admin_users : [];
+  }
+  async function getPrivateCacheEntriesByPrefix(prefix) {
+    const db = await openDb();
+    return new Promise((resolve, reject) => {
+      const tx = db.transaction(PRIVATE_STORE, 'readonly');
+      const req = tx.objectStore(PRIVATE_STORE).getAll();
+      req.onsuccess = () => resolve((req.result || []).filter(item => String(item.key || '').startsWith(prefix)));
+      req.onerror = () => reject(req.error || new Error('Could not read secure offline cache.'));
+    });
+  }
   async function createUser(data) { return request('/api/users', { method: 'POST', body: data }); }
   async function updateUser(userId, data) { return request('/api/users/' + encodeURIComponent(userId), { method: 'PATCH', body: data }); }
   async function attendance(date, branchId) {
@@ -223,6 +309,7 @@
 
   async function workspaceSnapshot(user) {
     if (!user) throw new Error('A verified account is required to load school data.');
+    if (!navigator.onLine) return cachedWorkspace(user);
     const [branchRows, learnerRows] = await Promise.all([branches(), learners()]);
     const branchList = branchRows.map(mapBranch).filter(b => b.active);
     // Parent accounts must never receive another learner's profile in the UI snapshot.
@@ -234,21 +321,19 @@
     const records = await cachedRecords(null, user.branchId && user.branchId !== 'all' ? user.branchId : null);
     const live = records.filter(record => !record.deleted_at);
     const byType = type => live.filter(record => record.entity_type === type).map(record => record.data);
-    return {
-      branches: branchList,
-      learners: learnerList,
-      receipts: byType('receipt'),
-      attendance: byType('attendance'),
-      careLogs: byType('care_log'),
-      notices: byType('notice'),
-      expenses: byType('expense'),
-      sync
+    const snapshot = {
+      branches: branchList, learners: learnerList,
+      receipts: byType('receipt'), attendance: byType('attendance'),
+      careLogs: byType('care_log'), notices: byType('notice'),
+      expenses: byType('expense'), sync
     };
+    await cacheWorkspace(user, snapshot);
+    return snapshot;
   }
 
   window.TinyToesAPI = Object.freeze({
     API_BASE, request, login, me, logout,
-    branches, createBranch, learners, createLearner, users, createUser,
+    branches, createBranch, learners, createLearner, users, cachedUsers, createUser,
     attendance, saveAttendance, workspaceSnapshot, enqueue, pending, flushQueue, pull, syncDown, cachedRecords,
     isOnline: () => navigator.onLine
   });

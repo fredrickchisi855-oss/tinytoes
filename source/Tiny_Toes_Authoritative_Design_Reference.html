@@ -2259,7 +2259,12 @@
 
       // Only administrators can request the protected staff directory.
       if (user.role === 'Admin') {
-        const accountRows = await TinyToesAPI.users();
+        let accountRows = [];
+        try { accountRows = await TinyToesAPI.users(); }
+        catch (error) {
+          if (navigator.onLine) throw error;
+          accountRows = await TinyToesAPI.cachedUsers(user);
+        }
         const roleMap = { owner: 'Admin', administrator: 'Admin', teacher: 'Teacher', parent: 'Parent', cashier: 'Cashier', accountant: 'Accountant' };
         state.users = accountRows.map(row => ({
           id: row.id, name: row.full_name || '', username: row.username || '',
