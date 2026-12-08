@@ -116,8 +116,19 @@
     return { online: true, pending: (await pending()).length, accepted };
   }
 
-  async function pull(cursor = null) {
-    const suffix = cursor ? `?cursor=${encodeURIComponent(JSON.stringify(cursor))}` : '';
+  async function pull(cursor = null, branchId = null, since = null) {
+    const params = new URLSearchParams();
+    if (branchId) params.set('branch_id', String(branchId));
+    if (since) params.set('since', String(since));
+    if (cursor) {
+      if (typeof cursor !== 'object' || !cursor.updated_at || !cursor.entity_type || !cursor.record_id) {
+        throw new Error('Invalid sync pagination cursor.');
+      }
+      params.set('cursor_updated_at', cursor.updated_at);
+      params.set('cursor_entity_type', cursor.entity_type);
+      params.set('cursor_record_id', cursor.record_id);
+    }
+    const suffix = params.toString() ? `?${params.toString()}` : '';
     return request(`/api/sync/pull${suffix}`);
   }
 
