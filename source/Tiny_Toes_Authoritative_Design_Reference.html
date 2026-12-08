@@ -2125,7 +2125,7 @@
         if (!user) throw new Error('The server did not return a valid account.');
         sessionStorage.removeItem('tinytoesSignedOut');
         document.getElementById('loginPassword').value = '';
-        startSession(user);
+        await startSession(user);
       } catch (error) {
         showLoginError(error && error.message ? error.message : 'Sign-in failed. Please try again.');
       } finally {
@@ -2140,7 +2140,7 @@
       if (!window.TinyToesAPI || !TinyToesAPI.isOnline()) return;
       try {
         const user = await TinyToesAPI.me();
-        if (user) startSession(user);
+        if (user) await startSession(user);
       } catch (error) {
         showLoginError('Could not verify your saved session. Connect to the internet and sign in again.');
       }
@@ -2182,15 +2182,43 @@
       showToast(`Scope: ${getBranchLabel(activeBranchId)}`);
     }
 
-    function startSession(user, chosenBranch = '') {
+    async function startSession(user, chosenBranch = '') {
       if (!user || !ROLE_TABS[user.role]) throw new Error('This account role does not have an integrated workspace. Sign-in was stopped.');
-      currentUser = user;
-      if (chosenBranch) {
-        activeBranchId = chosenBranch;
-      } else if (user.branchId && user.branchId !== 'all') {
-        activeBranchId = user.branchId;
+      if (!window.TinyToesAPI) throw new Error('The secure school data service is unavailable.');
+      // Do not show the workspace until the authenticated server snapshot has loaded.
+      const snapshot = await TinyToesAPI.workspaceSnapshot(user);
+      branches = Array.isArray(snapshot.branches) ? snapshot.branches : [];
+      state.learners = Array.isArray(snapshot.learners) ? snapshot.learners : [];
+      state.receipts = Array.isArray(snapshot.receipts) ? snapshot.receipts : [];
+      state.attendance = (snapshot.attendance || []).map(row => ({
+        ...row,
+        status: ({ present: 'Present', absent: 'Absent', late: 'Late', excused: 'Absent' })[String(row.status || '').toLowerCase()] || row.status || 'Unmarked'
+      }));
+      state.careLogs = Array.isArray(snapshot.careLogs) ? snapshot.careLogs : [];
+      state.notices = Array.isArray(snapshot.notices) ? snapshot.notices : [];
+      state.expenses = Array.isArray(snapshot.expenses) ? snapshot.expenses : [];
+      state.isOnline = snapshot.sync ? snapshot.sync.online === true : !!navigator.onLine;
+
+      // Only administrators can request the protected staff directory.
+      if (user.role === 'Admin') {
+        const accountRows = await TinyToesAPI.users();
+        const roleMap = { owner: 'Admin', administrator: 'Admin', teacher: 'Teacher', parent: 'Parent', cashier: 'Cashier', accountant: 'Accountant' };
+        state.users = accountRows.map(row => ({
+          id: row.id, name: row.full_name || '', username: row.username || '',
+          title: row.email || row.username || '', role: roleMap[row.role] || row.role,
+          backendRole: row.role, branchId: row.branch_id || 'all',
+          learnerId: row.learner_id || null, active: row.active !== false
+        })).filter(account => ROLE_TABS[account.role]);
       } else {
-        activeBranchId = 'all';
+        state.users = [];
+      }
+
+      currentUser = user;
+      if (chosenBranch) activeBranchId = chosenBranch;
+      else if (user.branchId && user.branchId !== 'all') activeBranchId = user.branchId;
+      else activeBranchId = 'all';
+      if (activeBranchId !== 'all' && !branches.some(branch => branch.id === activeBranchId)) {
+        throw new Error('Your assigned branch is not available in the server records. Ask an administrator to check the branch assignment.');
       }
 
       adminReceiptBranchFilter = activeBranchId;
@@ -2198,20 +2226,19 @@
       if (passwordField) passwordField.value = '';
       document.getElementById('loginView').classList.add('hidden');
       document.getElementById('workspaceView').classList.remove('hidden');
-
       document.getElementById('hdrSchoolName').textContent = state.settings.schoolName;
       document.getElementById('hdrSchoolTagline').textContent = state.settings.tagline;
       document.getElementById('hdrRoleBadge').textContent = user.role.toUpperCase();
       document.getElementById('hdrUserName').textContent = user.name;
-
       renderHeaderBranchSwitcher();
 
       const opBranch = getOperationalBranch();
-      cashierDraft.branchId = opBranch.id;
+      if (opBranch) {
+        cashierDraft.branchId = opBranch.id;
+        cashierDraft.receiptNo = formatReceiptNo(opBranch.nextReceiptNo);
+      }
       cashierDraft.signature = user.name;
-      cashierDraft.receiptNo = formatReceiptNo(opBranch.nextReceiptNo);
       cashierDraft.date = getTodayISO();
-
       teacherClassFilter = 'All';
       const tabs = ROLE_TABS[user.role];
       currentTab = tabs[0].id;
