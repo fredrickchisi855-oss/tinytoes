@@ -200,7 +200,7 @@
 
   function mapBranch(row) {
     const name = String(row.name || 'Branch').trim();
-    const shortCode = name.split(/\\s+/).filter(Boolean).slice(0, 3).map(part => part[0]).join('').toUpperCase().slice(0, 4) || 'BR';
+    const shortCode = name.split(/\s+/).filter(Boolean).slice(0, 3).map(part => part[0]).join('').toUpperCase().slice(0, 4) || 'BR';
     const address = String(row.address || '');
     return {
       id: row.id, name, shortCode, address1: address, address2: '',
