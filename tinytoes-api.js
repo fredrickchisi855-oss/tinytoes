@@ -5,18 +5,24 @@
   const DB_NAME = 'tinytoes-offline-v1';
   const DB_VERSION = 1;
   const STORE = 'operations';
+  const RECORD_STORE = 'server_records';
   const roleToUi = { owner: 'Admin', administrator: 'Admin', teacher: 'Teacher', parent: 'Parent', cashier: 'Cashier', accountant: 'Accountant' };
   let dbPromise;
 
   function openDb() {
     if (!('indexedDB' in window)) return Promise.reject(new Error('This browser does not support durable offline storage.'));
     if (!dbPromise) dbPromise = new Promise((resolve, reject) => {
-      const req = indexedDB.open(DB_NAME, DB_VERSION);
+      const req = indexedDB.open(DB_NAME, DB_VERSION + 1);
       req.onupgradeneeded = () => {
         const db = req.result;
         if (!db.objectStoreNames.contains(STORE)) {
           const store = db.createObjectStore(STORE, { keyPath: 'op_id' });
           store.createIndex('created_at', 'created_at');
+        }
+        if (!db.objectStoreNames.contains(RECORD_STORE)) {
+          const records = db.createObjectStore(RECORD_STORE, { keyPath: 'key' });
+          records.createIndex('branch_id', 'branch_id');
+          records.createIndex('entity_type', 'entity_type');
         }
       };
       req.onsuccess = () => resolve(req.result);
@@ -132,7 +138,53 @@
     return request(`/api/sync/pull${suffix}`);
   }
 
-  window.TinyToesAPI = Object.freeze({ API_BASE, request, login, me, logout, enqueue, pending, flushQueue, pull, isOnline: () => navigator.onLine });
+  async function syncDown(branchId = null, since = null) {
+    if (!navigator.onLine) return { online: false, received: 0, pending: (await pending()).length };
+    const db = await openDb();
+    let cursor = null, received = 0, pages = 0, hasMore = true;
+    while (hasMore) {
+      const page = await pull(cursor, branchId, since);
+      const records = Array.isArray(page.records) ? page.records : [];
+      if (records.length) {
+        await new Promise((resolve, reject) => {
+          const tx = db.transaction(RECORD_STORE, 'readwrite');
+          const store = tx.objectStore(RECORD_STORE);
+          records.forEach(record => store.put({
+            key: `${record.entity_type}:${record.record_id}`,
+            entity_type: record.entity_type, record_id: record.record_id,
+            branch_id: record.branch_id || null, data: record.data || {},
+            revision: Number(record.revision || 0), updated_at: record.updated_at,
+            deleted_at: record.deleted_at || null
+          }));
+          tx.oncomplete = resolve;
+          tx.onerror = () => reject(tx.error || new Error('Could not save downloaded records.'));
+          tx.onabort = () => reject(tx.error || new Error('Record download was interrupted.'));
+        });
+        received += records.length;
+      }
+      pages++;
+      hasMore = page.has_more === true;
+      cursor = page.next_cursor || null;
+      if (hasMore && !cursor) throw new Error('Server reported another page without a valid cursor; downloaded records were retained.');
+      if (pages > 10000) throw new Error('Sync stopped after an unusually large number of pages.');
+    }
+    return { online: true, received, pages, pending: (await pending()).length };
+  }
+
+  async function cachedRecords(entityType = null, branchId = null) {
+    const db = await openDb();
+    return new Promise((resolve, reject) => {
+      const tx = db.transaction(RECORD_STORE, 'readonly');
+      const req = tx.objectStore(RECORD_STORE).getAll();
+      req.onsuccess = () => resolve((req.result || []).filter(record =>
+        (!entityType || record.entity_type === entityType) &&
+        (!branchId || record.branch_id === branchId)
+      ));
+      req.onerror = () => reject(req.error || new Error('Could not read downloaded records.'));
+    });
+  }
+
+  window.TinyToesAPI = Object.freeze({ API_BASE, request, login, me, logout, enqueue, pending, flushQueue, pull, syncDown, cachedRecords, isOnline: () => navigator.onLine });
   window.addEventListener('online', () => window.dispatchEvent(new CustomEvent('tinytoes:connectivity', { detail: { online: true } })));
   window.addEventListener('offline', () => window.dispatchEvent(new CustomEvent('tinytoes:connectivity', { detail: { online: false } })));
 })();
