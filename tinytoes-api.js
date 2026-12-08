@@ -372,7 +372,7 @@
       return { ...cached, sync: { ...(cached.sync || {}), online: false, pending: (await pending()).length } };
     }
     const [branchRows, learnerRows] = await Promise.all([branches(), learners()]);
-    const branchList = branchRows.map(mapBranch).filter(b => b.active);
+    const branchList = branchRows.map(mapBranch);
     // Parent accounts must never receive another learner's profile in the UI snapshot.
     const mappedLearners = learnerRows.map(mapLearner);
     const learnerList = user.role === 'Parent'
