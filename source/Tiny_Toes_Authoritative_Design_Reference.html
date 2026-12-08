@@ -3103,7 +3103,7 @@
         showToast('Use a username (at least 3 characters) and password (at least 8 characters).');
         return;
       }
-      if (role !== 'Admin' && branchId === 'all') {
+      if (role !== 'Admin' && role !== 'Parent' && branchId === 'all') {
         showToast('Select a branch for this account.');
         return;
       }
