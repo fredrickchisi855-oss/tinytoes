@@ -3130,17 +3130,7 @@
     function adminToggleBranchActive(branchId) {
       const b = branches.find(x => x.id === branchId);
       if (!b) return;
-      if (b.active !== false && branches.filter(x => x.active !== false).length <= 1) {
-        showToast('At least one branch must remain active');
-        return;
-      }
-      b.active = b.active === false ? true : false;
-      if (!b.active && activeBranchId === b.id) {
-        activeBranchId = 'all';
-      }
-      persistAll(`${b.active ? 'Activated' : 'Deactivated'} branch ${b.name}`);
-      renderHeaderBranchSwitcher();
-      renderCurrentRoleView();
+      showToast('Branch activation changes are not connected to the server yet. No changes were made.');
     }
 
     async function adminAddLearner(e) {
