@@ -106,6 +106,45 @@ CREATE TABLE IF NOT EXISTS audit_logs (
   created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 
+-- Authentication sessions are stored as hashes only; raw session tokens stay in HttpOnly cookies.
+CREATE TABLE IF NOT EXISTS sessions (
+  id TEXT PRIMARY KEY,
+  user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  token_hash TEXT NOT NULL UNIQUE,
+  expires_at TEXT NOT NULL,
+  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+-- Durable, versioned offline-first records used by the sync API.
+CREATE TABLE IF NOT EXISTS app_records (
+  entity_type TEXT NOT NULL,
+  record_id TEXT NOT NULL,
+  branch_id TEXT REFERENCES branches(id),
+  data_json TEXT NOT NULL DEFAULT '{}',
+  revision INTEGER NOT NULL DEFAULT 1,
+  updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_by TEXT REFERENCES users(id),
+  deleted_at TEXT,
+  PRIMARY KEY (entity_type, record_id)
+);
+
+CREATE TABLE IF NOT EXISTS app_record_versions (
+  id TEXT PRIMARY KEY,
+  op_id TEXT NOT NULL UNIQUE,
+  entity_type TEXT NOT NULL,
+  record_id TEXT NOT NULL,
+  branch_id TEXT REFERENCES branches(id),
+  action TEXT NOT NULL CHECK(action IN ('upsert','delete')),
+  payload_json TEXT,
+  client_updated_at TEXT,
+  server_received_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  user_id TEXT REFERENCES users(id)
+);
+
+CREATE INDEX IF NOT EXISTS idx_sessions_user_expiry ON sessions(user_id, expires_at);
+CREATE INDEX IF NOT EXISTS idx_app_records_branch_updated ON app_records(branch_id, updated_at);
+CREATE INDEX IF NOT EXISTS idx_app_record_versions_record ON app_record_versions(entity_type, record_id, server_received_at);
+
 CREATE INDEX IF NOT EXISTS idx_learners_branch ON learners(branch_id);
 CREATE INDEX IF NOT EXISTS idx_staff_branch ON staff(branch_id);
 CREATE INDEX IF NOT EXISTS idx_attendance_branch_date ON attendance(branch_id, attendance_date);
