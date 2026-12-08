@@ -3118,22 +3118,15 @@
 
       try {
         const draft = { name, shortCode, address1, address2, phone, email, nextReceiptNo, active: true };
-        let savedBranch;
         if (editingBranchId) {
-          const existing = branches.find(branch => branch.id === editingBranchId);
-          if (!existing) throw new Error('The branch could not be found. No changes were made.');
-          await TinyToesAPI.updateBranch(editingBranchId, {
-            name, address: [address1, address2].filter(Boolean).join(', '), phone, email
-          });
-          savedBranch = { ...existing, name, shortCode, address1, address2, phone, email, nextReceiptNo };
-          branches = branches.map(branch => branch.id === editingBranchId ? savedBranch : branch);
-        } else {
-          savedBranch = await saveBranchToServer(draft);
-          savedBranch.shortCode = shortCode;
-          savedBranch.nextReceiptNo = nextReceiptNo;
-          branches.push(savedBranch);
+          showToast('Branch editing is not connected to the server yet. No changes were made.');
+          return;
         }
-        persistAll(`${editingBranchId ? 'Updated' : 'Added'} branch ${name} (${shortCode})`, {
+        const savedBranch = await saveBranchToServer(draft);
+        savedBranch.shortCode = shortCode;
+        savedBranch.nextReceiptNo = nextReceiptNo;
+        branches.push(savedBranch);
+        persistAll(`Added branch ${name} (${shortCode})`, {
           branchId: savedBranch.id, type: 'admin_post',
           title: `New Branch Added: ${name} (${shortCode})`,
           message: `${currentUser.name} added ${name} starting at Receipt #${nextReceiptNo}.`,
@@ -3141,7 +3134,7 @@
         });
         editingBranchId = '';
         e.target.reset();
-        showToast(`${name} ${savedBranch ? 'saved to the server' : 'updated'}`);
+        showToast(`${name} saved to the server`);
         renderHeaderBranchSwitcher();
         renderCurrentRoleView();
       } catch (error) {
@@ -3149,20 +3142,10 @@
       }
     }
 
-    async function adminToggleBranchActive(branchId) {
+    function adminToggleBranchActive(branchId) {
       const branch = branches.find(item => item.id === branchId);
       if (!branch) return;
-      const nextActive = branch.active === false;
-      try {
-        await TinyToesAPI.updateBranch(branchId, { status: nextActive ? 'active' : 'inactive' });
-        branch.active = nextActive;
-        persistAll(`Set branch ${branch.name} ${nextActive ? 'active' : 'inactive'}`);
-        renderHeaderBranchSwitcher();
-        renderCurrentRoleView();
-        showToast(`${branch.name} is now ${nextActive ? 'active' : 'inactive'}`);
-      } catch (error) {
-        showToast('Branch status was not changed: ' + (error.message || 'Server error'));
-      }
+      showToast('Branch activation changes are not connected to the server yet. No changes were made.');
     }
 
     async function adminAddLearner(e) {
