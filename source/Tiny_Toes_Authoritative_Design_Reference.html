@@ -3452,19 +3452,28 @@
       `;
     }
 
-    function setLearnerAttendance(learnerId, status) {
-      const today = getTodayISO();
-      const now = new Date().toTimeString().slice(0, 5);
+    async function setLearnerAttendance(learnerId, status) {
+      const today = getTodayISO(), now = new Date().toTimeString().slice(0, 5);
       const lrn = state.learners.find(l => l.id === learnerId);
+      if (!lrn) { showToast('Learner record is unavailable'); return; }
       let rec = state.attendance.find(a => a.date === today && a.learnerId === learnerId);
       if (!rec) {
-        rec = { id: 'att-' + Date.now(), branchId: lrn ? lrn.branchId : getOperationalBranch().id, date: today, learnerId, status, timeIn: '', timeOut: '', markedBy: currentUser.name };
+        rec = { id: 'att-' + learnerId + '-' + today, branchId: lrn.branchId, date: today, learnerId, status, timeIn: '', timeOut: '', markedBy: currentUser.name };
         state.attendance.push(rec);
       }
+      const previous = { status: rec.status, timeIn: rec.timeIn };
       rec.status = status;
       rec.timeIn = (status === 'Present' || status === 'Late') ? (rec.timeIn || now) : '';
-      persistAll(`Marked ${lrn ? lrn.name : learnerId} ${status}`);
-      renderCurrentRoleView();
+      try {
+        const sync = await queueWorkspaceRecord('attendance', { ...rec, status: String(status).toLowerCase() });
+        persistAll('Marked ' + lrn.name + ' ' + status);
+        showToast(sync.synced ? 'Attendance saved to the server' : 'Attendance saved; waiting to sync');
+        renderCurrentRoleView();
+      } catch (error) {
+        rec.status = previous.status; rec.timeIn = previous.timeIn;
+        showToast('Attendance was not saved: ' + (error.message || ''));
+        renderCurrentRoleView();
+      }
     }
 
     async function markAllTeacherPresent() {
