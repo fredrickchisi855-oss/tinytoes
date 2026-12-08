@@ -164,6 +164,7 @@
       user = await loginOffline(username, password);
     }
     try { localStorage.setItem('tinytoesLastAccount', String(username).trim().toLowerCase()); localStorage.removeItem('tinytoesSignedOutLocally'); } catch (storageError) {}
+    try { sessionStorage.removeItem('tinytoesSignedOut'); } catch (storageError) {}
     return user;
   }
   async function restoreOfflineSession() {
