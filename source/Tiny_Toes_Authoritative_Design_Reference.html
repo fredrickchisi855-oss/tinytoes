@@ -2921,6 +2921,13 @@
                 ${branches.filter(b => b.active !== false).map(b => `<option value="${esc(b.id)}">${esc(b.name)}</option>`).join('')}
               </select>
             </div>
+            <div>
+              <label class="label">Link Parent to Learner (Parent accounts only)</label>
+              <select id="admULearner" class="select">
+                <option value="">Select learner when creating a Parent account</option>
+                ${(state.learners || []).filter(l => l.active !== false).map(l => `<option value="${esc(l.id)}">${esc(l.name)} • ${esc(getBranchById(l.branchId)?.name || 'Branch')}</option>`).join('')}
+              </select>
+            </div>
             <p class="muted">Accounts use a username and password. Passwords are never displayed in the staff list.</p>
             <div>
               <label class="label">Title</label>
@@ -3101,12 +3108,24 @@
         return;
       }
       const apiRole = role === 'Admin' ? 'administrator' : role.toLowerCase();
+      const linkedLearnerId = role === 'Parent' ? document.getElementById('admULearner').value : '';
+      const linkedLearner = linkedLearnerId ? (state.learners || []).find(l => l.id === linkedLearnerId) : null;
+      if (role === 'Parent' && !linkedLearner) {
+        showToast('Select the learner linked to this parent account.');
+        return;
+      }
+      const effectiveBranchId = role === 'Parent' ? linkedLearner.branchId : branchId;
+      if (role === 'Parent' && (!effectiveBranchId || effectiveBranchId === 'all')) {
+        showToast('The selected learner must have an assigned branch.');
+        return;
+      }
       const payload = {
         full_name: name,
         username,
         password,
         role: apiRole,
-        branch_id: branchId === 'all' ? null : branchId
+        branch_id: effectiveBranchId === 'all' ? null : effectiveBranchId,
+        ...(role === 'Parent' ? { learner_id: linkedLearnerId } : {})
       };
       try {
         const result = await TinyToesAPI.createUser(payload);
