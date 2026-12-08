@@ -1637,8 +1637,12 @@
       if (!record || !record.id || !record.branchId || record.branchId === 'all') throw new Error('A valid server branch and record ID are required before saving.');
       await TinyToesAPI.enqueue(entityType, record.id, action, record.branchId, record);
       if (navigator.onLine) {
-        const result = await TinyToesAPI.flushQueue();
-        return { synced: result.pending === 0, pending: result.pending };
+        try {
+          const result = await TinyToesAPI.flushQueue();
+          return { synced: result.pending === 0, pending: result.pending };
+        } catch (error) {
+          return { synced: false, pending: (await TinyToesAPI.pending()).length, error };
+        }
       }
       return { synced: false, pending: (await TinyToesAPI.pending()).length };
     }
@@ -3245,35 +3249,29 @@
       }
     }
 
-    function adminDecideVoid(receiptId, approve) {
+    async function adminDecideVoid(receiptId, approve) {
       const rec = state.receipts.find(r => r.id === receiptId);
       if (!rec) return;
-      if (approve) {
-        rec.status = 'Voided';
-        persistAll(`Approved VOID for Receipt No. ${rec.receiptNo}`, {
-          branchId: rec.branchId,
-          type: 'admin_post',
-          title: `Void Approved: Receipt No. ${formatReceiptNo(rec.receiptNo)}`,
-          message: `Admin approved void for ${rec.receivedFrom} (${centsToUSD(rec.totalCents)}).`,
-          targetRoles: ['Admin', 'Cashier', 'Accountant']
+      const previous = { status: rec.status, voidReason: rec.voidReason };
+      if (approve) { rec.status = 'Voided'; }
+      else { rec.status = 'Valid'; rec.voidReason = ''; }
+      try {
+        const sync = await queueWorkspaceRecord('receipt', rec);
+        persistAll((approve ? 'Approved VOID for Receipt No. ' : 'Rejected void for Receipt No. ') + rec.receiptNo, {
+          branchId: rec.branchId, type: 'admin_post',
+          title: (approve ? 'Void Approved: Receipt No. ' : 'Void Rejected: Receipt No. ') + formatReceiptNo(rec.receiptNo),
+          message: approve ? 'Admin approved void for ' + rec.receivedFrom + ' (' + centsToUSD(rec.totalCents) + ').' : 'Admin kept Receipt No. ' + formatReceiptNo(rec.receiptNo) + ' valid.',
+          targetRoles: approve ? ['Admin', 'Cashier', 'Accountant'] : ['Admin', 'Cashier']
         });
-        showToast(`Voided Receipt No. ${rec.receiptNo}`);
-      } else {
-        rec.status = 'Valid';
-        rec.voidReason = '';
-        persistAll(`Rejected void for Receipt No. ${rec.receiptNo}`, {
-          branchId: rec.branchId,
-          type: 'admin_post',
-          title: `Void Rejected: Receipt No. ${formatReceiptNo(rec.receiptNo)}`,
-          message: `Admin kept Receipt No. ${formatReceiptNo(rec.receiptNo)} valid.`,
-          targetRoles: ['Admin', 'Cashier']
-        });
-        showToast('Void request rejected');
+        showToast(sync.synced ? (approve ? 'Receipt void saved to server' : 'Void rejection saved to server') : 'Decision saved; waiting to sync');
+        renderCurrentRoleView();
+      } catch (error) {
+        rec.status = previous.status; rec.voidReason = previous.voidReason;
+        showToast('Void decision was not saved: ' + (error.message || ''));
       }
-      renderCurrentRoleView();
     }
 
-    // =========================================================================
+        // =========================================================================
     // 7. TEACHER DASHBOARD
     // =========================================================================
     function getTeacherLearners() {
