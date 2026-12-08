@@ -1413,29 +1413,39 @@
       try {
         const raw = SafeStorage.getItem(BRANCHES_KEY);
         if (!raw) {
-          const def = buildDefaultBranches();
-          SafeStorage.setItem(BRANCHES_KEY, JSON.stringify(def));
-          return def;
+          SafeStorage.setItem(BRANCHES_KEY, JSON.stringify([]));
+          return [];
         }
         const parsed = JSON.parse(raw);
-        return Array.isArray(parsed) && parsed.length > 0 ? parsed : buildDefaultBranches();
+        return Array.isArray(parsed) ? parsed : [];
       } catch (e) {
-        return buildDefaultBranches();
+        // Do not silently recreate sample campuses or overwrite stored branch data.
+        return [];
       }
     }
 
     function loadStateSafe() {
+      const cleanInitialState = () => {
+        const initial = buildDefaultState();
+        // The old design reference contained fictional demonstration accounts and records.
+        // A fresh installation must start empty and load real records after authenticated sync.
+        ['users', 'learners', 'receipts', 'attendance', 'careLogs', 'notices',
+         'expenses', 'notifications', 'auditLogs'].forEach(key => { initial[key] = []; });
+        return initial;
+      };
       try {
         const raw = SafeStorage.getItem(STORE_KEY);
         if (!raw) {
-          const def = buildDefaultState();
-          SafeStorage.setItem(STORE_KEY, JSON.stringify(def));
-          return def;
+          const initial = cleanInitialState();
+          SafeStorage.setItem(STORE_KEY, JSON.stringify(initial));
+          return initial;
         }
         const parsed = JSON.parse(raw);
-        return { ...buildDefaultState(), ...parsed };
+        // Preserve every existing locally stored collection; only supply missing schema defaults.
+        return { ...cleanInitialState(), ...parsed };
       } catch (e) {
-        return buildDefaultState();
+        // Keep the app empty rather than restoring fictional demo users or transactions.
+        return cleanInitialState();
       }
     }
 
