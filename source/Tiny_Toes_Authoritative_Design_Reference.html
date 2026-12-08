@@ -860,9 +860,7 @@
       <div class="sub-card stack-2" style="padding:8px 11px;">
         <div class="flex-between">
           <span style="font-size:11.5px;font-weight:700;color:#334155;">Sync Mode</span>
-          <button type="button" id="loginNetBtn" onclick="toggleOnlineMode()" class="btn btn-xs btn-plum-soft">
-            ● Online (Local + Cloud Ready)
-          </button>
+          <span id="loginNetBtn" class="badge badge-sky">Checking connection…</span>
         </div>
         <div id="storageModeBanner" style="font-size:10.5px;color:var(--muted);">
           Storage: Checking local persistence...
@@ -1662,24 +1660,17 @@
     }
 
     function toggleOnlineMode() {
-      state.isOnline = !state.isOnline;
-      if (state.isOnline && state.pendingSyncQueue.length > 0) {
-        const syncedCount = state.pendingSyncQueue.length;
-        state.pendingSyncQueue = [];
-        persistAll(`Synced ${syncedCount} queued offline record(s)`);
-        showToast(`Online • Synced ${syncedCount} queued item(s)`);
-      } else {
-        persistAll(state.isOnline ? 'Switched device to Online mode' : 'Switched device to Offline mode');
-        showToast(state.isOnline ? 'Device is Online' : 'Device is Offline — changes queued locally');
-      }
+      state.isOnline = !!(navigator && navigator.onLine);
+      updateSyncAndStorageUI();
+      showToast(state.isOnline ? 'Internet connection detected. Sync status is not yet confirmed.' : 'Offline. Local changes must be retained until sync is integrated.');
     }
-
     function updateSyncAndStorageUI() {
       const qLen = state.pendingSyncQueue.length;
+      state.isOnline = typeof navigator !== 'undefined' ? !!navigator.onLine : false;
       const loginNetBtn = document.getElementById('loginNetBtn');
       if (loginNetBtn) {
         loginNetBtn.textContent = state.isOnline
-          ? '● Online (Local + Cloud Ready)'
+          ? '● Online (not yet synced)'
           : `● Offline Mode (${qLen} queued)`;
       }
 
@@ -1695,7 +1686,7 @@
       if (dot && lbl) {
         dot.className = 'sync-dot ' + (state.isOnline ? 'online' : 'offline');
         if (state.isOnline) {
-          lbl.textContent = 'Online';
+          lbl.textContent = 'Online • Sync unverified';
         } else {
           lbl.textContent = qLen > 0 ? `Offline (${qLen})` : 'Offline';
         }
@@ -2122,6 +2113,7 @@
         if (!window.TinyToesAPI) throw new Error('Secure sign-in is not available. Refresh and try again.');
         const user = await TinyToesAPI.login(username, password);
         if (!user) throw new Error('The server did not return a valid account.');
+        sessionStorage.removeItem('tinytoesSignedOut');
         document.getElementById('loginPassword').value = '';
         startSession(user);
       } catch (error) {
@@ -2134,6 +2126,7 @@
 
     async function restoreAccountSession() {
       renderLoginScreen();
+      if (sessionStorage.getItem('tinytoesSignedOut') === '1') return;
       if (!window.TinyToesAPI || !TinyToesAPI.isOnline()) return;
       try {
         const user = await TinyToesAPI.me();
@@ -2180,6 +2173,7 @@
     }
 
     function startSession(user, chosenBranch = '') {
+      if (!user || !ROLE_TABS[user.role]) throw new Error('This account role does not have an integrated workspace. Sign-in was stopped.');
       currentUser = user;
       if (chosenBranch) {
         activeBranchId = chosenBranch;
@@ -2210,7 +2204,6 @@
 
       teacherClassFilter = 'All';
       const tabs = ROLE_TABS[user.role];
-      if (!tabs) { currentUser = null; throw new Error('This account role does not have an integrated workspace.'); }
       currentTab = tabs[0].id;
       renderBottomNav();
       renderCurrentRoleView();
@@ -2221,6 +2214,7 @@
 
     async function logoutUser() {
       try { if (window.TinyToesAPI && TinyToesAPI.isOnline()) await TinyToesAPI.logout(); } catch (error) { showToast('Could not confirm sign-out with the server'); return; }
+      sessionStorage.setItem('tinytoesSignedOut', '1');
       currentUser = null;
       activeBranchId = 'all';
       currentTab = '';
