@@ -2196,6 +2196,7 @@
       }
     }
 
+    // Restore the server session first; use the device-bound cache only when the network transport is unavailable.
     async function restoreAccountSession() {
       renderLoginScreen();
       if (sessionStorage.getItem('tinytoesSignedOut') === '1') return;
