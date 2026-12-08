@@ -3121,22 +3121,30 @@
       try {
         const draft = { name, shortCode, address1, address2, phone, email, nextReceiptNo, active: true };
         if (editingBranchId) {
-          showToast('Branch editing is not connected to the server yet. No changes were made.');
-          return;
+          const existing = branches.find(item => item.id === editingBranchId);
+          if (!existing) throw new Error('The selected branch is no longer available. Refresh the workspace.');
+          if (!navigator.onLine) throw new Error('Branch edits require an internet connection. No changes were made.');
+          await TinyToesAPI.updateBranch(editingBranchId, {
+            name, address: [address1, address2].filter(Boolean).join(', '), phone, email
+          });
+          Object.assign(existing, { name, shortCode, address1, address2, phone, email, nextReceiptNo });
+          persistAll(`Updated branch details for ${name}`);
+          showToast(`${name} updated on the server. Receipt number settings remain on this device.`);
+        } else {
+          const savedBranch = await saveBranchToServer(draft);
+          savedBranch.shortCode = shortCode;
+          savedBranch.nextReceiptNo = nextReceiptNo;
+          branches.push(savedBranch);
+          persistAll(`Added branch ${name} (${shortCode})`, {
+            branchId: savedBranch.id, type: 'admin_post',
+            title: `New Branch Added: ${name} (${shortCode})`,
+            message: `${currentUser.name} added ${name} starting at Receipt #${nextReceiptNo}.`,
+            targetRoles: ['Admin', 'Cashier', 'Accountant', 'Teacher']
+          });
+          showToast(`${name} saved to the server`);
         }
-        const savedBranch = await saveBranchToServer(draft);
-        savedBranch.shortCode = shortCode;
-        savedBranch.nextReceiptNo = nextReceiptNo;
-        branches.push(savedBranch);
-        persistAll(`Added branch ${name} (${shortCode})`, {
-          branchId: savedBranch.id, type: 'admin_post',
-          title: `New Branch Added: ${name} (${shortCode})`,
-          message: `${currentUser.name} added ${name} starting at Receipt #${nextReceiptNo}.`,
-          targetRoles: ['Admin', 'Cashier', 'Accountant', 'Teacher']
-        });
         editingBranchId = '';
         e.target.reset();
-        showToast(`${name} saved to the server`);
         renderHeaderBranchSwitcher();
         renderCurrentRoleView();
       } catch (error) {
@@ -3144,10 +3152,21 @@
       }
     }
 
-    function adminToggleBranchActive(branchId) {
+    async function adminToggleBranchActive(branchId) {
       const branch = branches.find(item => item.id === branchId);
       if (!branch) return;
-      showToast('Branch activation changes are not connected to the server yet. No changes were made.');
+      if (!navigator.onLine) { showToast('Branch activation requires an internet connection. No changes were made.'); return; }
+      const nextActive = branch.active === false;
+      try {
+        await TinyToesAPI.updateBranch(branchId, { status: nextActive ? 'active' : 'inactive' });
+        branch.active = nextActive;
+        persistAll(`${nextActive ? 'Activated' : 'Deactivated'} branch ${branch.name}`);
+        renderHeaderBranchSwitcher();
+        renderCurrentRoleView();
+        showToast(`${branch.name} is now ${nextActive ? 'active' : 'inactive'}`);
+      } catch (error) {
+        showToast('Branch status was not changed: ' + (error.message || 'Server error'));
+      }
     }
 
     async function adminAddLearner(e) {

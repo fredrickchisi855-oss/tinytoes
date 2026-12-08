@@ -306,6 +306,7 @@
 
   async function branches() { const r = await request('/api/branches'); return Array.isArray(r.branches) ? r.branches : []; }
   async function createBranch(data) { return request('/api/branches', { method: 'POST', body: data }); }
+  async function updateBranch(branchId, data) { return request('/api/branches/' + encodeURIComponent(branchId), { method: 'PATCH', body: data }); }
   async function learners() { const r = await request('/api/learners'); return Array.isArray(r.learners) ? r.learners : []; }
   async function createLearner(data) { return request('/api/learners', { method: 'POST', body: data }); }
   async function users() {
@@ -396,7 +397,7 @@
 
   window.TinyToesAPI = Object.freeze({
     API_BASE, request, login, me, logout, restoreOfflineSession, clearLastAccount,
-    branches, createBranch, mapBranch, learners, createLearner, users, cachedUsers, createUser, updateUser,
+    branches, createBranch, updateBranch, mapBranch, learners, createLearner, users, cachedUsers, createUser, updateUser,
     attendance, saveAttendance, workspaceSnapshot, enqueue, pending, flushQueue, pull, syncDown, cachedRecords,
     isOnline: () => navigator.onLine
   });
