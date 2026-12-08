@@ -6,6 +6,8 @@
   <meta name="theme-color" content="#3c1b4c" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <link rel="icon" type="image/svg+xml" href="./tinytoes-icon.svg" />
   <title>Tiny Toes Daycare &amp; Pre-School Management System</title>
   <style>
     /* =========================================================================
@@ -4501,6 +4503,11 @@
       restoreAccountSession();
       updateSyncAndStorageUI();
     });
+  </script>
+  <script>
+    if ("serviceWorker" in navigator && location.protocol === "https:") {
+      window.addEventListener("load", () => navigator.serviceWorker.register("./sw.js").catch(() => {}));
+    }
   </script>
 </body>
 </html>
