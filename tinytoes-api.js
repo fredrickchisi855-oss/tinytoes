@@ -153,16 +153,29 @@
 
 
   async function login(username, password) {
+    let user;
     try {
       const result = await request('/api/login', { method: 'POST', body: { username, password } });
-      const user = toUiUser(result.user);
+      user = toUiUser(result.user);
       try { await rememberOfflineLogin(username, password, user); }
       catch (cacheError) { /* Online authentication remains usable if local secure storage is unavailable. */ }
-      return user;
     } catch (error) {
       if (error && error.status) throw error;
-      return loginOffline(username, password);
+      user = await loginOffline(username, password);
     }
+    try { localStorage.setItem('tinytoesLastAccount', String(username).trim().toLowerCase()); } catch (storageError) {}
+    return user;
+  }
+  async function restoreOfflineSession() {
+    let username = '';
+    try { username = localStorage.getItem('tinytoesLastAccount') || ''; } catch (storageError) {}
+    if (!username) return null;
+    const cached = await privateCacheGet('auth:' + username);
+    if (!cached || !cached.user || cached.expires_at < Date.now() || cached.user.active === false) return null;
+    return cached.user;
+  }
+  function clearLastAccount() {
+    try { localStorage.removeItem('tinytoesLastAccount'); } catch (storageError) {}
   }
   async function me() {
     try { const result = await request('/api/me'); return toUiUser(result.user); }
@@ -380,7 +393,7 @@
   }
 
   window.TinyToesAPI = Object.freeze({
-    API_BASE, request, login, me, logout,
+    API_BASE, request, login, me, logout, restoreOfflineSession, clearLastAccount,
     branches, createBranch, learners, createLearner, users, cachedUsers, createUser,
     attendance, saveAttendance, workspaceSnapshot, enqueue, pending, flushQueue, pull, syncDown, cachedRecords,
     isOnline: () => navigator.onLine

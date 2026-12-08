@@ -2199,12 +2199,18 @@
     async function restoreAccountSession() {
       renderLoginScreen();
       if (sessionStorage.getItem('tinytoesSignedOut') === '1') return;
-      if (!window.TinyToesAPI || !TinyToesAPI.isOnline()) return;
+      if (!window.TinyToesAPI) return;
       try {
-        const user = await TinyToesAPI.me();
-        if (user) await startSession(user);
+        if (TinyToesAPI.isOnline()) {
+          const user = await TinyToesAPI.me();
+          if (user) { await startSession(user); return; }
+          // A server-confirmed signed-out session must not be replaced by an offline cached identity.
+          return;
+        }
+        const offlineUser = await TinyToesAPI.restoreOfflineSession();
+        if (offlineUser) await startSession(offlineUser);
       } catch (error) {
-        showLoginError('Could not verify your saved session. Connect to the internet and sign in again.');
+        showLoginError('Could not restore this session. Connect and sign in again; saved offline records remain on this device.');
       }
     }
     function renderHeaderBranchSwitcher() {
@@ -2319,6 +2325,7 @@
     async function logoutUser() {
       try { if (window.TinyToesAPI && TinyToesAPI.isOnline()) await TinyToesAPI.logout(); } catch (error) { showToast('Could not confirm sign-out with the server'); return; }
       sessionStorage.setItem('tinytoesSignedOut', '1');
+      if (window.TinyToesAPI) TinyToesAPI.clearLastAccount();
       currentUser = null;
       activeBranchId = 'all';
       currentTab = '';
