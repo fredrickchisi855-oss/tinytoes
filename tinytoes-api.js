@@ -224,7 +224,11 @@
     if (!user) throw new Error('A verified account is required to load school data.');
     const [branchRows, learnerRows] = await Promise.all([branches(), learners()]);
     const branchList = branchRows.map(mapBranch).filter(b => b.active);
-    const learnerList = learnerRows.map(mapLearner);
+    // Parent accounts must never receive another learner's profile in the UI snapshot.
+    const mappedLearners = learnerRows.map(mapLearner);
+    const learnerList = user.role === 'Parent'
+      ? mappedLearners.filter(learner => learner.id === user.learnerId)
+      : mappedLearners;
     const sync = await syncDown(user.branchId && user.branchId !== 'all' ? user.branchId : null);
     const records = await cachedRecords(null, user.branchId && user.branchId !== 'all' ? user.branchId : null);
     const live = records.filter(record => !record.deleted_at);
