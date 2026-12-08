@@ -1632,6 +1632,17 @@
       }).join('');
     }
 
+    async function queueWorkspaceRecord(entityType, record, action = 'upsert') {
+      if (!window.TinyToesAPI) throw new Error('Secure data service is unavailable.');
+      if (!record || !record.id || !record.branchId || record.branchId === 'all') throw new Error('A valid server branch and record ID are required before saving.');
+      await TinyToesAPI.enqueue(entityType, record.id, action, record.branchId, record);
+      if (navigator.onLine) {
+        const result = await TinyToesAPI.flushQueue();
+        return { synced: result.pending === 0, pending: result.pending };
+      }
+      return { synced: false, pending: (await TinyToesAPI.pending()).length };
+    }
+
     async function saveLearnerToServerOrQueue(learner) {
       const payload = {
         name: learner.name, group: learner.group, guardian: learner.guardian,
@@ -3455,73 +3466,53 @@
       renderCurrentRoleView();
     }
 
-    function markAllTeacherPresent() {
-      const today = getTodayISO();
-      const now = new Date().toTimeString().slice(0, 5);
+    async function markAllTeacherPresent() {
+      const today = getTodayISO(), now = new Date().toTimeString().slice(0, 5), changed = [];
       getTeacherLearners().forEach(l => {
         let rec = state.attendance.find(a => a.date === today && a.learnerId === l.id);
-        if (!rec) {
-          state.attendance.push({ id: 'att-' + Date.now() + Math.random(), branchId: l.branchId, date: today, learnerId: l.id, status: 'Present', timeIn: now, timeOut: '', markedBy: currentUser.name });
-        } else if (rec.status === 'Unmarked') {
-          rec.status = 'Present';
-          rec.timeIn = now;
-        }
+        if (!rec) { rec = { id: 'att-' + l.id + '-' + today, branchId: l.branchId, date: today, learnerId: l.id, status: 'Present', timeIn: now, timeOut: '', markedBy: currentUser.name }; state.attendance.push(rec); changed.push(rec); }
+        else if (rec.status === 'Unmarked') { rec.status = 'Present'; rec.timeIn = now; changed.push(rec); }
       });
-      persistAll(`Marked ${teacherClassFilter} class present`);
-      showToast('Marked class present');
-      renderCurrentRoleView();
+      try {
+        const results = await Promise.all(changed.map(rec => queueWorkspaceRecord('attendance', { ...rec, status: String(rec.status).toLowerCase() })));
+        persistAll('Marked ' + teacherClassFilter + ' class present');
+        const pending = results.filter(x => !x.synced).length;
+        showToast(pending ? 'Attendance saved; ' + pending + ' item(s) waiting to sync' : 'Attendance saved to the server');
+        renderCurrentRoleView();
+      } catch (error) { showToast('Attendance saved locally, but sync failed: ' + (error.message || '')); }
     }
 
-    function saveCareEntry(e) {
+        async function saveCareEntry(e) {
       e.preventDefault();
-      const learnerId = document.getElementById('careLrn').value;
-      const meals = document.getElementById('careMeal').value.trim();
-      const nap = document.getElementById('careNap').value.trim();
-      const note = document.getElementById('careNote').value.trim();
+      const learnerId = document.getElementById('careLrn').value, meals = document.getElementById('careMeal').value.trim(), nap = document.getElementById('careNap').value.trim(), note = document.getElementById('careNote').value.trim();
       const lrn = state.learners.find(l => l.id === learnerId);
-      state.careLogs.unshift({
-        id: 'care-' + Date.now(),
-        branchId: lrn ? lrn.branchId : getOperationalBranch().id,
-        date: getTodayISO(),
-        learnerId,
-        meals,
-        nap,
-        mood: 'Happy',
-        note,
-        loggedBy: currentUser.name
-      });
-      persistAll(`Logged care note for ${lrn ? lrn.name : learnerId}`);
-      showToast('Care log saved');
-      renderCurrentRoleView();
+      if (!lrn) { showToast('Select a valid learner'); return; }
+      const rec = { id: 'care-' + (crypto.randomUUID ? crypto.randomUUID() : Date.now()), branchId: lrn.branchId, date: getTodayISO(), learnerId, meals, nap, mood: 'Happy', note, loggedBy: currentUser.name };
+      try {
+        const sync = await queueWorkspaceRecord('care_log', rec);
+        state.careLogs.unshift(rec); persistAll('Logged care note for ' + lrn.name);
+        showToast(sync.synced ? 'Care log saved to the server' : 'Care log saved; waiting to sync');
+        e.target.reset(); renderCurrentRoleView();
+      } catch (error) { showToast('Care log was not confirmed: ' + (error.message || '')); }
     }
 
-    function postAnnouncement(e) {
+        async function postAnnouncement(e) {
       e.preventDefault();
-      const targetGroup = document.getElementById('annGroup').value;
-      const title = document.getElementById('annTitle').value.trim();
-      const body = document.getElementById('annBody').value.trim();
-      const brId = activeBranchId === 'all' ? 'all' : getOperationalBranch().id;
-      state.notices.unshift({
-        id: 'not-' + Date.now(),
-        branchId: brId,
-        date: getTodayISO(),
-        targetGroup,
-        title,
-        body,
-        author: `${currentUser.name} (${currentUser.role})`
-      });
-      persistAll(`Posted notice: ${title}`, {
-        branchId: brId,
-        type: 'posting',
-        title: `Teacher Notice: ${title}`,
-        message: `${currentUser.name} posted an announcement for ${targetGroup}.`,
-        targetRoles: ['Admin', 'Teacher', 'Parent']
-      });
-      showToast('Notice posted');
-      renderCurrentRoleView();
+      const targetGroup = document.getElementById('annGroup').value, title = document.getElementById('annTitle').value.trim(), body = document.getElementById('annBody').value.trim();
+      const brId = activeBranchId === 'all' ? (currentUser.branchId || '') : getOperationalBranch().id;
+      if (!brId || brId === 'all') { showToast('Select a specific branch before posting an announcement'); return; }
+      if (!title || !body) { showToast('Enter an announcement title and message'); return; }
+      const notice = { id: 'not-' + (crypto.randomUUID ? crypto.randomUUID() : Date.now()), branchId: brId, date: getTodayISO(), targetGroup, title, body, author: currentUser.name + ' (' + currentUser.role + ')' };
+      try {
+        const sync = await queueWorkspaceRecord('notice', notice);
+        state.notices.unshift(notice);
+        persistAll('Posted notice: ' + title, { branchId: brId, type: 'posting', title: 'Teacher Notice: ' + title, message: currentUser.name + ' posted an announcement for ' + targetGroup + '.', targetRoles: ['Admin', 'Teacher', 'Parent'] });
+        showToast(sync.synced ? 'Notice saved to the server' : 'Notice saved; waiting to sync');
+        e.target.reset(); renderCurrentRoleView();
+      } catch (error) { showToast('Notice was not confirmed: ' + (error.message || '')); }
     }
 
-    // =========================================================================
+        // =========================================================================
     // 8. CASHIER / BURSAR DASHBOARD (SPLIT & SINGLE CATEGORY RECEIPTS)
     // =========================================================================
     function computeDraftSplitTotals() {
@@ -3922,66 +3913,29 @@
       });
     }
 
-    function saveCashierReceipt(e) {
+    async function saveCashierReceipt(e) {
       e.preventDefault();
       const opBranch = getOperationalBranch();
+      if (!opBranch || !opBranch.id || opBranch.id === 'all') { showToast('Select a valid branch before issuing a receipt'); return; }
       const recNo = formatReceiptNo(cashierDraft.receiptNo);
-      const exists = state.receipts.some(r => (r.branchId || 'br-stoneridge') === opBranch.id && formatReceiptNo(r.receiptNo) === recNo);
-      if (exists) {
-        showToast(`Receipt No. ${recNo} already used at ${opBranch.shortCode}`);
-        return;
-      }
-
-      const { d, c, splitDollars, totalCents } = computeDraftSplitTotals();
-      if (totalCents <= 0) {
-        showToast('Enter an amount above $0.00');
-        return;
-      }
-
+      if (state.receipts.some(r => r.branchId === opBranch.id && formatReceiptNo(r.receiptNo) === recNo)) { showToast('Receipt No. ' + recNo + ' already used at ' + opBranch.shortCode); return; }
+      const totals = computeDraftSplitTotals(), d = totals.d, c = totals.c, splitDollars = totals.splitDollars, totalCents = totals.totalCents;
+      if (totalCents <= 0) { showToast('Enter an amount above $0.00'); return; }
       const categorySplitCents = emptyCategoryMap();
-      Object.keys(categorySplitCents).forEach(k => {
-        categorySplitCents[k] = (Math.max(0, Math.floor(Number(splitDollars[k]) || 0))) * 100;
-      });
-
+      Object.keys(categorySplitCents).forEach(k => { categorySplitCents[k] = Math.max(0, Math.floor(Number(splitDollars[k]) || 0)) * 100; });
       const forText = cashierDraft.forText.trim() || buildAutoForTextFromSplit(splitDollars) || 'School Fees';
-
-      const rec = {
-        id: 'rec-' + Date.now(),
-        branchId: opBranch.id,
-        receiptNo: recNo,
-        date: cashierDraft.date || getTodayISO(),
-        learnerId: cashierDraft.learnerId || '',
-        receivedFrom: cashierDraft.receivedFrom.trim(),
-        dollars: d,
-        cents: c,
-        totalCents,
-        categorySplitCents,
-        forText,
-        paymentMethod: cashierDraft.paymentMethod || 'Cash',
-        signature: cashierDraft.signature.trim(),
-        issuedBy: currentUser.name,
-        sumWords: cashierDraft.sumWords.trim() || buildAmountWords(d, c),
-        status: 'Valid',
-        voidReason: ''
-      };
-
-      state.receipts.push(rec);
-      opBranch.nextReceiptNo = formatReceiptNo(Math.max(parseReceiptNum(opBranch.nextReceiptNo), parseReceiptNum(recNo) + 1));
-
-      persistAll(`Issued ${opBranch.shortCode} Receipt No. ${recNo} (${centsToUSD(totalCents)})`, {
-        branchId: opBranch.id,
-        type: 'receipt',
-        title: `New Receipt No. ${recNo} (${centsToUSD(totalCents)}) • ${opBranch.shortCode}`,
-        message: `${currentUser.name} received ${centsToUSD(totalCents)} from ${rec.receivedFrom} (${rec.paymentMethod}) for ${forText}.`,
-        targetRoles: ['Admin', 'Accountant']
-      });
-
-      showToast(`Saved Receipt No. ${recNo}`);
-      resetCashierDraft();
-      openSlipModal(rec.id);
+      const rec = { id: 'rec-' + (crypto.randomUUID ? crypto.randomUUID() : Date.now()), branchId: opBranch.id, receiptNo: recNo, date: cashierDraft.date || getTodayISO(), learnerId: cashierDraft.learnerId || '', receivedFrom: cashierDraft.receivedFrom.trim(), dollars: d, cents: c, totalCents, categorySplitCents, forText, paymentMethod: cashierDraft.paymentMethod || 'Cash', signature: cashierDraft.signature.trim(), issuedBy: currentUser.name, sumWords: cashierDraft.sumWords.trim() || buildAmountWords(d, c), status: 'Valid', voidReason: '' };
+      try {
+        const sync = await queueWorkspaceRecord('receipt', rec);
+        state.receipts.push(rec);
+        opBranch.nextReceiptNo = formatReceiptNo(Math.max(parseReceiptNum(opBranch.nextReceiptNo), parseReceiptNum(recNo) + 1));
+        persistAll('Issued ' + opBranch.shortCode + ' Receipt No. ' + recNo + ' (' + centsToUSD(totalCents) + ')', { branchId: opBranch.id, type: 'receipt', title: 'New Receipt No. ' + recNo + ' (' + centsToUSD(totalCents) + ') • ' + opBranch.shortCode, message: currentUser.name + ' received ' + centsToUSD(totalCents) + ' from ' + rec.receivedFrom + ' (' + rec.paymentMethod + ') for ' + forText + '.', targetRoles: ['Admin', 'Accountant'] });
+        showToast(sync.synced ? 'Receipt No. ' + recNo + ' saved to the server' : 'Receipt No. ' + recNo + ' saved offline; waiting to sync');
+        resetCashierDraft(); openSlipModal(rec.id);
+      } catch (error) { showToast('Receipt was not confirmed: ' + (error.message || '')); }
     }
 
-    function requestReceiptVoid(id) {
+        function requestReceiptVoid(id) {
       const rec = state.receipts.find(r => r.id === id);
       if (!rec) return;
       rec.status = 'Void Requested';
@@ -4177,40 +4131,22 @@
       `;
     }
 
-    function addExpenseEntry(e) {
+    async function addExpenseEntry(e) {
       e.preventDefault();
-      const branchId = document.getElementById('expBranch').value;
-      const category = document.getElementById('expCat').value;
-      const amountCents = Math.round((Math.max(0, parseFloat(document.getElementById('expAmt').value) || 0)) * 100);
-      const paymentMethod = document.getElementById('expMode').value;
-      const description = document.getElementById('expDesc').value.trim();
-      if (amountCents <= 0) {
-        showToast('Enter a valid amount');
-        return;
-      }
-      state.expenses.unshift({
-        id: 'exp-' + Date.now(),
-        branchId,
-        date: getTodayISO(),
-        category,
-        description,
-        amountCents,
-        paymentMethod,
-        refNo: 'PV-' + String(Math.floor(100 + Math.random() * 899)),
-        recordedBy: currentUser.name
-      });
-      persistAll(`Recorded ${category}: ${description} (${centsToUSD(amountCents)})`, {
-        branchId,
-        type: 'posting',
-        title: `Expense Logged: ${centsToUSD(amountCents)} (${getBranchById(branchId).shortCode})`,
-        message: `${currentUser.name} posted ${category} (${paymentMethod}): ${description}.`,
-        targetRoles: ['Admin', 'Accountant']
-      });
-      showToast('Expense saved');
-      renderCurrentRoleView();
+      const branchId = document.getElementById('expBranch').value, category = document.getElementById('expCat').value, amountCents = Math.round(Math.max(0, parseFloat(document.getElementById('expAmt').value) || 0) * 100), paymentMethod = document.getElementById('expMode').value, description = document.getElementById('expDesc').value.trim();
+      if (amountCents <= 0) { showToast('Enter a valid amount'); return; }
+      if (!branchId || branchId === 'all') { showToast('Select a specific branch'); return; }
+      const expense = { id: 'exp-' + (crypto.randomUUID ? crypto.randomUUID() : Date.now()), branchId, date: getTodayISO(), category, description, amountCents, paymentMethod, refNo: 'PV-' + String(Math.floor(100 + Math.random() * 899)), recordedBy: currentUser.name };
+      try {
+        const sync = await queueWorkspaceRecord('expense', expense);
+        state.expenses.unshift(expense);
+        persistAll('Recorded ' + category + ': ' + description + ' (' + centsToUSD(amountCents) + ')', { branchId, type: 'posting', title: 'Expense Logged: ' + centsToUSD(amountCents) + ' (' + getBranchById(branchId).shortCode + ')', message: currentUser.name + ' posted ' + category + ' (' + paymentMethod + '): ' + description + '.', targetRoles: ['Admin', 'Accountant'] });
+        showToast(sync.synced ? 'Expense saved to the server' : 'Expense saved; waiting to sync');
+        e.target.reset(); renderCurrentRoleView();
+      } catch (error) { showToast('Expense was not confirmed: ' + (error.message || '')); }
     }
 
-    // =========================================================================
+        // =========================================================================
     // 10. PARENT PORTAL
     // =========================================================================
     function renderParentTab(tab) {
