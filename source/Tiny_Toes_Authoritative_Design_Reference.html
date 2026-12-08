@@ -1746,10 +1746,13 @@
       const lbl = document.getElementById('hdrSyncLabel');
       if (dot && lbl) {
         dot.className = 'sync-dot ' + (state.isOnline ? 'online' : 'offline');
-        if (state.isOnline) {
-          lbl.textContent = 'Online • Sync unverified';
-        } else {
-          lbl.textContent = qLen > 0 ? `Offline (${qLen})` : 'Offline';
+        lbl.textContent = state.isOnline ? 'Online • Checking sync' : (qLen > 0 ? `Offline (${qLen} local changes)` : 'Offline');
+        if (window.TinyToesAPI) {
+          TinyToesAPI.pending().then(items => {
+            if (!dot.isConnected || !lbl.isConnected) return;
+            if (!navigator.onLine) lbl.textContent = items.length ? `Offline • ${items.length} waiting` : 'Offline • No queued records';
+            else lbl.textContent = items.length ? `Online • ${items.length} waiting to sync` : 'Online • Queue clear';
+          }).catch(() => { if (lbl.isConnected && navigator.onLine) lbl.textContent = 'Online • Sync status unavailable'; });
         }
       }
     }
@@ -4440,8 +4443,29 @@
     // =========================================================================
     // 12. INITIALIZATION
     // =========================================================================
+    let reconnectSyncRunning = false;
+    async function syncWhenConnectionReturns() {
+      if (!navigator.onLine || reconnectSyncRunning || !window.TinyToesAPI) return;
+      reconnectSyncRunning = true;
+      try {
+        const pushed = await TinyToesAPI.flushQueue();
+        if (currentUser && currentUser.branchId && currentUser.branchId !== 'all') {
+          await TinyToesAPI.syncDown(currentUser.branchId);
+        }
+        updateSyncAndStorageUI();
+        if (pushed.pending === 0) showToast('Connection restored. Saved changes are synced.');
+        else showToast(pushed.pending + ' item(s) still need attention and remain safely queued.');
+      } catch (error) {
+        updateSyncAndStorageUI();
+        showToast('Connection restored, but sync is incomplete. Your queued records were kept.');
+      } finally { reconnectSyncRunning = false; }
+    }
+    window.addEventListener('online', syncWhenConnectionReturns);
+    window.addEventListener('offline', updateSyncAndStorageUI);
+
     window.addEventListener('DOMContentLoaded', function () {
       restoreAccountSession();
+      updateSyncAndStorageUI();
     });
   </script>
 </body>
