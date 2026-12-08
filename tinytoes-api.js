@@ -156,7 +156,8 @@
     try {
       const result = await request('/api/login', { method: 'POST', body: { username, password } });
       const user = toUiUser(result.user);
-      await rememberOfflineLogin(username, password, user);
+      try { await rememberOfflineLogin(username, password, user); }
+      catch (cacheError) { /* Online authentication remains usable if local secure storage is unavailable. */ }
       return user;
     } catch (error) {
       if (error && error.status) throw error;
@@ -373,7 +374,8 @@
       expenses: byType('expense'), sync
     };
     const mergedSnapshot = await mergePendingWorkspace(snapshot);
-    await cacheWorkspace(user, mergedSnapshot);
+    try { await cacheWorkspace(user, mergedSnapshot); }
+    catch (cacheError) { /* Keep the online workspace available; offline cache will be unavailable on this device. */ }
     return mergedSnapshot;
   }
 
