@@ -2203,13 +2203,18 @@
       if (!window.TinyToesAPI) return;
       try {
         if (TinyToesAPI.isOnline()) {
-          const user = await TinyToesAPI.me();
-          if (user) { await startSession(user); return; }
-          // A server-confirmed signed-out session must not be replaced by an offline cached identity.
-          return;
+          try {
+            const user = await TinyToesAPI.me();
+            if (user) { await startSession(user); return; }
+            // A server-confirmed 401 means the server session ended; require a fresh sign-in.
+            return;
+          } catch (networkError) {
+            if (networkError && networkError.status) throw networkError;
+            // Browser "online" can be true without working internet. Fall back only on transport failures.
+          }
         }
         const offlineUser = await TinyToesAPI.restoreOfflineSession();
-        if (offlineUser) await startSession(offlineUser);
+        if (offlineUser) { await startSession(offlineUser); return; }
       } catch (error) {
         showLoginError('Could not restore this session. Connect and sign in again; saved offline records remain on this device.');
       }
