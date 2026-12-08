@@ -198,10 +198,53 @@
   }
   async function saveAttendance(data) { return request('/api/attendance', { method: 'POST', body: data }); }
 
+  function mapBranch(row) {
+    const name = String(row.name || 'Branch').trim();
+    const shortCode = name.split(/\\s+/).filter(Boolean).slice(0, 3).map(part => part[0]).join('').toUpperCase().slice(0, 4) || 'BR';
+    const address = String(row.address || '');
+    return {
+      id: row.id, name, shortCode, address1: address, address2: '',
+      phone: row.phone || '', email: row.email || '',
+      nextReceiptNo: '0001', active: row.status === 'active'
+    };
+  }
+
+  function mapLearner(row) {
+    return {
+      id: row.id, branchId: row.branch_id, name: row.full_name || '',
+      group: row.class_name || 'Unassigned', guardian: row.guardian_name || '',
+      phone: row.guardian_phone || '', dateOfBirth: row.date_of_birth || '',
+      enrollmentDate: row.enrollment_date || '', notes: row.notes || '',
+      active: row.status === 'active', termFeeCents: 0,
+      categoryFeesCents: { schoolFees: 0, uniforms: 0, registrations: 0, meals: 0, sportsFee: 0 }
+    };
+  }
+
+  async function workspaceSnapshot(user) {
+    if (!user) throw new Error('A verified account is required to load school data.');
+    const [branchRows, learnerRows] = await Promise.all([branches(), learners()]);
+    const branchList = branchRows.map(mapBranch).filter(b => b.active);
+    const learnerList = learnerRows.map(mapLearner);
+    const sync = await syncDown(user.branchId && user.branchId !== 'all' ? user.branchId : null);
+    const records = await cachedRecords(null, user.branchId && user.branchId !== 'all' ? user.branchId : null);
+    const live = records.filter(record => !record.deleted_at);
+    const byType = type => live.filter(record => record.entity_type === type).map(record => record.data);
+    return {
+      branches: branchList,
+      learners: learnerList,
+      receipts: byType('receipt'),
+      attendance: byType('attendance'),
+      careLogs: byType('care_log'),
+      notices: byType('notice'),
+      expenses: byType('expense'),
+      sync
+    };
+  }
+
   window.TinyToesAPI = Object.freeze({
     API_BASE, request, login, me, logout,
     branches, createBranch, learners, createLearner, users, createUser,
-    attendance, saveAttendance, enqueue, pending, flushQueue, pull, syncDown, cachedRecords,
+    attendance, saveAttendance, workspaceSnapshot, enqueue, pending, flushQueue, pull, syncDown, cachedRecords,
     isOnline: () => navigator.onLine
   });
   window.addEventListener('online', () => window.dispatchEvent(new CustomEvent('tinytoes:connectivity', { detail: { online: true } })));
