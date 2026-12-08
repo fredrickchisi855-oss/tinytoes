@@ -1649,8 +1649,12 @@
 
     async function saveLearnerToServerOrQueue(learner) {
       const payload = {
-        name: learner.name, group: learner.group, guardian: learner.guardian,
-        phone: learner.phone, active: learner.active !== false, notes: learner.notes || ''
+        full_name: learner.name, branch_id: learner.branchId,
+        date_of_birth: learner.dateOfBirth || null,
+        guardian_name: learner.guardian, guardian_phone: learner.phone,
+        class_name: learner.group, enrollment_date: learner.enrollmentDate || null,
+        status: learner.active === false ? 'inactive' : 'active',
+        notes: learner.notes || ''
       };
       if (navigator.onLine) {
         try {
