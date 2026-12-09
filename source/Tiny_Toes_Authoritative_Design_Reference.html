@@ -1874,6 +1874,26 @@
     }
 
     // Returns per-category { expected, collected, balance } for a branch or 'all'
+    // Receipt register helpers shared by Cashier, Accountant, Parent and exports.
+    // Void-requested receipts remain included until an authorised void is completed.
+    function getOrderedReceipts(includeVoided = false, branchScope = activeBranchId) {
+      const rows = Array.isArray(state.receipts) ? state.receipts : [];
+      return rows
+        .filter(r => (includeVoided || r.status !== 'Voided') && matchesBranch(r.branchId, branchScope))
+        .slice()
+        .sort((a, b) => {
+          const dateOrder = String(b.date || '').localeCompare(String(a.date || ''));
+          if (dateOrder) return dateOrder;
+          const numberOrder = parseReceiptNum(b.receiptNo) - parseReceiptNum(a.receiptNo);
+          if (numberOrder) return numberOrder;
+          return String(b.id || '').localeCompare(String(a.id || ''));
+        });
+    }
+
+    function getValidReceipts(branchScope = activeBranchId) {
+      return getOrderedReceipts(false, branchScope);
+    }
+
     function getBranchCategoryBalances(branchScope = activeBranchId) {
       const scopedLearners = state.learners.filter(l => l.active !== false && matchesBranch(l.branchId, branchScope));
       const scopedReceipts = state.receipts.filter(r => r.status !== 'Voided' && matchesBranch(r.branchId, branchScope));
