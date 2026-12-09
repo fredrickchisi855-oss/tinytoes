@@ -87,25 +87,40 @@
     const bits = await crypto.subtle.deriveBits({ name: 'PBKDF2', salt, iterations: 100000, hash: 'SHA-256' }, material, 256);
     return Array.from(new Uint8Array(bits), byte => byte.toString(16).padStart(2, '0')).join('');
   }
+  function offlineAuthKeys(username, user) {
+    const values = [username, user && user.username, user && user.email, user && user.title];
+    return [...new Set(values.map(value => String(value || '').trim().toLowerCase()).filter(Boolean))]
+      .map(value => 'auth:' + value);
+  }
   async function rememberOfflineLogin(username, password, user) {
-    const key = 'auth:' + String(username).trim().toLowerCase();
+    const keys = offlineAuthKeys(username, user);
+    if (!keys.length) throw new Error('The signed-in account did not provide a usable username for offline verification.');
     const salt = crypto.getRandomValues(new Uint8Array(16));
     const verifier = await deriveOfflineVerifier(password, salt);
-    const entry = {
-      key, salt: Array.from(salt), verifier, user,
+    const base = {
+      salt: Array.from(salt), verifier, user,
       verified_at: Date.now(), expires_at: Date.now() + 7 * 24 * 60 * 60 * 1000
     };
-    await privateCachePut(entry);
-    const saved = await privateCacheGet(key);
-    if (!saved || saved.verifier !== verifier || !saved.user || String(saved.user.id) !== String(user.id)) {
-      throw new Error('The browser did not confirm that offline verification was saved. Allow site storage for Tiny Toes and try again.');
+    // Store aliases for the exact login identifier and the canonical username returned by the server.
+    for (const key of keys) await privateCachePut({ ...base, key });
+    for (const key of keys) {
+      const saved = await privateCacheGet(key);
+      if (!saved || saved.verifier !== verifier || !saved.user || String(saved.user.id) !== String(user.id)) {
+        throw new Error('Offline verification could not be confirmed in this browser for account key ' + key.slice(5) + '. Allow site storage for Tiny Toes, then sign in online again.');
+      }
     }
     return true;
   }
   async function loginOffline(username, password) {
-    const key = 'auth:' + String(username).trim().toLowerCase();
-    const cached = await privateCacheGet(key);
-    if (!cached || !cached.user || !cached.salt || !cached.verifier) throw new Error('This account has not been verified on this device while online. Connect once and sign in before using offline mode.');
+    const keys = offlineAuthKeys(username, null);
+    let cached = null;
+    for (const key of keys) {
+      cached = await privateCacheGet(key);
+      if (cached && cached.user && cached.salt && cached.verifier) break;
+    }
+    if (!cached || !cached.user || !cached.salt || !cached.verifier) {
+      throw new Error('No offline verification record was found for the entered login on this device. Online sign-in must save a record under this login identifier first.');
+    }
     if (cached.expires_at < Date.now()) throw new Error('Offline sign-in has expired. Connect to the internet and sign in again to refresh access.');
     const attempt = await deriveOfflineVerifier(password, new Uint8Array(cached.salt));
     if (attempt !== cached.verifier) throw new Error('Incorrect username or password.');
