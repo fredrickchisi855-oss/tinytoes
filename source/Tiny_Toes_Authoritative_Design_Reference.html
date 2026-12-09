@@ -75,7 +75,7 @@
        ========================================================================= */
     .app-shell {
       min-height: 100vh;
-      padding-bottom: 86px;
+      padding-bottom: 14px;
     }
 
     .container {
@@ -397,22 +397,58 @@
     .sync-dot.online { background: #34d399; box-shadow: 0 0 0 2px rgba(52, 211, 153, 0.3); }
     .sync-dot.offline { background: #fbbf24; box-shadow: 0 0 0 2px rgba(251, 191, 36, 0.3); }
 
-    .bottom-nav {
+    .menu-trigger {
+      width: 34px;
+      height: 34px;
+      flex: 0 0 34px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 10px;
+      color: #fff;
+      background: rgba(255,255,255,.14);
+      border: 1px solid rgba(255,255,255,.24);
+      font-size: 20px;
+      line-height: 1;
+    }
+    .menu-trigger:active { background: rgba(255,255,255,.24); }
+    .menu-backdrop {
       position: fixed;
-      bottom: 0;
-      left: 0;
-      right: 0;
-      z-index: 30;
-      background: #ffffff;
-      border-top: 1px solid var(--border);
-      box-shadow: 0 -2px 10px rgba(15, 23, 42, 0.06);
+      inset: 0;
+      z-index: 70;
+      background: rgba(15,23,42,.48);
+      opacity: 0;
+      visibility: hidden;
+      transition: opacity .2s ease, visibility .2s ease;
     }
-
-    .bottom-nav-inner {
-      max-width: 680px;
-      margin: 0 auto;
-      display: grid;
+    .menu-backdrop.open { opacity: 1; visibility: visible; }
+    .role-menu-panel {
+      position: absolute;
+      inset: 0 auto 0 0;
+      width: min(84vw, 310px);
+      background: #fff;
+      box-shadow: var(--shadow-lg);
+      transform: translateX(-102%);
+      transition: transform .22s ease;
+      display: flex;
+      flex-direction: column;
+      padding: 18px 14px;
+      padding-top: max(18px, env(safe-area-inset-top));
     }
+    .menu-backdrop.open .role-menu-panel { transform: translateX(0); }
+    .role-menu-heading { color: var(--plum); font-size: 14px; font-weight: 900; }
+    .role-menu-subtitle { color: var(--muted); font-size: 11px; margin-top: 2px; }
+    .role-menu-list { display: grid; gap: 5px; margin-top: 18px; overflow-y: auto; overscroll-behavior: contain; }
+    .role-menu-item {
+      width: 100%; min-height: 46px; display: flex; align-items: center; gap: 12px;
+      padding: 10px 12px; border-radius: 11px; text-align: left; color: #334155;
+      font-size: 13px; font-weight: 650;
+    }
+    .role-menu-item:active { background: var(--plum-soft); }
+    .role-menu-item.active { color: var(--plum); background: var(--plum-soft); font-weight: 850; }
+    .role-menu-item .nav-ico { width: 22px; text-align: center; font-size: 17px; }
+    .role-menu-item .nav-dot-badge { position: static; margin-left: auto; }
+    .role-menu-footer { margin-top: auto; padding-top: 14px; border-top: 1px solid var(--border); color: var(--muted); font-size: 10.5px; }
 
     .nav-btn {
       position: relative;
@@ -896,7 +932,8 @@
     <!-- Sticky Top Header -->
     <header class="top-header no-print">
       <div class="top-header-inner">
-        <div class="flex-center min-w-0">
+        <div class="flex-center min-w-0" style="gap:8px;">
+          <button type="button" id="roleMenuTrigger" class="menu-trigger" onclick="toggleRoleMenu()" aria-label="Open navigation menu" aria-expanded="false" title="Menu">☰</button>
           <div data-emblem-slot></div>
           <div class="min-w-0">
             <h1 id="hdrSchoolName" class="school-title truncate">Tiny Toes Daycare &amp; Pre-School</h1>
@@ -935,10 +972,17 @@
     <!-- Main Role View -->
     <main id="roleMainContainer" class="container stack-4 no-print"></main>
 
-    <!-- Bottom Navigation -->
-    <nav class="bottom-nav no-print" aria-label="Role Navigation">
-      <div id="roleBottomNav" class="bottom-nav-inner"></div>
-    </nav>
+    <!-- Role navigation drawer -->
+    <div id="roleMenuBackdrop" class="menu-backdrop no-print" onclick="if(event.target===this)closeRoleMenu()">
+      <aside class="role-menu-panel" id="roleMenuPanel" aria-label="Role Navigation">
+        <div class="flex-between">
+          <div><div class="role-menu-heading">Tiny Toes Menu</div><div class="role-menu-subtitle" id="roleMenuRole">Workspace</div></div>
+          <button type="button" class="btn btn-xs btn-soft" onclick="closeRoleMenu()" aria-label="Close menu">✕</button>
+        </div>
+        <nav id="roleDrawerNav" class="role-menu-list" aria-label="Dashboard sections"></nav>
+        <div class="role-menu-footer">Choose a section to open it</div>
+      </aside>
+    </div>
   </div>
 
   <!-- =======================================================================
@@ -2446,21 +2490,44 @@
     }
 
     function renderBottomNav() {
-      const nav = document.getElementById('roleBottomNav');
+      const nav = document.getElementById('roleDrawerNav');
       if (!nav || !currentUser) return;
       const tabs = ROLE_TABS[currentUser.role] || ROLE_TABS.Admin;
-      nav.style.gridTemplateColumns = `repeat(${tabs.length}, minmax(0, 1fr))`;
+      const roleLabel = document.getElementById('roleMenuRole');
+      if (roleLabel) roleLabel.textContent = currentUser.role + ' Workspace';
       nav.innerHTML = tabs.map(t => `
-        <button type="button" data-tab="${t.id}" onclick="switchRoleTab('${t.id}')" class="nav-btn ${currentTab === t.id ? 'active' : ''}">
-          <span class="nav-ico">${t.icon}</span>
-          <span>${t.label}</span>
+        <button type="button" data-tab="${t.id}" onclick="switchRoleTab('${t.id}')" class="role-menu-item ${currentTab === t.id ? 'active' : ''}">
+          <span class="nav-ico">${t.icon}</span><span>${t.label}</span>
         </button>
       `).join('');
       updateNotificationBadges();
     }
 
+    function toggleRoleMenu() {
+      const backdrop = document.getElementById('roleMenuBackdrop');
+      if (!backdrop) return;
+      const opening = !backdrop.classList.contains('open');
+      backdrop.classList.toggle('open', opening);
+      document.body.style.overflow = opening ? 'hidden' : '';
+      const trigger = document.getElementById('roleMenuTrigger');
+      if (trigger) { trigger.setAttribute('aria-expanded', String(opening)); trigger.setAttribute('aria-label', opening ? 'Close navigation menu' : 'Open navigation menu'); }
+    }
+
+    function closeRoleMenu() {
+      const backdrop = document.getElementById('roleMenuBackdrop');
+      if (backdrop) backdrop.classList.remove('open');
+      document.body.style.overflow = '';
+      const trigger = document.getElementById('roleMenuTrigger');
+      if (trigger) { trigger.setAttribute('aria-expanded', 'false'); trigger.setAttribute('aria-label', 'Open navigation menu'); }
+    }
+
+    document.addEventListener('keydown', event => { if (event.key === 'Escape') closeRoleMenu(); });
+
     function switchRoleTab(tabId) {
+      const allowed = ROLE_TABS[currentUser && currentUser.role] || [];
+      if (!allowed.some(tab => tab.id === tabId)) return;
       currentTab = tabId;
+      closeRoleMenu();
       renderBottomNav();
       renderCurrentRoleView();
       window.scrollTo({ top: 0, behavior: 'smooth' });
