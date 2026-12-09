@@ -3,7 +3,7 @@
   'use strict';
   const API_BASE = 'https://tinytoes-management-api-preview.tinytoes-preschool.workers.dev';
   const DB_NAME = 'tinytoes-offline-v1';
-  const DB_VERSION = 2;
+  const DB_VERSION = 3;
   const STORE = 'operations';
   const RECORD_STORE = 'server_records';
   const PRIVATE_STORE = 'private_cache';
@@ -13,7 +13,7 @@
   function openDb() {
     if (!('indexedDB' in window)) return Promise.reject(new Error('This browser does not support durable offline storage.'));
     if (!dbPromise) dbPromise = new Promise((resolve, reject) => {
-      const req = indexedDB.open(DB_NAME, DB_VERSION + 1);
+      const req = indexedDB.open(DB_NAME, DB_VERSION);
       req.onupgradeneeded = () => {
         const db = req.result;
         if (!db.objectStoreNames.contains(STORE)) {
@@ -27,8 +27,13 @@
         }
         if (!db.objectStoreNames.contains(PRIVATE_STORE)) db.createObjectStore(PRIVATE_STORE, { keyPath: 'key' });
       };
-      req.onsuccess = () => resolve(req.result);
-      req.onerror = () => reject(req.error || new Error('Could not open offline database.'));
+      req.onsuccess = () => {
+        const db = req.result;
+        db.onversionchange = () => { db.close(); dbPromise = null; };
+        resolve(db);
+      };
+      req.onerror = () => { const error = req.error || new Error('Could not open offline database.'); dbPromise = null; reject(error); };
+      req.onblocked = () => { dbPromise = null; reject(new Error('Offline storage is busy in another Tiny Toes tab. Close other Tiny Toes tabs and try again.')); };
     });
     return dbPromise;
   }
@@ -83,13 +88,19 @@
     return Array.from(new Uint8Array(bits), byte => byte.toString(16).padStart(2, '0')).join('');
   }
   async function rememberOfflineLogin(username, password, user) {
+    const key = 'auth:' + String(username).trim().toLowerCase();
     const salt = crypto.getRandomValues(new Uint8Array(16));
     const verifier = await deriveOfflineVerifier(password, salt);
-    await privateCachePut({
-      key: 'auth:' + String(username).trim().toLowerCase(),
-      salt: Array.from(salt), verifier, user,
+    const entry = {
+      key, salt: Array.from(salt), verifier, user,
       verified_at: Date.now(), expires_at: Date.now() + 7 * 24 * 60 * 60 * 1000
-    });
+    };
+    await privateCachePut(entry);
+    const saved = await privateCacheGet(key);
+    if (!saved || saved.verifier !== verifier || !saved.user || String(saved.user.id) !== String(user.id)) {
+      throw new Error('The browser did not confirm that offline verification was saved. Allow site storage for Tiny Toes and try again.');
+    }
+    return true;
   }
   async function loginOffline(username, password) {
     const key = 'auth:' + String(username).trim().toLowerCase();
@@ -157,8 +168,14 @@
     try {
       const result = await request('/api/login', { method: 'POST', body: { username, password } });
       user = toUiUser(result.user);
-      try { await rememberOfflineLogin(username, password, user); }
-      catch (cacheError) { /* Online authentication remains usable if local secure storage is unavailable. */ }
+      try {
+        await rememberOfflineLogin(username, password, user);
+        user.offlineVerificationSaved = true;
+        user.offlineVerificationError = '';
+      } catch (cacheError) {
+        user.offlineVerificationSaved = false;
+        user.offlineVerificationError = cacheError && cacheError.message ? cacheError.message : 'Browser storage could not save offline verification.';
+      }
     } catch (error) {
       if (error && error.status) throw error;
       user = await loginOffline(username, password);
