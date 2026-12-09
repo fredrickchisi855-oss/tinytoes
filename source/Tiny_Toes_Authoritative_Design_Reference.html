@@ -4322,7 +4322,7 @@
       `;
     }
 
-    function createProfessionalCashierPDF({ rows, branchLabel, cashierLabel, periodLabel, filename }) {
+    async function createProfessionalCashierPDF({ rows, branchLabel, cashierLabel, periodLabel, filename }) {
       const money = cents => '$' + ((Number(cents) || 0) / 100).toFixed(2);
       const valid = rows.filter(r => !['Voided', 'Void Requested', 'Void Pending Sync'].includes(r.status));
       const total = valid.reduce((sum, r) => sum + (Number(r.totalCents) || 0), 0);
@@ -4335,6 +4335,16 @@
       const addObj = v => { objects.push(v); return objects.length; };
       const catalog = addObj('');
       const pagesObj = addObj('');
+      let logoObject = 0;
+      try {
+        const logoResponse = await fetch('./tinytoes-official-logo.jpg', { cache: 'force-cache' });
+        if (logoResponse.ok) {
+          const logoBytes = new Uint8Array(await logoResponse.arrayBuffer());
+          let logoBinary = '';
+          for (let i = 0; i < logoBytes.length; i += 8192) logoBinary += String.fromCharCode(...logoBytes.subarray(i, i + 8192));
+          logoObject = addObj('<< /Type /XObject /Subtype /Image /Width 1024 /Height 1024 /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ' + logoBytes.length + ' >>\\nstream\\n' + logoBinary + '\\nendstream');
+        }
+      } catch (logoError) { console.warn('Tiny Toes PDF logo could not be loaded', logoError); }
       const regular = addObj('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>');
       const bold = addObj('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold >>');
       const pages = [];
@@ -4354,8 +4364,9 @@
         y = 790;
         rect(0, 842, 595, 842, '1 1 1');
         rect(0, 842, 595, 9, plum);
-        txt('TINY TOES DAYCARE & PRE-SCHOOL', 38, 802, 17, true, plum);
-        txt('CASHIER COLLECTION REPORT', 38, 782, 10, true, '0.48 0.34 0.35');
+        if (logoObject) commands.push('q 48 0 0 48 38 778 cm /TinyToesLogo Do Q');
+        txt('TINY TOES DAYCARE & PRE-SCHOOL', logoObject ? 96 : 38, 802, 17, true, plum);
+        txt('CASHIER COLLECTION REPORT', logoObject ? 96 : 38, 782, 10, true, '0.48 0.34 0.35');
         rule(38, 766, 557);
         y = 744;
       };
@@ -4428,7 +4439,7 @@
       pages.forEach((stream, index) => {
         const content = stream + '\n';
         const streamId = addObj('<< /Length ' + content.length + ' >>\nstream\n' + content + 'endstream');
-        const pageId = addObj('<< /Type /Page /Parent ' + pagesObj + ' 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 ' + regular + ' 0 R /F2 ' + bold + ' 0 R >> >> /Contents ' + streamId + ' 0 R >>');
+        const pageId = addObj('<< /Type /Page /Parent ' + pagesObj + ' 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 ' + regular + ' 0 R /F2 ' + bold + ' 0 R >> ' + (logoObject ? '/XObject << /TinyToesLogo ' + logoObject + ' 0 R >> ' : '') + '>> /Contents ' + streamId + ' 0 R >>');
         pageIds.push(pageId);
       });
       objects[catalog-1] = '<< /Type /Catalog /Pages ' + pagesObj + ' 0 R >>';
