@@ -1455,6 +1455,9 @@
     let state = loadStateSafe();
     let currentUser = null;
     let receiptVoidSettings = { auto_limit_minor: null, unlimited: true, available: false };
+    let voidPollTimer = null;
+    let voidPollRunning = false;
+    let knownVoidStatuses = new Map();
     let activeBranchId = 'all';
     let currentTab = '';
     let modalReceiptCache = null;
@@ -1562,6 +1565,62 @@
           dot.remove();
         }
       }
+    }
+
+
+    async function pollVoidRequests() {
+      if (!currentUser || !navigator.onLine || voidPollRunning || !window.TinyToesAPI || !['Admin', 'Cashier'].includes(currentUser.role)) return;
+      voidPollRunning = true;
+      try {
+        const rows = await TinyToesAPI.voidRequests();
+        let changed = false, addedNotification = false;
+        rows.forEach(row => {
+          const previous = knownVoidStatuses.get(row.id);
+          if (previous === undefined && currentUser.role === 'Admin') {
+            const rec = row.receipt || {};
+            pushNotification({
+              branchId: row.branch_id || 'all',
+              type: 'void_req',
+              title: row.status === 'approved' ? 'Cashier void automatically approved' : 'Receipt void needs approval',
+              message: (row.cashier_name || 'A cashier') + ' submitted a void for Receipt No. ' + formatReceiptNo(rec.receiptNo || row.receipt_id) + ' (' + centsToUSD(Number(row.amount_minor) || 0) + ').' + (row.status === 'pending' ? ' Manager/Administrator action is required.' : ' The receipt was automatically voided.'),
+              targetRoles: ['Admin']
+            });
+            addedNotification = true;
+          } else if (previous && previous !== row.status && currentUser.role === 'Cashier' && row.cashier_id === currentUser.id) {
+            pushNotification({
+              branchId: row.branch_id || 'all',
+              type: 'void_req',
+              title: row.status === 'approved' ? 'Receipt void approved' : row.status === 'rejected' ? 'Receipt void rejected' : 'Receipt void updated',
+              message: 'Your void request for Receipt No. ' + formatReceiptNo((row.receipt || {}).receiptNo || row.receipt_id) + ' is now ' + row.status + (row.decision_reason ? ': ' + row.decision_reason : '.'),
+              targetRoles: ['Cashier']
+            });
+            addedNotification = true;
+          }
+          knownVoidStatuses.set(row.id, row.status);
+          const rec = state.receipts.find(item => item.id === row.receipt_id);
+          if (rec) {
+            const nextStatus = row.status === 'approved' ? 'Voided' : row.status === 'pending' ? 'Void Requested' : 'Issued';
+            if (rec.status !== nextStatus || rec.voidRequestId !== row.id) changed = true;
+            rec.status = nextStatus;
+            rec.voidRequestId = row.id;
+            rec.voidReason = row.status === 'rejected' ? '' : row.reason || rec.voidReason || '';
+          }
+        });
+        state.voidRequests = rows;
+        if (addedNotification) persistAll('');
+        if (changed) renderCurrentRoleView();
+        updateNotificationBadges();
+      } catch (error) {
+        // Keep the last confirmed void state and retry on the next polling cycle.
+      } finally { voidPollRunning = false; }
+    }
+
+    function startVoidRequestPolling() {
+      if (voidPollTimer) clearInterval(voidPollTimer);
+      voidPollTimer = null;
+      if (!currentUser || !['Admin', 'Cashier'].includes(currentUser.role)) return;
+      pollVoidRequests();
+      voidPollTimer = setInterval(pollVoidRequests, 5000);
     }
 
     function markNotificationRead(id) {
@@ -2298,6 +2357,7 @@
       }
       try { state.voidRequests = await TinyToesAPI.voidRequests(); }
       catch (voidListError) { state.voidRequests = state.voidRequests || []; }
+      knownVoidStatuses = new Map((state.voidRequests || []).map(v => [v.id, v.status]));
       branches = Array.isArray(snapshot.branches) ? snapshot.branches : [];
       state.learners = Array.isArray(snapshot.learners) ? snapshot.learners : [];
       state.receipts = Array.isArray(snapshot.receipts) ? snapshot.receipts : [];
@@ -2362,6 +2422,7 @@
       renderCurrentRoleView();
       updateSyncAndStorageUI();
       updateNotificationBadges();
+      startVoidRequestPolling();
       showToast(`Signed in: ${user.name}`);
     }
 
@@ -2369,6 +2430,9 @@
       try { if (window.TinyToesAPI && TinyToesAPI.isOnline()) await TinyToesAPI.logout(); } catch (error) { showToast('Could not confirm sign-out with the server'); return; }
       sessionStorage.setItem('tinytoesSignedOut', '1');
       try { localStorage.setItem('tinytoesSignedOutLocally', '1'); } catch (storageError) {}
+      if (voidPollTimer) { clearInterval(voidPollTimer); voidPollTimer = null; }
+      voidPollRunning = false;
+      knownVoidStatuses = new Map();
       if (window.TinyToesAPI) TinyToesAPI.clearLastAccount();
       currentUser = null;
       activeBranchId = 'all';
