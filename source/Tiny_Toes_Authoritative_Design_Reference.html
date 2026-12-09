@@ -2554,7 +2554,9 @@
         if (!window.TinyToesAPI) throw new Error('Secure sign-in is not available. Refresh and try again.');
         const user = await TinyToesAPI.login(username, password);
         if (!user) throw new Error('The server did not return a valid account.');
+        // Only a successful, user-initiated login may clear the explicit sign-out lock.
         sessionStorage.removeItem('tinytoesSignedOut');
+        try { localStorage.removeItem('tinytoesSignedOutLocally'); } catch (storageError) {}
         document.getElementById('loginPassword').value = '';
         await startSession(user);
         if (user.offlineVerificationSaved === true) showToast('This device is verified for offline sign-in.');
@@ -2713,9 +2715,18 @@
     }
 
     async function logoutUser() {
-      try { if (window.TinyToesAPI && TinyToesAPI.isOnline()) await TinyToesAPI.logout(); } catch (error) { showToast('Could not confirm sign-out with the server'); return; }
+      // Lock this device out immediately. A network failure must never cancel the user's sign-out.
       sessionStorage.setItem('tinytoesSignedOut', '1');
       try { localStorage.setItem('tinytoesSignedOutLocally', '1'); } catch (storageError) {}
+      let serverSignOutConfirmed = false;
+      try {
+        if (window.TinyToesAPI && TinyToesAPI.isOnline()) {
+          await TinyToesAPI.logout();
+          serverSignOutConfirmed = true;
+        }
+      } catch (error) {
+        // Keep the local sign-out lock even when the server cannot be reached.
+      }
       if (voidPollTimer) { clearInterval(voidPollTimer); voidPollTimer = null; }
       voidPollRunning = false;
       knownVoidStatuses = new Map();
@@ -2728,7 +2739,7 @@
       document.getElementById('workspaceView').classList.add('hidden');
       document.getElementById('loginView').classList.remove('hidden');
       renderLoginScreen();
-      showToast('Signed out');
+      showToast(serverSignOutConfirmed ? 'Signed out' : 'Signed out on this device. Server sign-out will be retried when online.');
     }
 
     function renderBottomNav() {
