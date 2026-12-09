@@ -4632,6 +4632,7 @@
           state.careLogs = Array.isArray(snapshot.careLogs) ? snapshot.careLogs : state.careLogs;
           state.notices = Array.isArray(snapshot.notices) ? snapshot.notices : state.notices;
           state.expenses = Array.isArray(snapshot.expenses) ? snapshot.expenses : state.expenses;
+          try { state.voidRequests = await TinyToesAPI.voidRequests(); } catch (voidError) { /* Keep existing request cache until the next refresh. */ }
           state.isOnline = snapshot.sync ? snapshot.sync.online === true : true;
           renderHeaderBranchSwitcher();
           renderCurrentRoleView();

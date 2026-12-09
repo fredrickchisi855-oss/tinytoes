@@ -92,6 +92,9 @@ CREATE TABLE IF NOT EXISTS receipts (
   fee_type TEXT,
   issued_at TEXT NOT NULL,
   issued_by TEXT REFERENCES users(id),
+  voided_at TEXT,
+  voided_by TEXT REFERENCES users(id),
+  void_reason TEXT,
   UNIQUE(branch_id, receipt_number)
 );
 
