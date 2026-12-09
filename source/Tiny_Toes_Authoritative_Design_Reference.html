@@ -2569,29 +2569,14 @@
       }
     }
 
-    // Restore the server session first; use the device-bound cache only when the network transport is unavailable.
-    async function restoreAccountSession() {
+    // App startup always requires a deliberate, manual sign-in.
+    // Do not call /api/me or restore the cached offline identity on page load.
+    // Offline verification remains available only after the user submits the login form.
+    function restoreAccountSession() {
+      currentUser = null;
+      activeBranchId = 'all';
+      currentTab = '';
       renderLoginScreen();
-      if (sessionStorage.getItem('tinytoesSignedOut') === '1') return;
-      try { if (localStorage.getItem('tinytoesSignedOutLocally') === '1') return; } catch (storageError) {}
-      if (!window.TinyToesAPI) return;
-      try {
-        if (TinyToesAPI.isOnline()) {
-          try {
-            const user = await TinyToesAPI.me();
-            if (user) { await startSession(user); return; }
-            // A server-confirmed 401 means the server session ended; require a fresh sign-in.
-            return;
-          } catch (networkError) {
-            if (networkError && networkError.status) throw networkError;
-            // Browser "online" can be true without working internet. Fall back only on transport failures.
-          }
-        }
-        const offlineUser = await TinyToesAPI.restoreOfflineSession();
-        if (offlineUser) { await startSession(offlineUser); return; }
-      } catch (error) {
-        showLoginError('Could not restore this session. Connect and sign in again; saved offline records remain on this device.');
-      }
     }
     function renderHeaderBranchSwitcher() {
       const host = document.getElementById('hdrBranchHost');
