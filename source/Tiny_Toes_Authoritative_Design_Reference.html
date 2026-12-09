@@ -5059,9 +5059,11 @@
         commands.push(color+' rg BT /'+(bold?'F2':'F1')+' '+size+' Tf 1 0 0 1 '+x+' '+y+' Tm ('+esc(v)+') Tj ET');
       const stroke = (x,y,x2,y2,w=0.8,dotted=false) =>
         commands.push(plum+' RG '+w+' w '+(dotted?'[1.5 2] 0 d ':'[] 0 d ')+x+' '+y+' m '+x2+' '+y2+' l S');
+      // Use the PDF rectangle operator for reliable borders. The previous
+      // hand-written rounded path had malformed curve operands and drew
+      // unwanted diagonal lines across the receipt in Android PDF viewers.
       const rect = (x,y,w,h,fill=false,radius=0) => {
-        if(radius) commands.push(plum+' RG 1.2 w '+x+' '+(y+radius)+' m '+x+' '+(y+h-radius)+' l '+x+' '+(y+h-radius)+' '+x+' '+(y+h)+' '+(x+radius)+' '+(y+h)+' c '+(x+w-radius)+' '+(y+h)+' l '+(x+w)+' '+(y+h)+' '+(x+w)+' '+(y+h-radius)+' c '+(x+w)+' '+(y+radius)+' l '+(x+w)+' '+y+' '+(x+w-radius)+' '+y+' c '+(x+radius)+' '+y+' l '+x+' '+y+' '+x+' '+(y+radius)+' c S');
-        else commands.push(plum+' RG 1.2 w '+x+' '+y+' '+w+' '+h+' re '+(fill?'f':'S'));
+        commands.push(plum+(fill?' rg ':' RG ')+'1.2 w '+x+' '+y+' '+w+' '+h+' re '+(fill?'f':'S'));
       };
       const wrap = (value,max=74) => {
         const words=ascii(value).split(/\s+/).filter(Boolean), lines=[];
