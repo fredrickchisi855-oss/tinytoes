@@ -1,5 +1,5 @@
 'use strict';
-const CACHE_NAME = 'tinytoes-shell-v3';
+const CACHE_NAME = 'tinytoes-shell-v4';
 const SHELL_URLS = ['/', '/index.html', '/tinytoes-api.js', '/manifest.webmanifest', '/tinytoes-icon.svg'];
 
 self.addEventListener('install', event => {
