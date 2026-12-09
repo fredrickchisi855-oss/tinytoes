@@ -1692,6 +1692,7 @@
     let adminReceiptCategoryFilter = 'all';
     let adminReceiptMethodFilter = 'all';
     let adminReceiptSearch = '';
+    let adminReceiptCashierFilter = 'all';
     let adminNotifFilter = 'all'; // 'all' | 'unread' | 'receipt' | 'admin_post'
 
     // Cashier Split-Category Draft State
@@ -2211,6 +2212,9 @@
       if (periodMode === 'daily') {
         return d === today;
       }
+      if (periodMode === 'yesterday') {
+        return d === shiftISODate(today, -1);
+      }
       if (periodMode === 'weekly') {
         const start7 = shiftISODate(today, -6);
         return d >= start7 && d <= today;
@@ -2231,8 +2235,9 @@
 
     function getPeriodLabel(periodMode = adminPeriodMode) {
       const today = getTodayISO();
-      if (periodMode === 'daily') return `Daily (${today})`;
-      if (periodMode === 'weekly') return `Weekly (${shiftISODate(today, -6)} to ${today})`;
+      if (periodMode === 'daily') return `Today (${today})`;
+      if (periodMode === 'yesterday') return `Yesterday (${shiftISODate(today, -1)})`;
+      if (periodMode === 'weekly') return `This Week (${shiftISODate(today, -6)} to ${today})`;
       if (periodMode === 'monthly') return `Monthly (${today.slice(0, 7)})`;
       if (periodMode === 'yearly') return `Yearly (${today.slice(0, 4)})`;
       return `Custom (${adminCustomStart} to ${adminCustomEnd})`;
@@ -2730,8 +2735,9 @@
     // =========================================================================
     function renderPeriodControlsHTML() {
       const periods = [
-        { id: 'daily', label: 'Daily' },
-        { id: 'weekly', label: 'Weekly' },
+        { id: 'daily', label: 'Today' },
+        { id: 'yesterday', label: 'Yesterday' },
+        { id: 'weekly', label: 'This Week' },
         { id: 'monthly', label: 'Monthly' },
         { id: 'yearly', label: 'Yearly' },
         { id: 'custom', label: 'Custom' }
@@ -3042,16 +3048,18 @@
           })
           .sort((a, b) => parseReceiptNum(b.receiptNo) - parseReceiptNum(a.receiptNo));
 
-        const validFilteredTotal = filteredRecs
-          .filter(r => r.status !== 'Voided')
-          .reduce((s, r) => s + (r.totalCents || 0), 0);
+        const cashierNames = [...new Set(state.receipts.map(r => String(r.issuedBy || r.signature || '').trim()).filter(Boolean))].sort((a,b) => a.localeCompare(b));
+        const cashierFilteredRecs = adminReceiptCashierFilter === 'all' ? filteredRecs : filteredRecs.filter(r => String(r.issuedBy || r.signature || '').trim() === adminReceiptCashierFilter);
+        const validFilteredTotal = cashierFilteredRecs
+          .filter(r => !['Voided', 'Void Requested', 'Void Pending Sync'].includes(r.status))
+          .reduce((s, r) => s + (Number(r.totalCents) || 0), 0);
 
         return `
           <div class="card stack-3">
             <div class="flex-between">
               <div>
                 <h2 class="section-title">Admin Receipt Report</h2>
-                <div style="font-size:11px;color:var(--muted);">${filteredRecs.length} matching • Valid Total: <strong style="color:var(--emerald);">${centsToUSD(validFilteredTotal)}</strong></div>
+                <div style="font-size:11px;color:var(--muted);">${cashierFilteredRecs.length} matching • Valid Total: <strong style="color:var(--emerald);">${centsToUSD(validFilteredTotal)}</strong></div>
               </div>
               <button type="button" onclick="exportReceiptsCSV()" class="btn btn-xs btn-emerald">Export CSV</button>
             </div>
@@ -3084,11 +3092,22 @@
               </div>
             </div>
 
+            <div>
+              <label class="label">Cashier Report</label>
+              <select class="select" onchange="adminReceiptCashierFilter=this.value;renderCurrentRoleView();">
+                <option value="all" ${adminReceiptCashierFilter === 'all' ? 'selected' : ''}>All cashiers</option>
+                ${cashierNames.map(name => `<option value="${esc(name)}" ${adminReceiptCashierFilter === name ? 'selected' : ''}>${esc(name)}</option>`).join('')}
+              </select>
+            </div>
+            <div class="grid-2">
+              <button type="button" class="btn btn-plum w-full" onclick="downloadAdminCashierPDF()">Download Selected Cashier PDF</button>
+              <button type="button" class="btn btn-plum-soft w-full" onclick="downloadAdminCashierPDF(true)">Download All Cashiers PDF</button>
+            </div>
             <input type="text" value="${esc(adminReceiptSearch)}" oninput="adminReceiptSearch=this.value.toLowerCase();renderCurrentRoleView();" placeholder="Search receipt #, payer, cashier, or item..." class="input" />
           </div>
 
           <div class="stack-2">
-            ${filteredRecs.map(r => {
+            ${cashierFilteredRecs.map(r => {
               const br = getBranchById(r.branchId);
               return `
                 <div class="card stack-2" style="padding:12px;${r.status === 'Voided' ? 'opacity:0.65;' : ''}">
@@ -4295,100 +4314,169 @@
       `;
     }
 
-    function downloadCashierDailyPDF() {
-      const opBranch = getOperationalBranch();
-      if (!currentUser || currentUser.role !== 'Cashier' || !opBranch || !opBranch.id || opBranch.id === 'all') {
-        showToast('Cashier account and assigned branch are required for this report');
-        return;
-      }
-      const today = getTodayISO();
-      const cashierName = String(currentUser.name || '').trim();
-      const rows = state.receipts.filter(r => r.branchId === opBranch.id && r.date === today && String(r.issuedBy || '').trim() === cashierName)
-        .sort((a, b) => String(a.receiptNo).localeCompare(String(b.receiptNo), undefined, { numeric: true }));
+    function createProfessionalCashierPDF({ rows, branchLabel, cashierLabel, periodLabel, filename }) {
+      const money = cents => '$' + ((Number(cents) || 0) / 100).toFixed(2);
       const valid = rows.filter(r => !['Voided', 'Void Requested', 'Void Pending Sync'].includes(r.status));
       const total = valid.reduce((sum, r) => sum + (Number(r.totalCents) || 0), 0);
-      const modes = { Cash: 0, EcoCash: 0, 'Bank/Swipe': 0 };
-      valid.forEach(r => { const method = r.paymentMethod || 'Cash'; modes[method] = (modes[method] || 0) + (Number(r.totalCents) || 0); });
+      const methods = { Cash: 0, EcoCash: 0, 'Bank/Swipe': 0 };
+      valid.forEach(r => { const m = r.paymentMethod || 'Cash'; methods[m] = (methods[m] || 0) + (Number(r.totalCents) || 0); });
       const voided = rows.filter(r => r.status === 'Voided').length;
-      const awaiting = rows.filter(r => ['Void Requested', 'Void Pending Sync'].includes(r.status)).length;
-      const money = cents => '$' + ((Number(cents) || 0) / 100).toFixed(2);
-      const ascii = value => String(value ?? '').normalize('NFKD').replace(/[^\x20-\x7E]/g, '?').replace(/\\/g, '\\\\').replace(/\(/g, '\\(').replace(/\)/g, '\\)');
-      const truncate = (value, max) => { const t = String(value ?? '').replace(/\s+/g, ' ').trim(); return t.length > max ? t.slice(0, max - 3) + '...' : t; };
-      const pages = [[]];
-      let page = pages[0];
-      let y = 800;
-      const add = (text, size = 10, bold = false, x = 42, gap = 17) => {
-        if (y < 55) { page = []; pages.push(page); y = 800; }
-        page.push({ text: ascii(text), size, bold, x, y });
-        y -= gap;
-      };
-      const heading = () => {
-        add('TINY TOES DAYCARE & PRE-SCHOOL', 17, true, 42, 25);
-        add('DAILY CASHIER REPORT', 12, true, 42, 23);
-        add('Branch: ' + opBranch.name, 10, false);
-        add('Cashier: ' + cashierName, 10, false);
-        add('Report date: ' + today, 10, false, 42, 24);
-      };
-      heading();
-      add('COLLECTION SUMMARY', 11, true, 42, 20);
-      add('Valid receipts: ' + valid.length + '     Total collected: ' + money(total), 10, true);
-      add('Voided receipts: ' + voided + '     Pending void requests: ' + awaiting, 10, false, 42, 23);
-      add('PAYMENT BREAKDOWN', 11, true, 42, 20);
-      add('Cash: ' + money(modes.Cash) + '     EcoCash: ' + money(modes.EcoCash) + '     Bank/Swipe: ' + money(modes['Bank/Swipe']), 10, false, 42, 24);
-      add('RECEIPT DETAILS', 11, true, 42, 20);
-      const header = () => {
-        add('Receipt No.        Received from                 Payment       Amount       Status', 8, true, 42, 16);
-        add('--------------------------------------------------------------------------------------', 8, false, 42, 13);
-      };
-      header();
-      if (!rows.length) add('No receipts recorded for this cashier today.', 9, false);
-      rows.forEach(r => {
-        if (y < 75) { page = []; pages.push(page); y = 800; heading(); add('RECEIPT DETAILS (continued)', 11, true, 42, 20); header(); }
-        const recNo = truncate(formatReceiptNo(r.receiptNo), 12).padEnd(12);
-        const payer = truncate(r.receivedFrom, 27).padEnd(27);
-        const method = truncate(r.paymentMethod || 'Cash', 12).padEnd(12);
-        const amount = money(r.totalCents).padEnd(11);
-        add(recNo + '  ' + payer + '  ' + method + '  ' + amount + '  ' + (r.status || 'Valid'), 8, false, 42, 14);
-        if (r.forText) add('   For: ' + truncate(r.forText, 92), 7, false, 42, 12);
-      });
-      add('Voided receipts are excluded from collected totals. Pending void requests are not approved.', 8, false, 42, 18);
+      const pending = rows.filter(r => ['Void Requested', 'Void Pending Sync'].includes(r.status)).length;
+      const enc = value => String(value ?? '').normalize('NFKD').replace(/[^\x20-\x7E]/g, '?').replace(/\\/g, '\\\\').replace(/\(/g, '\\(').replace(/\)/g, '\\)');
       const objects = [];
-      const addObj = value => { objects.push(value); return objects.length; };
-      const catalogId = addObj('');
-      const pagesId = addObj('');
-      const regularFontId = addObj('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>');
-      const boldFontId = addObj('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold >>');
+      const addObj = v => { objects.push(v); return objects.length; };
+      const catalog = addObj('');
+      const pagesObj = addObj('');
+      const regular = addObj('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>');
+      const bold = addObj('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold >>');
+      const pages = [];
+      let commands = [];
+      let y = 790;
+      const plum = '0.31 0.13 0.29';
+      const pale = '0.96 0.93 0.96';
+      const line = '0.87 0.83 0.88';
+      const rect = (x, top, w, h, color) => commands.push(color + ' rg ' + x + ' ' + (top-h) + ' ' + w + ' ' + h + ' re f');
+      const rule = (x1, yy, x2, color=line) => commands.push(color + ' RG 0.7 w ' + x1 + ' ' + yy + ' m ' + x2 + ' ' + yy + ' l S');
+      const txt = (value, x, yy, size=10, isBold=false, color='0.13 0.12 0.15') => {
+        commands.push(color + ' rg BT /' + (isBold ? 'F2' : 'F1') + ' ' + size + ' Tf 1 0 0 1 ' + x + ' ' + yy + ' Tm (' + enc(value) + ') Tj ET');
+      };
+      const newPage = () => {
+        if (commands.length) pages.push(commands.join('\n'));
+        commands = [];
+        y = 790;
+        rect(0, 842, 595, 842, '1 1 1');
+        rect(0, 842, 595, 9, plum);
+        txt('TINY TOES DAYCARE & PRE-SCHOOL', 38, 802, 17, true, plum);
+        txt('CASHIER COLLECTION REPORT', 38, 782, 10, true, '0.38 0.32 0.39');
+        rule(38, 766, 557);
+        y = 744;
+      };
+      const ensure = h => { if (y - h < 55) { newPage(); } };
+      const labelValue = (label, value, x, yy) => { txt(label.toUpperCase(), x, yy, 7, true, '0.43 0.39 0.44'); txt(value, x, yy-17, 12, true, plum); };
+      newPage();
+      txt('Branch', 38, y, 8, true, '0.43 0.39 0.44');
+      txt(branchLabel, 38, y-16, 11, true);
+      txt('Cashier', 235, y, 8, true, '0.43 0.39 0.44');
+      txt(cashierLabel, 235, y-16, 11, true);
+      txt('Reporting period', 400, y, 8, true, '0.43 0.39 0.44');
+      txt(periodLabel, 400, y-16, 9, true);
+      y -= 48;
+      rect(38, y+8, 519, 62, pale);
+      labelValue('Valid receipts', String(valid.length), 52, y-8);
+      labelValue('Total collected', money(total), 190, y-8);
+      labelValue('Voided', String(voided), 355, y-8);
+      labelValue('Pending voids', String(pending), 455, y-8);
+      y -= 78;
+      txt('PAYMENT BREAKDOWN', 38, y, 9, true, plum); y -= 19;
+      const cards = [['CASH', money(methods.Cash)], ['ECOCASH', money(methods.EcoCash)], ['BANK / SWIPE', money(methods['Bank/Swipe'])]];
+      cards.forEach((c, i) => {
+        const x = 38 + i*176;
+        rect(x, y+10, 164, 40, '0.975 0.965 0.975');
+        txt(c[0], x+10, y-4, 7, true, '0.43 0.39 0.44');
+        txt(c[1], x+10, y-21, 12, true, plum);
+      });
+      y -= 63;
+      txt('RECEIPT DETAILS', 38, y, 9, true, plum); y -= 20;
+      const drawTableHeader = () => {
+        rect(38, y+11, 519, 22, plum);
+        txt('RECEIPT', 47, y-4, 8, true, '1 1 1');
+        txt('DATE', 111, y-4, 8, true, '1 1 1');
+        txt('RECEIVED FROM / PURPOSE', 174, y-4, 8, true, '1 1 1');
+        txt('PAYMENT', 372, y-4, 8, true, '1 1 1');
+        txt('AMOUNT', 445, y-4, 8, true, '1 1 1');
+        txt('STATUS', 507, y-4, 7, true, '1 1 1');
+        y -= 27;
+      };
+      drawTableHeader();
+      const sorted = [...rows].sort((a,b) => String(a.date).localeCompare(String(b.date)) || String(a.receiptNo).localeCompare(String(b.receiptNo), undefined, {numeric:true}));
+      if (!sorted.length) { txt('No receipts were recorded for this selection.', 48, y, 9, false); y -= 20; }
+      sorted.forEach((r, idx) => {
+        const purpose = String(r.forText || '').replace(/\s+/g, ' ').trim();
+        const payer = String(r.receivedFrom || '—').replace(/\s+/g, ' ').trim();
+        const lines = [payer, purpose].filter(Boolean);
+        const lineCount = Math.max(1, Math.min(2, lines.length));
+        ensure(34 + (lineCount-1)*11);
+        if (y < 90) { newPage(); txt('RECEIPT DETAILS (CONTINUED)', 38, y, 9, true, plum); y -= 18; drawTableHeader(); }
+        const base = y;
+        txt(String(r.receiptNo || '—').slice(0,12), 47, base, 7.5, true);
+        txt(String(r.date || '—'), 111, base, 7.5);
+        txt(payer.slice(0,34), 174, base, 7.5, true);
+        if (purpose) txt(purpose.slice(0,34), 174, base-10, 6.5, false, '0.43 0.39 0.44');
+        txt(String(r.paymentMethod || 'Cash').slice(0,12), 372, base, 7, false);
+        txt(money(r.totalCents), 445, base, 7.5, true);
+        const status = r.status || 'Valid';
+        txt(status.slice(0,11), 507, base, 6.5, true, status === 'Voided' ? '0.65 0.16 0.2' : plum);
+        y -= purpose ? 29 : 20;
+        if (idx % 2 === 1) rule(38, y+7, 557, '0.92 0.90 0.93');
+      });
+      ensure(40);
+      y -= 4;
+      rule(38, y, 557);
+      y -= 17;
+      txt('Voided receipts are excluded from collected totals. Pending void requests are not treated as approved.', 38, y, 7.5, false, '0.40 0.37 0.42');
+      txt('Generated by Tiny Toes Management System • Zimbabwe time', 38, 35, 7, false, '0.48 0.44 0.49');
+      pages.push(commands.join('\n'));
       const pageIds = [];
-      pages.forEach(lines => {
-        let stream = '';
-        lines.forEach(line => {
-          stream += 'BT /' + (line.bold ? 'F2' : 'F1') + ' ' + line.size + ' Tf 1 0 0 1 ' + line.x + ' ' + line.y + ' Tm (' + line.text + ') Tj ET\n';
-        });
-        const streamId = addObj('<< /Length ' + stream.length + ' >>\nstream\n' + stream + 'endstream');
-        const pageId = addObj('<< /Type /Page /Parent ' + pagesId + ' 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 ' + regularFontId + ' 0 R /F2 ' + boldFontId + ' 0 R >> >> /Contents ' + streamId + ' 0 R >>');
+      pages.forEach((stream, index) => {
+        const content = stream + '\n';
+        const streamId = addObj('<< /Length ' + content.length + ' >>\nstream\n' + content + 'endstream');
+        const pageId = addObj('<< /Type /Page /Parent ' + pagesObj + ' 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 ' + regular + ' 0 R /F2 ' + bold + ' 0 R >> >> /Contents ' + streamId + ' 0 R >>');
         pageIds.push(pageId);
       });
-      objects[catalogId - 1] = '<< /Type /Catalog /Pages ' + pagesId + ' 0 R >>';
-      objects[pagesId - 1] = '<< /Type /Pages /Kids [' + pageIds.map(id => id + ' 0 R').join(' ') + '] /Count ' + pageIds.length + ' >>';
+      objects[catalog-1] = '<< /Type /Catalog /Pages ' + pagesObj + ' 0 R >>';
+      objects[pagesObj-1] = '<< /Type /Pages /Kids [' + pageIds.map(id => id+' 0 R').join(' ') + '] /Count ' + pageIds.length + ' >>';
       let pdf = '%PDF-1.4\n';
       const offsets = [0];
-      objects.forEach((obj, i) => { offsets.push(pdf.length); pdf += (i + 1) + ' 0 obj\n' + obj + '\nendobj\n'; });
+      objects.forEach((obj,i) => { offsets.push(pdf.length); pdf += (i+1)+' 0 obj\n'+obj+'\nendobj\n'; });
       const xref = pdf.length;
-      pdf += 'xref\n0 ' + (objects.length + 1) + '\n0000000000 65535 f \n';
-      for (let i = 1; i < offsets.length; i++) pdf += String(offsets[i]).padStart(10, '0') + ' 00000 n \n';
-      pdf += 'trailer\n<< /Size ' + (objects.length + 1) + ' /Root ' + catalogId + ' 0 R >>\nstartxref\n' + xref + '\n%%EOF';
-      const blob = new Blob([pdf], { type: 'application/pdf' });
-      const url = URL.createObjectURL(blob);
-      const link = document.createElement('a');
-      const safeBranch = String(opBranch.shortCode || 'branch').replace(/[^a-z0-9_-]/gi, '-');
-      link.href = url;
-      link.download = 'TinyToes_Daily_Cashier_' + safeBranch + '_' + today + '.pdf';
-      link.style.display = 'none';
-      document.body.appendChild(link);
-      link.click();
-      link.remove();
+      pdf += 'xref\n0 '+(objects.length+1)+'\n0000000000 65535 f \n';
+      for (let i=1;i<offsets.length;i++) pdf += String(offsets[i]).padStart(10,'0')+' 00000 n \n';
+      pdf += 'trailer\n<< /Size '+(objects.length+1)+' /Root '+catalog+' 0 R >>\nstartxref\n'+xref+'\n%%EOF';
+      const url = URL.createObjectURL(new Blob([pdf], {type:'application/pdf'}));
+      const a = document.createElement('a');
+      a.href = url; a.download = filename; a.style.display = 'none';
+      document.body.appendChild(a); a.click(); a.remove();
       setTimeout(() => URL.revokeObjectURL(url), 60000);
-      showToast('Daily PDF download started');
+      showToast('Professional PDF download started');
+    }
+
+    function downloadCashierDailyPDF() {
+      const branch = getOperationalBranch();
+      if (!currentUser || currentUser.role !== 'Cashier' || !branch || !branch.id || branch.id === 'all') {
+        showToast('Cashier account and assigned branch are required for this report'); return;
+      }
+      const today = getTodayISO();
+      const rows = state.receipts.filter(r => r.branchId === branch.id && r.date === today && String(r.issuedBy || '').trim() === String(currentUser.name || '').trim());
+      createProfessionalCashierPDF({
+        rows, branchLabel: branch.name, cashierLabel: currentUser.name || 'Cashier',
+        periodLabel: 'Today (' + today + ')',
+        filename: 'TinyToes_Cashier_' + String(branch.shortCode || 'branch').replace(/[^a-z0-9_-]/gi,'-') + '_' + today + '.pdf'
+      });
+    }
+
+    function downloadAdminCashierPDF(allCashiers = false) {
+      if (!currentUser || !['Admin', 'Accountant'].includes(currentUser.role)) {
+        showToast('Administrator access is required to download cashier reports'); return;
+      }
+      if (!allCashiers && adminReceiptCashierFilter === 'all') {
+        showToast('Select a cashier first, or choose Download All Cashiers PDF'); return;
+      }
+      const branchIds = adminReceiptBranchFilter === 'all' ? null : [adminReceiptBranchFilter];
+      const periodRows = state.receipts.filter(r =>
+        (!branchIds || branchIds.includes(r.branchId)) &&
+        isDateInPeriod(r.date, adminPeriodMode) &&
+        (adminReceiptMethodFilter === 'all' || (r.paymentMethod || 'Cash') === adminReceiptMethodFilter) &&
+        (adminReceiptCategoryFilter === 'all' || (inferReceiptCategorySplit(r)[adminReceiptCategoryFilter] || 0) > 0)
+      );
+      const selectedRows = allCashiers ? periodRows : periodRows.filter(r => String(r.issuedBy || r.signature || '').trim() === adminReceiptCashierFilter);
+      const branchName = adminReceiptBranchFilter === 'all' ? 'All branches' : (getBranchById(adminReceiptBranchFilter).name || 'Selected branch');
+      const cashierName = allCashiers ? 'All cashiers' : adminReceiptCashierFilter;
+      const label = getPeriodLabel(adminPeriodMode);
+      const slug = String(cashierName).replace(/[^a-z0-9_-]/gi,'-');
+      createProfessionalCashierPDF({
+        rows: selectedRows, branchLabel: branchName, cashierLabel: cashierName, periodLabel: label,
+        filename: 'TinyToes_' + slug + '_' + adminPeriodMode + '_' + getTodayISO() + '.pdf'
+      });
     }
 
     function applyCashierLearner(learnerId) {
