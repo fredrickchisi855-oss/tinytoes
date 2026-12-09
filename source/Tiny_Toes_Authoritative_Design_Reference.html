@@ -4258,7 +4258,8 @@
               <div class="sub-card text-center"><div class="kpi-label">EcoCash</div><strong style="color:var(--sky);">${centsToUSD(modes.EcoCash)}</strong></div>
               <div class="sub-card text-center"><div class="kpi-label">Swipe</div><strong style="color:var(--plum);">${centsToUSD(modes['Bank/Swipe'])}</strong></div>
             </div>
-            <button type="button" onclick="exportReceiptsCSV()" class="btn btn-emerald w-full">Export Receipts CSV</button>
+            <button type="button" onclick="printCashierDailyPDF()" class="btn btn-plum w-full">Download Daily PDF Report</button>
+            <button type="button" onclick="exportReceiptsCSV()" class="btn btn-soft w-full">Export Receipts CSV</button>
           </div>
           ${renderCategoryBalancesCard(opBranch.id, `${opBranch.shortCode} Category Balances`)}
         `;
@@ -4292,6 +4293,717 @@
           </div>
         </div>
       `;
+    }
+
+    function printCashierDailyPDF() {
+      const opBranch = getOperationalBranch();
+      if (!currentUser || currentUser.role !== 'Cashier' || !opBranch || !opBranch.id || opBranch.id === 'all') {
+        showToast('Cashier account and assigned branch are required for this report');
+        return;
+      }
+      const today = getTodayISO();
+      const cashierName = String(currentUser.name || '').trim();
+      const rows = state.receipts.filter(r =>
+        r.branchId === opBranch.id &&
+        r.date === today &&
+        String(r.issuedBy || '').trim() === cashierName
+      ).sort((a, b) => String(a.receiptNo).localeCompare(String(b.receiptNo), undefined, { numeric: true }));
+      const valid = rows.filter(r => !['Voided', 'Void Requested', 'Void Pending Sync'].includes(r.status));
+      const total = valid.reduce((sum, r) => sum + (Number(r.totalCents) || 0), 0);
+      const modes = { Cash: 0, EcoCash: 0, 'Bank/Swipe': 0 };
+      valid.forEach(r => {
+        const method = r.paymentMethod || 'Cash';
+        modes[method] = (modes[method] || 0) + (Number(r.totalCents) || 0);
+      });
+      const voided = rows.filter(r => r.status === 'Voided').length;
+      const awaiting = rows.filter(r => ['Void Requested', 'Void Pending Sync'].includes(r.status)).length;
+      const money = cents => '
+      cashierDraft.learnerId = learnerId;
+      const lrn = state.learners.find(l => l.id === learnerId);
+      if (lrn) {
+        const exp = getLearnerExpectedCategories(lrn);
+        const paidCat = getLearnerPaidCategories(lrn.id);
+        cashierDraft.receivedFrom = lrn.guardian || lrn.name;
+        cashierDraft.splitMode = true;
+        FEE_CATEGORIES.forEach(c => {
+          const remCents = Math.max(0, (exp[c.key] || 0) - (paidCat[c.key] || 0));
+          cashierDraft.splitDollars[c.key] = remCents > 0 ? String(Math.floor(remCents / 100)) : '';
+        });
+        cashierDraft.splitDollars.other = '';
+        cashierDraft.customWords = false;
+        cashierDraft.customFor = false;
+      }
+      renderCurrentRoleView();
+    }
+
+    function cashierJumpToLearner(learnerId) {
+      currentTab = 'issue';
+      renderBottomNav();
+      applyCashierLearner(learnerId);
+    }
+
+    function resetCashierDraft() {
+      const opBranch = getOperationalBranch();
+      cashierDraft = {
+        branchId: opBranch.id,
+        learnerId: '',
+        date: getTodayISO(),
+        receiptNo: formatReceiptNo(opBranch.nextReceiptNo),
+        receivedFrom: '',
+        splitMode: true,
+        singleCategory: 'schoolFees',
+        splitDollars: { schoolFees: '', uniforms: '', registrations: '', meals: '', sportsFee: '', other: '' },
+        cents: '00',
+        sumWords: '',
+        customWords: false,
+        forText: '',
+        customFor: false,
+        paymentMethod: 'Cash',
+        signature: currentUser ? currentUser.name : 'Cashier'
+      };
+      renderCurrentRoleView();
+    }
+
+    function syncCashierPreviewDOM() {
+      const opBranch = getOperationalBranch();
+      const { d, c, splitDollars } = computeDraftSplitTotals();
+
+      if (!cashierDraft.customFor) {
+        const autoFor = buildAutoForTextFromSplit(splitDollars);
+        if (autoFor) cashierDraft.forText = autoFor;
+        const fInput = document.getElementById('cFor');
+        if (fInput) fInput.value = cashierDraft.forText;
+      }
+
+      if (!cashierDraft.customWords) {
+        cashierDraft.sumWords = buildAmountWords(d, c);
+        const wInput = document.getElementById('cWords');
+        if (wInput) wInput.value = cashierDraft.sumWords;
+      }
+
+      const sumBadge = document.getElementById('cSplitSumBadge');
+      if (sumBadge) sumBadge.textContent = `Total: $${d}.${String(c).padStart(2, '0')}`;
+
+      const fields = {
+        cSlipDate: cashierDraft.date || getTodayISO(),
+        cSlipRecNo: formatReceiptNo(cashierDraft.receiptNo || opBranch.nextReceiptNo),
+        cSlipFrom: cashierDraft.receivedFrom,
+        cSlipWords: cashierDraft.sumWords,
+        cSlipFor: cashierDraft.forText,
+        cSlipDollars: d.toLocaleString(),
+        cSlipCents: String(c).padStart(2, '0'),
+        cSlipSig: cashierDraft.signature,
+        cSlipMode: (cashierDraft.paymentMethod || 'Cash').toUpperCase()
+      };
+      Object.entries(fields).forEach(([id, val]) => {
+        const el = document.getElementById(id);
+        if (el) el.textContent = val;
+      });
+    }
+
+    async function saveCashierReceipt(e) {
+      e.preventDefault();
+      const opBranch = getOperationalBranch();
+      if (!opBranch || !opBranch.id || opBranch.id === 'all') { showToast('Select a valid branch before issuing a receipt'); return; }
+      const recNo = formatReceiptNo(cashierDraft.receiptNo);
+      if (state.receipts.some(r => r.branchId === opBranch.id && formatReceiptNo(r.receiptNo) === recNo)) { showToast('Receipt No. ' + recNo + ' already used at ' + opBranch.shortCode); return; }
+      const totals = computeDraftSplitTotals(), d = totals.d, c = totals.c, splitDollars = totals.splitDollars, totalCents = totals.totalCents;
+      if (totalCents <= 0) { showToast('Enter an amount above $0.00'); return; }
+      const categorySplitCents = emptyCategoryMap();
+      Object.keys(categorySplitCents).forEach(k => { categorySplitCents[k] = Math.max(0, Math.floor(Number(splitDollars[k]) || 0)) * 100; });
+      const forText = cashierDraft.forText.trim() || buildAutoForTextFromSplit(splitDollars) || 'School Fees';
+      const rec = { id: 'rec-' + (crypto.randomUUID ? crypto.randomUUID() : Date.now()), branchId: opBranch.id, receiptNo: recNo, date: cashierDraft.date || getTodayISO(), learnerId: cashierDraft.learnerId || '', receivedFrom: cashierDraft.receivedFrom.trim(), dollars: d, cents: c, totalCents, categorySplitCents, forText, paymentMethod: cashierDraft.paymentMethod || 'Cash', signature: cashierDraft.signature.trim(), issuedBy: currentUser.name, sumWords: cashierDraft.sumWords.trim() || buildAmountWords(d, c), status: 'Valid', voidReason: '' };
+      try {
+        const sync = await queueWorkspaceRecord('receipt', rec);
+        state.receipts.push(rec);
+        opBranch.nextReceiptNo = formatReceiptNo(Math.max(parseReceiptNum(opBranch.nextReceiptNo), parseReceiptNum(recNo) + 1));
+        persistAll('Issued ' + opBranch.shortCode + ' Receipt No. ' + recNo + ' (' + centsToUSD(totalCents) + ')', { branchId: opBranch.id, type: 'receipt', title: 'New Receipt No. ' + recNo + ' (' + centsToUSD(totalCents) + ') • ' + opBranch.shortCode, message: currentUser.name + ' received ' + centsToUSD(totalCents) + ' from ' + rec.receivedFrom + ' (' + rec.paymentMethod + ') for ' + forText + '.', targetRoles: ['Admin', 'Accountant'] });
+        showToast(sync.synced ? 'Receipt No. ' + recNo + ' saved to the server' : 'Receipt No. ' + recNo + ' saved offline; waiting to sync');
+        resetCashierDraft(); openSlipModal(rec.id);
+      } catch (error) { showToast('Receipt was not confirmed: ' + (error.message || '')); }
+    }
+
+    async function requestReceiptVoid(id) {
+      const rec = state.receipts.find(r => r.id === id);
+      if (!rec || rec.status === 'Voided' || rec.status === 'Void Requested') return;
+      const reason = window.prompt('Why must Receipt No. ' + formatReceiptNo(rec.receiptNo) + ' be voided?');
+      if (reason === null) return;
+      if (String(reason).trim().length < 3) { showToast('Enter a clear reason of at least 3 characters.'); return; }
+      const requestId = crypto.randomUUID ? crypto.randomUUID() : 'void-' + Date.now() + '-' + Math.random().toString(36).slice(2);
+      try {
+        if (navigator.onLine) {
+          const result = await TinyToesAPI.submitReceiptVoid(rec.id, rec.branchId, String(reason).trim(), requestId);
+          rec.status = result.request.status === 'approved' ? 'Voided' : 'Void Requested';
+          rec.voidReason = String(reason).trim();
+          rec.voidRequestId = result.request.id;
+          state.voidRequests = [result.request, ...(state.voidRequests || []).filter(v => v.id !== result.request.id)];
+          showToast(result.request.status === 'approved' ? 'First daily void automatically approved.' : 'Void request sent for Manager/Administrator approval.');
+        } else {
+          await TinyToesAPI.enqueue('receipt_void_request', requestId, 'upsert', rec.branchId, { receiptId: rec.id, reason: String(reason).trim() });
+          rec.status = 'Void Pending Sync';
+          rec.voidReason = String(reason).trim();
+          rec.voidRequestId = requestId;
+          showToast('Void request saved offline. It is NOT approved and will be checked by the server when internet returns.');
+        }
+        persistAll('Submitted void request for Receipt No. ' + rec.receiptNo);
+        renderCurrentRoleView();
+      } catch (error) {
+        showToast('Void request was not submitted: ' + (error.message || ''));
+      }
+    }
+
+    // =========================================================================
+    // 9. ACCOUNTANT DASHBOARD
+    // =========================================================================
+    function renderAccountantTab(tab) {
+      const rep = getIncomeExpenditureReport(activeBranchId, adminPeriodMode);
+      const fin = getSchoolFinancials(activeBranchId);
+      const scopedExp = state.expenses.filter(e => matchesActiveBranch(e.branchId) && isDateInPeriod(e.date, adminPeriodMode));
+
+      if (tab === 'finance') {
+        return `
+          <div class="sub-card flex-between" style="background:var(--plum-soft);border-color:var(--plum-border);">
+            <span style="font-size:12px;font-weight:800;color:var(--plum);">Scope: ${esc(getBranchLabel(activeBranchId))}</span>
+            <span class="badge badge-plum">${esc(getPeriodLabel(adminPeriodMode))}</span>
+          </div>
+
+          ${renderPeriodControlsHTML()}
+
+          <div class="grid-2">
+            <div class="kpi-tile">
+              <div class="kpi-label">Period Income</div>
+              <div class="kpi-val" style="color:var(--emerald);">${centsToUSD(rep.totalIncomeCents)}</div>
+              <div class="kpi-sub">${rep.periodReceipts.length} receipts</div>
+            </div>
+            <div class="kpi-tile">
+              <div class="kpi-label">Period Expenses</div>
+              <div class="kpi-val" style="color:var(--crimson);">${centsToUSD(rep.totalExpenseCents)}</div>
+              <div class="kpi-sub">${scopedExp.length} entries</div>
+            </div>
+            <div class="kpi-tile">
+              <div class="kpi-label">Net Cashflow</div>
+              <div class="kpi-val" style="color:${rep.netCents >= 0 ? 'var(--plum)' : 'var(--crimson)'};">${centsToUSD(rep.netCents)}</div>
+              <div class="kpi-sub">Income - Expenses</div>
+            </div>
+            <div class="kpi-tile">
+              <div class="kpi-label">Total Arrears</div>
+              <div class="kpi-val" style="color:var(--amber);">${centsToUSD(fin.arrearsCents)}</div>
+              <div class="kpi-sub">All-time due</div>
+            </div>
+          </div>
+
+          ${renderCategoryBalancesCard(activeBranchId, `${activeBranchId === 'all' ? 'Overall' : getBranchById(activeBranchId).shortCode} Category Balances`)}
+
+          <div class="card stack-3">
+            <h2 class="section-title">Period Payment Channels</h2>
+            <div class="grid-3">
+              <div class="sub-card text-center"><div class="kpi-label">Cash</div><strong style="color:var(--emerald);">${centsToUSD(rep.byMethod.Cash)}</strong></div>
+              <div class="sub-card text-center"><div class="kpi-label">EcoCash</div><strong style="color:var(--sky);">${centsToUSD(rep.byMethod.EcoCash)}</strong></div>
+              <div class="sub-card text-center"><div class="kpi-label">Swipe</div><strong style="color:var(--plum);">${centsToUSD(rep.byMethod['Bank/Swipe'])}</strong></div>
+            </div>
+          </div>
+        `;
+      }
+
+      if (tab === 'expenses') {
+        const defBranch = activeBranchId === 'all' ? (branches[0]?.id || 'br-stoneridge') : activeBranchId;
+        return `
+          <div class="card stack-3">
+            <h2 class="section-title">Record Expense / Payroll</h2>
+            <form onsubmit="addExpenseEntry(event)" class="stack-3">
+              <div class="grid-2">
+                <div>
+                  <label class="label">Branch</label>
+                  <select id="expBranch" class="select">
+                    ${branches.filter(b => b.active !== false).map(b => `
+                      <option value="${esc(b.id)}" ${b.id === defBranch ? 'selected' : ''}>${esc(b.name)}</option>
+                    `).join('')}
+                  </select>
+                </div>
+                <div>
+                  <label class="label">Type</label>
+                  <select id="expCat" class="select">
+                    <option value="Staff Payroll">Staff Payroll</option>
+                    <option value="Meals & Kitchen">Meals &amp; Kitchen</option>
+                    <option value="Uniform Stock">Uniform Stock</option>
+                    <option value="Sports & Activities">Sports &amp; Activities</option>
+                    <option value="Utilities & ZESA">Utilities &amp; ZESA</option>                  </select>
+                </div>
+              </div>
+              <div class="grid-2">
+                <div>
+                  <label class="label">Amount ($)</label>
+                  <input type="number" id="expAmt" inputmode="decimal" step="0.01" min="0.01" placeholder="0.00" class="input" required />
+                </div>
+                <div>
+                  <label class="label">Payment Method</label>
+                  <select id="expMode" class="select">
+                    <option value="Cash">Cash</option>
+                    <option value="EcoCash">EcoCash</option>
+                    <option value="Bank/Swipe">Swipe</option>
+                  </select>
+                </div>
+              </div>
+              <div>
+                <label class="label">Description / Ref</label>
+                <input type="text" id="expDesc" class="input" placeholder="e.g. October Teacher Payroll or Kitchen supplies" required />
+              </div>
+              <button type="submit" class="btn btn-plum w-full">Save Expense Entry</button>
+            </form>
+          </div>
+
+          <div class="card stack-2">
+            <h2 class="section-title">Expense &amp; Payroll Entries (${scopedExp.length})</h2>
+            ${scopedExp.map(ex => `
+              <div class="sub-card flex-between">
+                <div class="min-w-0">
+                  <div style="font-weight:800;" class="truncate">${esc(ex.description)} <span class="badge badge-sky">${esc(getBranchById(ex.branchId).shortCode)}</span></div>
+                  <div style="font-size:11px;color:var(--muted);">${esc(ex.category)} • ${esc(ex.paymentMethod)} • ${esc(ex.date)}</div>
+                </div>
+                <strong style="color:var(--crimson);" class="shrink-0">-${centsToUSD(ex.amountCents)}</strong>
+              </div>
+            `).join('')}
+          </div>
+        `;
+      }
+
+      if (tab === 'arrears') {
+        const rows = state.learners
+          .filter(l => l.active !== false && matchesActiveBranch(l.branchId))
+          .map(l => {
+            const paid = getLearnerPaidCents(l.id);
+            const bal = Math.max(0, (l.termFeeCents || 0) - paid);
+            return { ...l, paid, bal };
+          })
+          .sort((a, b) => b.bal - a.bal);
+
+        return `
+          <div class="card stack-3">
+            <div class="flex-between">
+              <h2 class="section-title">Fee Arrears List</h2>
+              <span class="badge badge-crimson">${centsToUSD(fin.arrearsCents)} Due</span>
+            </div>
+            <div class="stack-2">
+              ${rows.map(r => `
+                <div class="sub-card flex-between">
+                  <div>
+                    <div style="font-weight:800;">${esc(r.name)} <span class="badge badge-sky">${esc(getBranchById(r.branchId).shortCode)}</span></div>
+                    <div style="font-size:11.5px;color:var(--muted);">${esc(r.guardian)} • ${esc(r.phone || '')}</div>
+                  </div>
+                  <div class="text-right">
+                    <div style="font-weight:900;color:${r.bal > 0 ? 'var(--crimson)' : 'var(--emerald)'};">${r.bal > 0 ? centsToUSD(r.bal) : 'Paid'}</div>
+                    <div style="font-size:10.5px;color:var(--muted);">Paid ${centsToUSD(r.paid)}</div>
+                  </div>
+                </div>
+              `).join('')}
+            </div>
+          </div>
+        `;
+      }
+
+      const recs = getOrderedReceipts(false, activeBranchId).filter(r => !accountantSearchQuery ||
+        String(r.receiptNo).includes(accountantSearchQuery) ||
+        String(r.receivedFrom).toLowerCase().includes(accountantSearchQuery)
+      );
+      return `
+        <div class="card stack-3">
+          <h2 class="section-title">Exports &amp; Receipt Register</h2>
+          <div class="grid-3">
+            <button type="button" onclick="exportReceiptsCSV()" class="btn btn-xs btn-emerald">Receipts CSV</button>
+            <button type="button" onclick="exportExpensesCSV()" class="btn btn-xs btn-rose-soft">Expenses CSV</button>
+            <button type="button" onclick="exportIncomeExpenditureCSV()" class="btn btn-xs btn-sky-soft">Income/Exp CSV</button>
+          </div>
+          <input type="text" value="${esc(accountantSearchQuery)}" oninput="accountantSearchQuery=this.value.toLowerCase();renderCurrentRoleView();" placeholder="Filter receipts..." class="input" />
+        </div>
+        <div class="stack-2">
+          ${recs.map(r => `
+            <div class="card flex-between" style="padding:11px;">
+              <div>
+                <strong style="color:var(--crimson);">No. ${esc(formatReceiptNo(r.receiptNo))}</strong> <span class="badge badge-sky">${esc(getBranchById(r.branchId).shortCode)}</span> • <span style="font-size:12px;">${esc(r.receivedFrom)}</span>
+                <div style="font-size:11px;color:var(--muted);">${esc(r.date)} • ${esc(r.paymentMethod || 'Cash')} • ${esc(r.status || 'Valid')}</div>
+              </div>
+              <div class="flex-center">
+                <strong style="color:var(--plum);">${centsToUSD(r.totalCents)}</strong>
+                <button type="button" onclick="openSlipModal('${r.id}')" class="btn btn-xs btn-soft">View</button>
+              </div>
+            </div>
+          `).join('')}
+        </div>
+      `;
+    }
+
+    async function addExpenseEntry(e) {
+      e.preventDefault();
+      const branchId = document.getElementById('expBranch').value, category = document.getElementById('expCat').value, amountCents = Math.round(Math.max(0, parseFloat(document.getElementById('expAmt').value) || 0) * 100), paymentMethod = document.getElementById('expMode').value, description = document.getElementById('expDesc').value.trim();
+      if (amountCents <= 0) { showToast('Enter a valid amount'); return; }
+      if (!branchId || branchId === 'all') { showToast('Select a specific branch'); return; }
+      const expense = { id: 'exp-' + (crypto.randomUUID ? crypto.randomUUID() : Date.now()), branchId, date: getTodayISO(), category, description, amountCents, paymentMethod, refNo: 'PV-' + String(Math.floor(100 + Math.random() * 899)), recordedBy: currentUser.name };
+      try {
+        const sync = await queueWorkspaceRecord('expense', expense);
+        state.expenses.unshift(expense);
+        persistAll('Recorded ' + category + ': ' + description + ' (' + centsToUSD(amountCents) + ')', { branchId, type: 'posting', title: 'Expense Logged: ' + centsToUSD(amountCents) + ' (' + getBranchById(branchId).shortCode + ')', message: currentUser.name + ' posted ' + category + ' (' + paymentMethod + '): ' + description + '.', targetRoles: ['Admin', 'Accountant'] });
+        showToast(sync.synced ? 'Expense saved to the server' : 'Expense saved; waiting to sync');
+        e.target.reset(); renderCurrentRoleView();
+      } catch (error) { showToast('Expense was not confirmed: ' + (error.message || '')); }
+    }
+
+        // =========================================================================
+    // 10. PARENT PORTAL
+    // =========================================================================
+    function renderParentTab(tab) {
+      const parentLearners = state.learners.filter(l => l.active !== false);
+      const selectedId = currentUser.learnerId || (parentLearners[0] && parentLearners[0].id) || 'lrn-1';
+      const child = state.learners.find(l => l.id === selectedId) || parentLearners[0];
+      const br = getBranchById(child.branchId);
+      const today = getTodayISO();
+      const paid = getLearnerPaidCents(child.id);
+      const bal = Math.max(0, (child.termFeeCents || 0) - paid);
+      const att = state.attendance.find(a => a.date === today && a.learnerId === child.id);
+      const notes = state.careLogs.filter(c => c.learnerId === child.id);
+      const slips = getOrderedReceipts(false, 'all').filter(r => r.learnerId === child.id && r.status !== 'Voided');
+
+      const childSwitcherHTML = `
+        <div class="card">
+          <label class="label">Select Child</label>
+          <select onchange="currentUser.learnerId=this.value;renderCurrentRoleView();" class="select">
+            ${parentLearners.map(l => `<option value="${l.id}" ${l.id === child.id ? 'selected' : ''}>${esc(l.name)} (${esc(l.group)} • ${esc(getBranchById(l.branchId).shortCode)})</option>`).join('')}
+          </select>
+        </div>
+      `;
+
+      if (tab === 'child') {
+        return `
+          ${childSwitcherHTML}
+          <div class="card stack-3">
+            <div class="flex-between">
+              <div>
+                <div style="font-size:16px;font-weight:900;color:var(--plum);">${esc(child.name)}</div>
+                <div style="font-size:12px;color:var(--muted);">${esc(child.group)} • ${esc(br.name)}</div>
+              </div>
+              <span class="badge ${att && (att.status === 'Present' || att.status === 'Late') ? 'badge-emerald' : 'badge-amber'}">
+                ${att ? esc(att.status) : 'Unmarked'}
+              </span>
+            </div>
+            <div class="sub-card stack-2">
+              <div class="section-title">Daily Care Notes</div>
+              ${notes.map(n => `
+                <div style="padding:6px 0;border-bottom:1px solid var(--border);font-size:12px;">
+                  <div><strong>${esc(n.date)}</strong> • Meal: ${esc(n.meals)} • Nap: ${esc(n.nap)}</div>
+                  <div style="margin-top:2px;">"${esc(n.note)}"</div>
+                </div>
+              `).join('') || '<div style="font-size:12px;color:var(--muted);">No care notes recorded yet.</div>'}
+            </div>
+          </div>
+        `;
+      }
+
+      if (tab === 'fees') {
+        return `
+          ${childSwitcherHTML}
+          <div class="card stack-3">
+            <h2 class="section-title">Fee Statement</h2>
+            <div class="grid-3 text-center">
+              <div class="sub-card"><div class="kpi-label">Term Fee</div><strong>${centsToUSD(child.termFeeCents)}</strong></div>
+              <div class="sub-card"><div class="kpi-label">Paid</div><strong style="color:var(--emerald);">${centsToUSD(paid)}</strong></div>
+              <div class="sub-card"><div class="kpi-label">Balance</div><strong style="color:var(--crimson);">${centsToUSD(bal)}</strong></div>
+            </div>
+            <div class="stack-2">
+              ${slips.map(r => `
+                <div class="sub-card flex-between">
+                  <div>
+                    <strong style="color:var(--crimson);">No. ${esc(formatReceiptNo(r.receiptNo))}</strong> • <span style="font-size:12px;">${esc(r.date)}</span>
+                    <div style="font-size:11.5px;color:var(--muted);">${esc(r.forText)}</div>
+                  </div>
+                  <div class="flex-center">
+                    <strong>${centsToUSD(r.totalCents)}</strong>
+                    <button type="button" onclick="openSlipModal('${r.id}')" class="btn btn-xs btn-plum-soft">Receipt</button>
+                  </div>
+                </div>
+              `).join('') || '<div style="font-size:12px;color:var(--muted);">No receipts issued yet.</div>'}
+            </div>
+          </div>
+        `;
+      }
+
+      if (tab === 'school_news') {
+        const list = state.notices.filter(n => n.branchId === 'all' || n.branchId === child.branchId);
+        return `
+          ${childSwitcherHTML}
+          <div class="stack-2">
+            ${list.map(n => `
+              <div class="card stack-2">
+                <div class="flex-between">
+                  <strong style="color:var(--plum);">${esc(n.title)}</strong>
+                  <span class="badge badge-plum">${esc(n.targetGroup)}</span>
+                </div>
+                <p style="margin:0;font-size:12.5px;">${esc(n.body)}</p>
+                <div style="font-size:11px;color:var(--muted);">${esc(n.date)} • ${esc(n.author)}</div>
+              </div>
+            `).join('')}
+          </div>
+        `;
+      }
+
+      return `
+        ${childSwitcherHTML}
+        <div class="card stack-3">
+          <h2 class="section-title">Campus Information</h2>
+          <div class="stack-2" style="font-size:13px;">
+            <div><strong>School:</strong> ${esc(state.settings.schoolName)}</div>
+            <div><strong>Branch:</strong> ${esc(br.name)} (${esc(br.shortCode)})</div>
+            <div><strong>Address:</strong> ${esc(br.address1)}, ${esc(br.address2)}</div>
+            <div><strong>Phone:</strong> ${esc(br.phone)}</div>
+            <div><strong>Email:</strong> ${esc(br.email)}</div>
+          </div>
+        </div>
+      `;
+    }
+
+    // =========================================================================
+    // 11. RECEIPT MODAL, CSV/JSON BACKUP & RESTORE
+    // =========================================================================
+    function openSlipModal(receiptId) {
+      const rec = state.receipts.find(r => r.id === receiptId);
+      if (!rec) return;
+      modalReceiptCache = rec;
+      const br = getBranchById(rec.branchId);
+
+      document.getElementById('mSlipSchoolName').textContent = state.settings.schoolName;
+      document.getElementById('mSlipTagline').textContent = state.settings.tagline;
+      document.getElementById('mSlipContact').innerHTML = `
+        <div>${esc(br.address1)}</div>
+        <div>${esc(br.address2)}</div>
+        <div>Cell: ${esc(br.phone)}</div>
+        <div>${esc(br.email)}</div>
+      `;
+
+      document.getElementById('mSlipDate').textContent = rec.date;
+      document.getElementById('mSlipReceiptNo').textContent = formatReceiptNo(rec.receiptNo);
+      document.getElementById('mSlipReceivedFrom').textContent = rec.receivedFrom;
+      document.getElementById('mSlipSumOf').textContent = rec.sumWords || buildAmountWords(rec.dollars, rec.cents);
+      document.getElementById('mSlipFor').textContent = rec.forText;
+      document.getElementById('mSlipDollars').textContent = (rec.dollars ?? Math.floor((rec.totalCents || 0) / 100)).toLocaleString();
+      document.getElementById('mSlipCents').textContent = String(rec.cents ?? ((rec.totalCents || 0) % 100)).padStart(2, '0');
+      document.getElementById('mSlipSignature').textContent = rec.signature || '';
+      document.getElementById('mSlipMode').textContent = (rec.paymentMethod || 'CASH').toUpperCase();
+
+      document.getElementById('printSlipModal').classList.remove('hidden');
+      mountEmblems();
+    }
+
+    function closeSlipModal() {
+      document.getElementById('printSlipModal').classList.add('hidden');
+    }
+
+    function copyCurrentModalReceiptText() {
+      if (!modalReceiptCache) return;
+      const r = modalReceiptCache;
+      const br = getBranchById(r.branchId);
+      const summary = [
+        `${state.settings.schoolName} (${br.name})`,
+        `Receipt No: ${formatReceiptNo(r.receiptNo)} | Date: ${r.date}`,
+        `Received From: ${r.receivedFrom}`,
+        `Amount: ${centsToUSD(r.totalCents)} (${r.paymentMethod || 'Cash'})`,
+        `For: ${r.forText}`,
+        `Signed: ${r.signature || 'Admin'} - With Thanks`
+      ].join('\n');
+
+      const ta = document.createElement('textarea');
+      ta.value = summary;
+      document.body.appendChild(ta);
+      ta.select();
+      try {
+        document.execCommand('copy');
+        showToast('Receipt summary copied');
+      } catch (e) {
+        showToast('Copy unavailable in this browser');
+      }
+      ta.remove();
+    }
+
+    function triggerDownload(content, filename, mimeType) {
+      try {
+        const blob = new Blob([content], { type: mimeType });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = filename;
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 500);
+      } catch (e) {
+        showToast('Export unsupported in sandbox');
+      }
+    }
+
+    function exportReceiptsCSV() {
+      const header = ['Branch', 'Receipt No', 'Date', 'Received From', 'For', 'School Fees USD', 'Uniforms USD', 'Registrations USD', 'Meals USD', 'Sports Fee USD', 'Payment Method', 'Total USD', 'Status'];
+      const rows = getOrderedReceipts(true, activeBranchId).map(r => {
+        const sp = inferReceiptCategorySplit(r);
+        return [
+          getBranchById(r.branchId).name,
+          formatReceiptNo(r.receiptNo),
+          r.date,
+          r.receivedFrom,
+          r.forText,
+          ((sp.schoolFees || 0) / 100).toFixed(2),
+          ((sp.uniforms || 0) / 100).toFixed(2),
+          ((sp.registrations || 0) / 100).toFixed(2),
+          ((sp.meals || 0) / 100).toFixed(2),
+          ((sp.sportsFee || 0) / 100).toFixed(2),
+          r.paymentMethod || 'Cash',
+          ((r.totalCents || 0) / 100).toFixed(2),
+          r.status || 'Valid'
+        ];
+      });
+      const csv = [header, ...rows].map(row => row.map(c => `"${String(c ?? '').replace(/"/g, '""')}"`).join(',')).join('\n');
+      triggerDownload(csv, `tiny-toes-receipts-${getTodayISO()}.csv`, 'text/csv;charset=utf-8;');
+      showToast('Receipts CSV exported');
+    }
+
+    function exportExpensesCSV() {
+      const header = ['Branch', 'Date', 'Category', 'Description', 'Payment Method', 'Amount USD'];
+      const rows = state.expenses.filter(e => matchesActiveBranch(e.branchId)).map(e => [
+        getBranchById(e.branchId).name,
+        e.date,
+        e.category,
+        e.description,
+        e.paymentMethod,
+        ((e.amountCents || 0) / 100).toFixed(2)
+      ]);
+      const csv = [header, ...rows].map(row => row.map(c => `"${String(c ?? '').replace(/"/g, '""')}"`).join(',')).join('\n');
+      triggerDownload(csv, `tiny-toes-expenses-${getTodayISO()}.csv`, 'text/csv;charset=utf-8;');
+      showToast('Expenses CSV exported');
+    }
+
+    function exportIncomeExpenditureCSV() {
+      const rep = getIncomeExpenditureReport(activeBranchId, adminPeriodMode);
+      const header = ['Scope', 'Period', 'Total Income USD', 'Total Expenditure USD', 'Net Surplus/Deficit USD', 'School Fees Collected', 'Uniforms Collected', 'Registrations Collected', 'Meals Collected', 'Sports Fee Collected'];
+      const row = [
+        getBranchLabel(activeBranchId),
+        getPeriodLabel(adminPeriodMode),
+        (rep.totalIncomeCents / 100).toFixed(2),
+        (rep.totalExpenseCents / 100).toFixed(2),
+        (rep.netCents / 100).toFixed(2),
+        ((rep.incomeByCat.schoolFees || 0) / 100).toFixed(2),
+        ((rep.incomeByCat.uniforms || 0) / 100).toFixed(2),
+        ((rep.incomeByCat.registrations || 0) / 100).toFixed(2),
+        ((rep.incomeByCat.meals || 0) / 100).toFixed(2),
+        ((rep.incomeByCat.sportsFee || 0) / 100).toFixed(2)
+      ];
+      const csv = [header, row].map(r => r.map(c => `"${String(c ?? '').replace(/"/g, '""')}"`).join(',')).join('\n');
+      triggerDownload(csv, `tiny-toes-income-expenditure-${adminPeriodMode}-${getTodayISO()}.csv`, 'text/csv;charset=utf-8;');
+      showToast('Income vs. Expenditure CSV exported');
+    }
+
+    function exportFullJSON() {
+      triggerDownload(JSON.stringify({ branches, state }, null, 2), `tiny-toes-backup-${getTodayISO()}.json`, 'application/json');
+      showToast('JSON backup exported');
+    }
+
+    function importJSONBackup(ev) {
+      const file = ev.target.files && ev.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = function () {
+        try {
+          const parsed = JSON.parse(String(reader.result || '{}'));
+          if (Array.isArray(parsed.branches) && parsed.branches.length > 0) {
+            branches = parsed.branches;
+          }
+          if (parsed.state && typeof parsed.state === 'object') {
+            state = { ...buildDefaultState(), ...parsed.state };
+          }
+          persistAll('Restored system data from JSON backup');
+          renderHeaderBranchSwitcher();
+          renderCurrentRoleView();
+          showToast('Backup restored');
+        } catch (err) {
+          showToast('Invalid JSON backup file');
+        }
+      };
+      reader.readAsText(file);
+      ev.target.value = '';
+    }
+
+    function resetDemoData() {
+      branches = buildDefaultBranches();
+      state = buildDefaultState();
+      activeBranchId = currentUser && currentUser.branchId && currentUser.branchId !== 'all' ? currentUser.branchId : 'all';
+      editingBranchId = '';
+      persistAll('Reset demo dataset');
+      renderHeaderBranchSwitcher();
+      renderCurrentRoleView();
+      showToast('Demo data reset');
+    }
+
+    // =========================================================================
+    // 12. INITIALIZATION
+    // =========================================================================
+    let reconnectSyncRunning = false;
+    async function syncWhenConnectionReturns() {
+      if (!navigator.onLine || reconnectSyncRunning || !window.TinyToesAPI) return;
+      reconnectSyncRunning = true;
+      try {
+        const pushed = await TinyToesAPI.flushQueue();
+        if (currentUser) {
+          const snapshot = await TinyToesAPI.workspaceSnapshot(currentUser);
+          branches = Array.isArray(snapshot.branches) ? snapshot.branches : branches;
+          state.learners = Array.isArray(snapshot.learners) ? snapshot.learners : state.learners;
+          state.receipts = Array.isArray(snapshot.receipts) ? snapshot.receipts : state.receipts;
+          state.attendance = (snapshot.attendance || []).map(row => ({
+            ...row,
+            status: ({ present: 'Present', absent: 'Absent', late: 'Late', excused: 'Absent' })[String(row.status || '').toLowerCase()] || row.status || 'Unmarked'
+          }));
+          state.careLogs = Array.isArray(snapshot.careLogs) ? snapshot.careLogs : state.careLogs;
+          state.notices = Array.isArray(snapshot.notices) ? snapshot.notices : state.notices;
+          state.expenses = Array.isArray(snapshot.expenses) ? snapshot.expenses : state.expenses;
+          try { state.voidRequests = await TinyToesAPI.voidRequests(); } catch (voidError) { /* Keep existing request cache until the next refresh. */ }
+          state.isOnline = snapshot.sync ? snapshot.sync.online === true : true;
+          renderHeaderBranchSwitcher();
+          renderCurrentRoleView();
+        }
+        updateSyncAndStorageUI();
+        if (pushed.pending === 0) showToast('Connection restored. Server records have been refreshed.');
+        else showToast(pushed.pending + ' item(s) still need attention and remain safely queued.');
+      } catch (error) {
+        updateSyncAndStorageUI();
+        showToast('Connection restored, but sync is incomplete. Your queued records were kept.');
+      } finally { reconnectSyncRunning = false; }
+    }
+    window.addEventListener('online', syncWhenConnectionReturns);
+    window.addEventListener('offline', updateSyncAndStorageUI);
+
+    window.addEventListener('DOMContentLoaded', function () {
+      restoreAccountSession();
+      updateSyncAndStorageUI();
+    });
+  </script>
+  <script>
+    if ("serviceWorker" in navigator && location.protocol === "https:") {
+      window.addEventListener("load", () => navigator.serviceWorker.register("./sw.js").catch(() => {}));
+    }
+  </script>
+</body>
+</html> + ((Number(cents) || 0) / 100).toFixed(2);
+      const safe = value => esc(String(value ?? ''));
+      const tableRows = rows.length ? rows.map(r => {
+        const status = r.status || 'Valid';
+        return '<tr><td>' + safe(formatReceiptNo(r.receiptNo)) + '</td><td>' + safe(r.receivedFrom) + '</td><td>' + safe(r.forText) + '</td><td>' + safe(r.paymentMethod || 'Cash') + '</td><td class="amount">' + money(r.totalCents) + '</td><td>' + safe(status) + '</td></tr>';
+      }).join('') : '<tr><td colspan="6" class="empty">No receipts recorded for this cashier today.</td></tr>';
+      const report = '<!doctype html><html><head><meta charset="utf-8"><title>Tiny Toes Daily Cashier Report</title><style>' +
+        '@page{size:A4;margin:14mm}*{box-sizing:border-box}body{font:12px Arial,sans-serif;color:#222;margin:0}h1{font-size:20px;color:#3c1b4c;margin:0 0 4px}h2{font-size:13px;color:#3c1b4c;margin:20px 0 8px}.muted{color:#64748b}.meta{line-height:1.7;margin:12px 0 18px}.summary{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}.tile{border:1px solid #ddd;border-radius:7px;padding:10px}.tile b{display:block;font-size:16px;color:#3c1b4c;margin-top:4px}table{width:100%;border-collapse:collapse;font-size:10px}th,td{padding:7px 6px;border-bottom:1px solid #ddd;text-align:left;vertical-align:top}th{background:#f5eff8;color:#3c1b4c}.amount{text-align:right;white-space:nowrap}.foot{margin-top:22px;padding-top:10px;border-top:1px solid #ddd;font-size:10px;color:#64748b}.empty{text-align:center;padding:18px;color:#64748b}@media print{body{-webkit-print-color-adjust:exact;print-color-adjust:exact}}' +
+        '</style></head><body><h1>Tiny Toes Daycare &amp; Pre-School</h1><div class="muted">' + safe(opBranch.name) + ' • Daily Cashier Report</div><div class="meta"><b>Cashier:</b> ' + safe(cashierName) + '<br><b>Date:</b> ' + safe(today) + '<br><b>Branch:</b> ' + safe(opBranch.name) + '</div>' +
+        '<div class="summary"><div class="tile">Valid receipts<b>' + valid.length + '</b></div><div class="tile">Collected<b>' + money(total) + '</b></div><div class="tile">Voided<b>' + voided + '</b></div><div class="tile">Void requests pending<b>' + awaiting + '</b></div></div>' +
+        '<h2>Payment breakdown</h2><table><thead><tr><th>Cash</th><th>EcoCash</th><th>Bank / Swipe</th><th>Total collected</th></tr></thead><tbody><tr><td>' + money(modes.Cash) + '</td><td>' + money(modes.EcoCash) + '</td><td>' + money(modes['Bank/Swipe']) + '</td><td><b>' + money(total) + '</b></td></tr></tbody></table>' +
+        '<h2>Receipt details</h2><table><thead><tr><th>Receipt No.</th><th>Received from</th><th>For</th><th>Payment</th><th class="amount">Amount</th><th>Status</th></tr></thead><tbody>' + tableRows + '</tbody></table>' +
+        '<div class="foot">Generated from the signed-in cashier\'s records on this device. Voided receipts are excluded from collected totals. Pending void requests are not treated as approved. Save or print this page as PDF.</div><script>window.addEventListener("load",function(){setTimeout(function(){window.print()},250)});<\/script></body></html>';
+      const win = window.open('', '_blank');
+      if (!win) { showToast('Allow pop-ups to create the daily PDF report'); return; }
+      win.document.open();
+      win.document.write(report);
+      win.document.close();
     }
 
     function applyCashierLearner(learnerId) {
