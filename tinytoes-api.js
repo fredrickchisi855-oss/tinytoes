@@ -3,7 +3,7 @@
   'use strict';
   const API_BASE = 'https://tinytoes-management-api-preview.tinytoes-preschool.workers.dev';
   const DB_NAME = 'tinytoes-offline-v1';
-  const DB_VERSION = 3;
+  const DB_VERSION = 4;
   const STORE = 'operations';
   const RECORD_STORE = 'server_records';
   const PRIVATE_STORE = 'private_cache';
@@ -81,6 +81,31 @@
       tx.onabort = () => reject(tx.error || new Error('Secure offline cache save was interrupted.'));
     });
   }
+  function localPrivateCachePut(value) {
+    try {
+      localStorage.setItem('tinytoesPrivate:' + value.key, JSON.stringify(value));
+      return true;
+    } catch (error) {
+      return false;
+    }
+  }
+  function localPrivateCacheGet(key) {
+    try {
+      const value = localStorage.getItem('tinytoesPrivate:' + key);
+      return value ? JSON.parse(value) : null;
+    } catch (error) {
+      return null;
+    }
+  }
+  async function readPrivateCache(key) {
+    try {
+      const value = await privateCacheGet(key);
+      if (value) return value;
+    } catch (error) {
+      // Continue to the second persistent store if IndexedDB is unavailable.
+    }
+    return localPrivateCacheGet(key);
+  }
   async function deriveOfflineVerifier(password, salt) {
     if (!crypto.subtle) throw new Error('Secure offline sign-in is not supported on this device.');
     const material = await crypto.subtle.importKey('raw', new TextEncoder().encode(password), 'PBKDF2', false, ['deriveBits']);
@@ -102,9 +127,17 @@
       verified_at: Date.now(), expires_at: Date.now() + 7 * 24 * 60 * 60 * 1000
     };
     // Store aliases for the exact login identifier and the canonical username returned by the server.
-    for (const key of keys) await privateCachePut({ ...base, key });
     for (const key of keys) {
-      const saved = await privateCacheGet(key);
+      const entry = { ...base, key };
+      let indexedDbSaved = false;
+      try { await privateCachePut(entry); indexedDbSaved = true; } catch (error) {}
+      const localSaved = localPrivateCachePut(entry);
+      if (!indexedDbSaved && !localSaved) {
+        throw new Error('Both browser offline storage methods refused this device. Check that site data is allowed and device storage is not full.');
+      }
+    }
+    for (const key of keys) {
+      const saved = await readPrivateCache(key);
       if (!saved || saved.verifier !== verifier || !saved.user || String(saved.user.id) !== String(user.id)) {
         throw new Error('Offline verification could not be confirmed in this browser for account key ' + key.slice(5) + '. Allow site storage for Tiny Toes, then sign in online again.');
       }
@@ -115,7 +148,7 @@
     const keys = offlineAuthKeys(username, null);
     let cached = null;
     for (const key of keys) {
-      cached = await privateCacheGet(key);
+      cached = await readPrivateCache(key);
       if (cached && cached.user && cached.salt && cached.verifier) break;
     }
     if (!cached || !cached.user || !cached.salt || !cached.verifier) {
@@ -131,7 +164,7 @@
     await privateCachePut({ key: 'workspace:' + user.id, saved_at: Date.now(), snapshot });
   }
   async function cachedWorkspace(user) {
-    const cached = await privateCacheGet('workspace:' + user.id);
+    const cached = await readPrivateCache('workspace:' + user.id);
     if (!cached || !cached.snapshot) throw new Error('No school data has been saved on this device yet. Connect and open the workspace once before using it offline.');
     return mergePendingWorkspace(cached.snapshot);
   }
@@ -203,7 +236,7 @@
     let username = '';
     try { username = localStorage.getItem('tinytoesLastAccount') || ''; } catch (storageError) {}
     if (!username) return null;
-    const cached = await privateCacheGet('auth:' + username);
+    const cached = await readPrivateCache('auth:' + username);
     if (!cached || !cached.user || cached.expires_at < Date.now() || cached.user.active === false) return null;
     return cached.user;
   }
