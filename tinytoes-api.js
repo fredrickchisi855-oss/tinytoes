@@ -374,6 +374,16 @@
     });
   }
 
+  async function voidSettings() { return request('/api/void-settings'); }
+  async function updateVoidSettings(auto_limit_minor) { return request('/api/void-settings', { method: 'PATCH', body: { auto_limit_minor } }); }
+  async function submitReceiptVoid(receiptId, branchId, reason, requestId) {
+    return request('/api/receipts/' + encodeURIComponent(receiptId) + '/void', { method: 'POST', body: { branch_id: branchId, reason, request_id: requestId } });
+  }
+  async function voidRequests() { const r = await request('/api/void-requests'); return Array.isArray(r.requests) ? r.requests : []; }
+  async function decideVoidRequest(requestId, approved, reason) {
+    return request('/api/void-requests/' + encodeURIComponent(requestId) + '/decision', { method: 'POST', body: { approved, reason } });
+  }
+
   async function branches() { const r = await request('/api/branches'); return Array.isArray(r.branches) ? r.branches : []; }
   async function createBranch(data) { return request('/api/branches', { method: 'POST', body: data }); }
   async function updateBranch(branchId, data) { return request('/api/branches/' + encodeURIComponent(branchId), { method: 'PATCH', body: data }); }
@@ -468,7 +478,7 @@
   window.TinyToesAPI = Object.freeze({
     API_BASE, request, login, me, logout, restoreOfflineSession, clearLastAccount,
     branches, createBranch, updateBranch, mapBranch, learners, createLearner, users, cachedUsers, createUser, updateUser,
-    attendance, saveAttendance, workspaceSnapshot, enqueue, pending, flushQueue, pull, syncDown, cachedRecords,
+    attendance, saveAttendance, voidSettings, updateVoidSettings, submitReceiptVoid, voidRequests, decideVoidRequest, workspaceSnapshot, enqueue, pending, flushQueue, pull, syncDown, cachedRecords,
     isOnline: () => navigator.onLine
   });
   window.addEventListener('online', () => window.dispatchEvent(new CustomEvent('tinytoes:connectivity', { detail: { online: true } })));

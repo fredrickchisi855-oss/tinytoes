@@ -151,3 +151,36 @@ CREATE INDEX IF NOT EXISTS idx_attendance_branch_date ON attendance(branch_id, a
 CREATE INDEX IF NOT EXISTS idx_payments_branch_date ON payments(branch_id, paid_at);
 CREATE INDEX IF NOT EXISTS idx_receipts_branch_date ON receipts(branch_id, issued_at);
 CREATE INDEX IF NOT EXISTS idx_audit_branch_date ON audit_logs(branch_id, created_at);
+
+-- Additive receipt void policy and approval audit records.
+CREATE TABLE IF NOT EXISTS void_settings (
+  id INTEGER PRIMARY KEY CHECK(id=1),
+  auto_limit_minor INTEGER NULL CHECK(auto_limit_minor IS NULL OR auto_limit_minor>=0),
+  updated_by TEXT REFERENCES users(id),
+  updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+INSERT OR IGNORE INTO void_settings (id,auto_limit_minor) VALUES (1,NULL);
+CREATE TABLE IF NOT EXISTS cashier_void_daily (
+  cashier_id TEXT NOT NULL REFERENCES users(id),
+  harare_day TEXT NOT NULL,
+  first_request_id TEXT NOT NULL,
+  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY(cashier_id,harare_day)
+);
+CREATE TABLE IF NOT EXISTS receipt_void_requests (
+  id TEXT PRIMARY KEY,
+  receipt_id TEXT NOT NULL,
+  branch_id TEXT NOT NULL REFERENCES branches(id),
+  cashier_id TEXT NOT NULL REFERENCES users(id),
+  harare_day TEXT NOT NULL,
+  amount_minor INTEGER NOT NULL CHECK(amount_minor>0),
+  reason TEXT NOT NULL,
+  status TEXT NOT NULL CHECK(status IN ('pending','approved','rejected')),
+  auto_approved INTEGER NOT NULL DEFAULT 0,
+  decided_by TEXT REFERENCES users(id),
+  decision_reason TEXT,
+  created_at TEXT NOT NULL,
+  decided_at TEXT
+);
+CREATE INDEX IF NOT EXISTS idx_void_requests_branch_status ON receipt_void_requests(branch_id,status,created_at);
+CREATE INDEX IF NOT EXISTS idx_void_requests_cashier_day ON receipt_void_requests(cashier_id,harare_day);

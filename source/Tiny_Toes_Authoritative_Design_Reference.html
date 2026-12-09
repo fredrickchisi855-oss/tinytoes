@@ -1454,6 +1454,7 @@
     let branches = loadBranchesSafe();
     let state = loadStateSafe();
     let currentUser = null;
+    let receiptVoidSettings = { auto_limit_minor: null, unlimited: true, available: false };
     let activeBranchId = 'all';
     let currentTab = '';
     let modalReceiptCache = null;
@@ -2123,6 +2124,7 @@
         { id: 'overview', label: 'Reports & Bal', icon: '📊' },
         { id: 'receipts_rep', label: 'Receipts', icon: '🧾' },
         { id: 'alerts', label: 'Alerts', icon: '🔔' },
+        { id: 'void_settings', label: 'Void Rules', icon: '⚙️' },
         { id: 'branches', label: 'Branches', icon: '🏫' },
         { id: 'learners', label: 'Learners', icon: '🧒' },
         { id: 'staff', label: 'Staff', icon: '🔐' }
@@ -2286,6 +2288,16 @@
       if (!window.TinyToesAPI) throw new Error('The secure school data service is unavailable.');
       // Do not show the workspace until the authenticated server snapshot has loaded.
       const snapshot = await TinyToesAPI.workspaceSnapshot(user);
+      try {
+        receiptVoidSettings = await TinyToesAPI.voidSettings();
+        receiptVoidSettings.available = true;
+        SafeStorage.setItem('tinyToesVoidSettingsCache', JSON.stringify(receiptVoidSettings));
+      } catch (settingsError) {
+        try { receiptVoidSettings = { ...JSON.parse(SafeStorage.getItem('tinyToesVoidSettingsCache') || '{}'), available: false }; }
+        catch (cacheError) { receiptVoidSettings = { auto_limit_minor: null, unlimited: true, available: false }; }
+      }
+      try { state.voidRequests = await TinyToesAPI.voidRequests(); }
+      catch (voidListError) { state.voidRequests = state.voidRequests || []; }
       branches = Array.isArray(snapshot.branches) ? snapshot.branches : [];
       state.learners = Array.isArray(snapshot.learners) ? snapshot.learners : [];
       state.receipts = Array.isArray(snapshot.receipts) ? snapshot.receipts : [];
@@ -2499,6 +2511,54 @@
     function renderAdminTab(tab) {
       const today = getTodayISO();
       const voidReqs = state.receipts.filter(r => r.status === 'Void Requested' && matchesActiveBranch(r.branchId));
+
+
+      if (tab === 'void_settings') {
+        const limit = receiptVoidSettings.auto_limit_minor;
+        const unlimited = limit === null || limit === undefined;
+        return `
+          <div class="card stack-3">
+            <div>
+              <h2 class="section-title">Receipt Void Approval Settings</h2>
+              <p style="font-size:12px;color:var(--muted);">Control the maximum receipt amount that may be automatically voided on a cashier's first void request each day. The daily allowance is shared across branches and resets at midnight Zimbabwe time.</p>
+            </div>
+            <div class="sub-card stack-2">
+              <strong style="font-size:12px;">Automatic approval amount</strong>
+              <label class="flex-center" style="justify-content:flex-start;gap:9px;font-size:13px;">
+                <input type="radio" name="voidLimitMode" value="unlimited" onchange="toggleVoidLimitMode()" ${unlimited ? 'checked' : ''} />
+                Unlimited — no amount cap
+              </label>
+              <label class="flex-center" style="justify-content:flex-start;gap:9px;font-size:13px;">
+                <input type="radio" name="voidLimitMode" value="limited" onchange="toggleVoidLimitMode()" ${!unlimited ? 'checked' : ''} />
+                Set a maximum amount (USD)
+              </label>
+              <div>
+                <label class="label" for="voidAutoLimitAmount">Maximum automatic void amount ($)</label>
+                <input id="voidAutoLimitAmount" class="input" type="number" min="0" step="0.01" inputmode="decimal" value="${unlimited ? '' : (Number(limit) / 100).toFixed(2)}" placeholder="e.g. 50.00" ${unlimited ? 'disabled' : ''} />
+                <p style="font-size:11px;color:var(--muted);">If the first void is above this amount, it goes to Manager/Administrator approval. The second and later void requests always require approval, regardless of amount.</p>
+              </div>
+            </div>
+            <div class="sub-card">
+              <div class="flex-between">
+                <span style="font-size:12px;color:var(--muted);">Current server setting</span>
+                <strong style="color:var(--plum);">${unlimited ? 'Unlimited' : centsToUSD(Number(limit))}</strong>
+              </div>
+              <div style="font-size:11px;color:var(--muted);margin-top:4px;">${receiptVoidSettings.available ? 'Loaded from the secure server.' : 'Server setting could not be confirmed. Reconnect before saving.'}</div>
+            </div>
+            <button type="button" onclick="saveReceiptVoidSettings()" class="btn btn-plum w-full" ${!navigator.onLine ? 'disabled' : ''}>Save Void Approval Rules</button>
+          </div>
+          <div class="card stack-2">
+            <h2 class="section-title">Daily void safeguards</h2>
+            <ul style="font-size:12px;color:var(--muted);padding-left:18px;margin:0;">
+              <li>Only the cashier's first void request of the Zimbabwe day can qualify for automatic approval.</li>
+              <li>Every request must include a reason.</li>
+              <li>Further requests, or a first request above the configured amount, wait for an authorised Manager or Administrator.</li>
+              <li>Original receipts are retained. Approved voids are audited and excluded from balances and cash-up.</li>
+              <li>Requests made offline stay pending until the server checks the daily allowance and current limit.</li>
+            </ul>
+          </div>
+        `;
+      }
 
       if (tab === 'overview') {
         const rep = getIncomeExpenditureReport(activeBranchId, adminPeriodMode);
@@ -3106,6 +3166,38 @@
       `;
     }
 
+
+    function toggleVoidLimitMode() {
+      const mode = document.querySelector('input[name="voidLimitMode"]:checked');
+      const input = document.getElementById('voidAutoLimitAmount');
+      if (input) input.disabled = !mode || mode.value !== 'limited';
+    }
+
+    async function saveReceiptVoidSettings() {
+      if (!navigator.onLine) { showToast('Reconnect to save void approval settings.'); return; }
+      const mode = document.querySelector('input[name="voidLimitMode"]:checked');
+      if (!mode) { showToast('Choose Unlimited or Set a maximum amount.'); return; }
+      let limit = null;
+      if (mode.value === 'limited') {
+        const raw = document.getElementById('voidAutoLimitAmount').value.trim();
+        const amount = Number(raw);
+        if (!raw || !Number.isFinite(amount) || amount < 0 || !/^\\d+(\\.\\d{1,2})?$/.test(raw)) {
+          showToast('Enter a valid maximum amount in USD (for example 50.00).');
+          return;
+        }
+        limit = Math.round(amount * 100);
+      }
+      try {
+        const saved = await TinyToesAPI.updateVoidSettings(limit);
+        receiptVoidSettings = { ...saved, available: true };
+        SafeStorage.setItem('tinyToesVoidSettingsCache', JSON.stringify(receiptVoidSettings));
+        showToast(limit === null ? 'Automatic void limit set to Unlimited.' : 'Automatic void limit saved: ' + centsToUSD(limit));
+        renderCurrentRoleView();
+      } catch (error) {
+        showToast('Void settings were not saved: ' + (error.message || 'Server error'));
+      }
+    }
+
     function adminPostAlert(e) {
       e.preventDefault();
       const branchId = document.getElementById('admAlertBranch').value;
@@ -3309,21 +3401,23 @@
     async function adminDecideVoid(receiptId, approve) {
       const rec = state.receipts.find(r => r.id === receiptId);
       if (!rec) return;
-      const previous = { status: rec.status, voidReason: rec.voidReason };
-      if (approve) { rec.status = 'Voided'; }
-      else { rec.status = 'Valid'; rec.voidReason = ''; }
+      const request = (state.voidRequests || []).find(v => v.receipt_id === receiptId || v.receiptId === receiptId) || null;
+      const requestId = rec.voidRequestId || (request && request.id);
+      if (!requestId) { showToast('The server void request ID is missing. Refresh the dashboard before deciding.'); return; }
+      let reason = '';
+      if (!approve) {
+        reason = window.prompt('Reason for rejecting this void request:') || '';
+        if (reason.trim().length < 3) { showToast('A rejection reason of at least 3 characters is required.'); return; }
+      }
       try {
-        const sync = await queueWorkspaceRecord('receipt', rec);
-        persistAll((approve ? 'Approved VOID for Receipt No. ' : 'Rejected void for Receipt No. ') + rec.receiptNo, {
-          branchId: rec.branchId, type: 'admin_post',
-          title: (approve ? 'Void Approved: Receipt No. ' : 'Void Rejected: Receipt No. ') + formatReceiptNo(rec.receiptNo),
-          message: approve ? 'Admin approved void for ' + rec.receivedFrom + ' (' + centsToUSD(rec.totalCents) + ').' : 'Admin kept Receipt No. ' + formatReceiptNo(rec.receiptNo) + ' valid.',
-          targetRoles: approve ? ['Admin', 'Cashier', 'Accountant'] : ['Admin', 'Cashier']
-        });
-        showToast(sync.synced ? (approve ? 'Receipt void saved to server' : 'Void rejection saved to server') : 'Decision saved; waiting to sync');
+        const result = await TinyToesAPI.decideVoidRequest(requestId, approve, reason);
+        rec.status = approve ? 'Voided' : 'Issued';
+        rec.voidReason = approve ? (rec.voidReason || request?.reason || '') : '';
+        state.voidRequests = (state.voidRequests || []).map(v => v.id === requestId ? result.request : v);
+        persistAll((approve ? 'Approved VOID for Receipt No. ' : 'Rejected void for Receipt No. ') + rec.receiptNo);
+        showToast(approve ? 'Receipt void approved and recorded on the server.' : 'Void request rejected; original receipt remains valid.');
         renderCurrentRoleView();
       } catch (error) {
-        rec.status = previous.status; rec.voidReason = previous.voidReason;
         showToast('Void decision was not saved: ' + (error.message || ''));
       }
     }
@@ -4002,20 +4096,33 @@
       } catch (error) { showToast('Receipt was not confirmed: ' + (error.message || '')); }
     }
 
-        function requestReceiptVoid(id) {
+    async function requestReceiptVoid(id) {
       const rec = state.receipts.find(r => r.id === id);
-      if (!rec) return;
-      rec.status = 'Void Requested';
-      rec.voidReason = 'Cashier requested void review';
-      persistAll(`Requested void for Receipt No. ${rec.receiptNo}`, {
-        branchId: rec.branchId,
-        type: 'void_req',
-        title: `Void Request: Receipt No. ${formatReceiptNo(rec.receiptNo)}`,
-        message: `${currentUser.name} requested void approval for ${rec.receivedFrom} (${centsToUSD(rec.totalCents)}).`,
-        targetRoles: ['Admin', 'Accountant']
-      });
-      showToast(`Void requested for No. ${rec.receiptNo}`);
-      renderCurrentRoleView();
+      if (!rec || rec.status === 'Voided' || rec.status === 'Void Requested') return;
+      const reason = window.prompt('Why must Receipt No. ' + formatReceiptNo(rec.receiptNo) + ' be voided?');
+      if (reason === null) return;
+      if (String(reason).trim().length < 3) { showToast('Enter a clear reason of at least 3 characters.'); return; }
+      const requestId = crypto.randomUUID ? crypto.randomUUID() : 'void-' + Date.now() + '-' + Math.random().toString(36).slice(2);
+      try {
+        if (navigator.onLine) {
+          const result = await TinyToesAPI.submitReceiptVoid(rec.id, rec.branchId, String(reason).trim(), requestId);
+          rec.status = result.request.status === 'approved' ? 'Voided' : 'Void Requested';
+          rec.voidReason = String(reason).trim();
+          rec.voidRequestId = result.request.id;
+          state.voidRequests = [result.request, ...(state.voidRequests || []).filter(v => v.id !== result.request.id)];
+          showToast(result.request.status === 'approved' ? 'First daily void automatically approved.' : 'Void request sent for Manager/Administrator approval.');
+        } else {
+          await TinyToesAPI.enqueue('receipt_void_request', requestId, 'upsert', rec.branchId, { receiptId: rec.id, reason: String(reason).trim() });
+          rec.status = 'Void Pending Sync';
+          rec.voidReason = String(reason).trim();
+          rec.voidRequestId = requestId;
+          showToast('Void request saved offline. It is NOT approved and will be checked by the server when internet returns.');
+        }
+        persistAll('Submitted void request for Receipt No. ' + rec.receiptNo);
+        renderCurrentRoleView();
+      } catch (error) {
+        showToast('Void request was not submitted: ' + (error.message || ''));
+      }
     }
 
     // =========================================================================
