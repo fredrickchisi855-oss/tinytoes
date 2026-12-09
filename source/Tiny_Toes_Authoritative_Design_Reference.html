@@ -1688,6 +1688,8 @@
     let adminPeriodMode = 'monthly'; // 'daily' | 'weekly' | 'monthly' | 'yearly' | 'custom'
     let adminCustomStart = shiftISODate(getTodayISO(), -7);
     let adminCustomEnd = getTodayISO();
+    let cashierReportStart = getTodayISO();
+    let cashierReportEnd = getTodayISO();
     let adminReceiptBranchFilter = 'all';
     let adminReceiptCategoryFilter = 'all';
     let adminReceiptMethodFilter = 'all';
@@ -4277,7 +4279,18 @@
               <div class="sub-card text-center"><div class="kpi-label">EcoCash</div><strong style="color:var(--sky);">${centsToUSD(modes.EcoCash)}</strong></div>
               <div class="sub-card text-center"><div class="kpi-label">Swipe</div><strong style="color:var(--plum);">${centsToUSD(modes['Bank/Swipe'])}</strong></div>
             </div>
-            <button type="button" onclick="downloadCashierDailyPDF()" class="btn btn-plum w-full">Download Daily PDF Report</button>
+            <div class="sub-card stack-2" style="background:var(--plum-soft);border-color:var(--plum-border);">
+              <div style="font-size:11px;font-weight:800;color:var(--plum);text-transform:uppercase;">PDF Report Dates</div>
+              <div class="grid-2">
+                <div><label class="label">From date</label><input type="date" class="input" value="${esc(cashierReportStart)}" max="${getTodayISO()}" onchange="cashierReportStart=this.value; if(cashierReportEnd<cashierReportStart) cashierReportEnd=this.value; renderCurrentRoleView();" /></div>
+                <div><label class="label">To date</label><input type="date" class="input" value="${esc(cashierReportEnd)}" min="${esc(cashierReportStart)}" max="${getTodayISO()}" onchange="cashierReportEnd=this.value; renderCurrentRoleView();" /></div>
+              </div>
+              <div class="flex-wrap">
+                <button type="button" class="btn btn-xs ${cashierReportStart===getTodayISO()&&cashierReportEnd===getTodayISO()?'btn-plum':'btn-soft'}" onclick="cashierReportStart=getTodayISO();cashierReportEnd=getTodayISO();renderCurrentRoleView();">Today</button>
+                <button type="button" class="btn btn-xs ${cashierReportStart===shiftISODate(getTodayISO(),-1)&&cashierReportEnd===shiftISODate(getTodayISO(),-1)?'btn-plum':'btn-soft'}" onclick="cashierReportStart=shiftISODate(getTodayISO(),-1);cashierReportEnd=cashierReportStart;renderCurrentRoleView();">Yesterday</button>
+              </div>
+            </div>
+            <button type="button" onclick="downloadCashierDailyPDF()" class="btn btn-plum w-full">Download PDF Report</button>
             <button type="button" onclick="exportReceiptsCSV()" class="btn btn-soft w-full">Export Receipts CSV</button>
           </div>
           ${renderCategoryBalancesCard(opBranch.id, `${opBranch.shortCode} Category Balances`)}
@@ -4445,12 +4458,19 @@
       if (!currentUser || currentUser.role !== 'Cashier' || !branch || !branch.id || branch.id === 'all') {
         showToast('Cashier account and assigned branch are required for this report'); return;
       }
-      const today = getTodayISO();
-      const rows = state.receipts.filter(r => r.branchId === branch.id && r.date === today && String(r.issuedBy || '').trim() === String(currentUser.name || '').trim());
+      const start = String(cashierReportStart || getTodayISO());
+      const end = String(cashierReportEnd || start);
+      if (!start || !end || start > end) { showToast('Choose a valid report date range'); return; }
+      const rows = state.receipts.filter(r =>
+        r.branchId === branch.id &&
+        String(r.date || '') >= start && String(r.date || '') <= end &&
+        String(r.issuedBy || '').trim() === String(currentUser.name || '').trim()
+      );
+      const periodLabel = start === end ? 'Selected day (' + start + ')' : 'Custom period (' + start + ' to ' + end + ')';
       createProfessionalCashierPDF({
         rows, branchLabel: branch.name, cashierLabel: currentUser.name || 'Cashier',
-        periodLabel: 'Today (' + today + ')',
-        filename: 'TinyToes_Cashier_' + String(branch.shortCode || 'branch').replace(/[^a-z0-9_-]/gi,'-') + '_' + today + '.pdf'
+        periodLabel,
+        filename: 'TinyToes_Cashier_' + String(branch.shortCode || 'branch').replace(/[^a-z0-9_-]/gi,'-') + '_' + start + '_to_' + end + '.pdf'
       });
     }
 
