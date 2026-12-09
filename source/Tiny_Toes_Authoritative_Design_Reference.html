@@ -1228,7 +1228,7 @@
       <div class="grid-2 no-print">
         <button type="button" onclick="window.print()" class="btn btn-emerald">Print Receipt</button>
         <button type="button" onclick="downloadCurrentReceiptPDF()" class="btn btn-plum">Download PDF</button>
-        <button type="button" onclick="copyCurrentModalReceiptText()" class="btn btn-plum-soft">Copy WhatsApp Text</button>
+        <button type="button" onclick="sendCurrentReceiptPDFWhatsApp()" class="btn btn-plum-soft">Send PDF on WhatsApp</button>
       </div>
     </div>
   </div>
@@ -4980,7 +4980,7 @@
       mountEmblems();
     }
 
-    async function downloadCurrentReceiptPDF() {
+    function buildCurrentReceiptPDFBlob() {
       const r = modalReceiptCache;
       if (!r) { showToast('Open a receipt first'); return; }
       const br = getBranchById(r.branchId);
@@ -5021,12 +5021,38 @@
       const xref=pdf.length; pdf+='xref\\n0 '+(objs.length+1)+'\\n0000000000 65535 f \\n';
       for(let i=1;i<offsets.length;i++) pdf+=String(offsets[i]).padStart(10,'0')+' 00000 n \\n';
       pdf+='trailer\\n<< /Size '+(objs.length+1)+' /Root '+catalog+' 0 R >>\\nstartxref\\n'+xref+'\\n%%EOF';
-      const url=URL.createObjectURL(new Blob([pdf],{type:'application/pdf'}));
-      const a=document.createElement('a'); a.href=url;
-      a.download='TinyToes-Receipt-'+String(formatReceiptNo(r.receiptNo)).replace(/[^a-zA-Z0-9_-]/g,'')+'.pdf';
+      return new Blob([pdf],{type:'application/pdf'});
+    }
+
+    function currentReceiptPdfFilename() {
+      const r = modalReceiptCache;
+      return 'TinyToes-Receipt-'+String(formatReceiptNo(r?.receiptNo || '')).replace(/[^a-zA-Z0-9_-]/g,'')+'.pdf';
+    }
+
+    async function downloadCurrentReceiptPDF() {
+      if (!modalReceiptCache) { showToast('Open a receipt first'); return; }
+      const blob = buildCurrentReceiptPDFBlob();
+      const url=URL.createObjectURL(blob);
+      const a=document.createElement('a'); a.href=url; a.download=currentReceiptPdfFilename();
       document.body.appendChild(a); a.click(); a.remove();
       setTimeout(()=>URL.revokeObjectURL(url),60000);
       showToast('Receipt PDF download started');
+    }
+
+    async function sendCurrentReceiptPDFWhatsApp() {
+      if (!modalReceiptCache) { showToast('Open a receipt first'); return; }
+      const blob = buildCurrentReceiptPDFBlob();
+      const file = new File([blob], currentReceiptPdfFilename(), {type:'application/pdf'});
+      if (navigator.share && navigator.canShare && navigator.canShare({files:[file]})) {
+        try {
+          await navigator.share({files:[file], title:'Tiny Toes payment receipt', text:'Payment receipt attached.'});
+        } catch (e) {
+          if (e?.name !== 'AbortError') showToast('Could not share PDF. Please download it and attach it in WhatsApp.');
+        }
+        return;
+      }
+      await downloadCurrentReceiptPDF();
+      showToast('PDF downloaded. Attach it in WhatsApp to send.');
     }
 
     function closeSlipModal() {
