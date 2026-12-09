@@ -2572,11 +2572,43 @@
     // App startup always requires a deliberate, manual sign-in.
     // Do not call /api/me or restore the cached offline identity on page load.
     // Offline verification remains available only after the user submits the login form.
-    function restoreAccountSession() {
-      currentUser = null;
-      activeBranchId = 'all';
-      currentTab = '';
+    async function restoreAccountSession() {
+      // Closing or reopening the app is not a sign-out.
       renderLoginScreen();
+      try {
+        if (sessionStorage.getItem('tinytoesSignedOut') === '1') return;
+        if (localStorage.getItem('tinytoesSignedOutLocally') === '1') return;
+      } catch (storageError) {
+        // Continue with the session check when storage access is restricted.
+      }
+      if (!window.TinyToesAPI) return;
+      try {
+        if (TinyToesAPI.isOnline()) {
+          try {
+            const user = await TinyToesAPI.me();
+            if (user) {
+              await startSession(user);
+              return;
+            }
+            // Server-confirmed expired or absent session: require manual sign-in.
+            return;
+          } catch (networkError) {
+            // Do not use cached identity after an HTTP/auth response.
+            if (networkError && networkError.status) throw networkError;
+          }
+        }
+        const offlineUser = await TinyToesAPI.restoreOfflineSession();
+        if (offlineUser) {
+          await startSession(offlineUser);
+          return;
+        }
+      } catch (restoreError) {
+        currentUser = null;
+        activeBranchId = 'all';
+        currentTab = '';
+        renderLoginScreen();
+        showLoginError('Your saved session could not be restored. Please sign in again. Your saved school records remain on this device.');
+      }
     }
     function renderHeaderBranchSwitcher() {
       const host = document.getElementById('hdrBranchHost');
