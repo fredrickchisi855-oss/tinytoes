@@ -4980,59 +4980,111 @@
       mountEmblems();
     }
 
-    function buildCurrentReceiptPDFBlob() {
+    async function buildCurrentReceiptPDFBlob() {
       const r = modalReceiptCache;
       if (!r) { showToast('Open a receipt first'); return null; }
       const br = getBranchById(r.branchId);
-      const escPdf = v => String(v ?? '').normalize('NFKD')
-        .replace(/[^\x20-\x7E]/g, '?')
-        .replace(/\\/g, '\\\\').replace(/\(/g, '\\(').replace(/\)/g, '\\)');
-      const objects = [];
-      const add = value => { objects.push(value); return objects.length; };
-      const catalog = add('');
-      const pages = add('');
-      const font = add('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>');
-      const bold = add('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold >>');
+      const ascii = v => String(v ?? '').normalize('NFKD').replace(/[^\x20-\x7E]/g, '?');
+      const esc = v => ascii(v).replace(/\\/g,'\\\\').replace(/\(/g,'\\(').replace(/\)/g,'\\)');
       const commands = [];
-      const txt = (value,x,y,size=10,isBold=false,color='0.15 0.12 0.14') =>
-        commands.push(color+' rg BT /'+(isBold?'F2':'F1')+' '+size+' Tf 1 0 0 1 '+x+' '+y+' Tm ('+escPdf(value)+') Tj ET');
-      const line = (x,y,x2,y2) => commands.push('0.82 0.72 0.73 RG 0.8 w '+x+' '+y+' m '+x2+' '+y2+' l S');
-      commands.push('1 1 1 rg 0 0 595 420 re f','0.56 0.15 0.19 rg 0 410 595 10 re f','0.99 0.94 0.94 rg 24 24 547 370 re f');
-      txt(state.settings.schoolName || 'Tiny Toes Daycare & Pre-School',38,365,17,true,'0.56 0.15 0.19');
-      txt(state.settings.tagline || 'Where Little Minds Grow',38,348,9,false,'0.48 0.34 0.35');
-      txt('OFFICIAL PAYMENT RECEIPT',38,316,12,true,'0.56 0.15 0.19');
-      txt('BRANCH',38,286,8,true,'0.48 0.34 0.35'); txt(br?.name || '',38,270,11,true);
-      txt('DATE',310,286,8,true,'0.48 0.34 0.35'); txt(r.date || '',310,270,11,true);
-      txt('RECEIPT NO.',430,286,8,true,'0.48 0.34 0.35'); txt(formatReceiptNo(r.receiptNo),430,270,11,true);
-      line(38,252,557,252);
-      txt('RECEIVED FROM',38,230,8,true,'0.48 0.34 0.35'); txt(r.receivedFrom || '',38,211,12,true);
-      txt('THE SUM OF',38,183,8,true,'0.48 0.34 0.35'); txt(r.sumWords || buildAmountWords(r.dollars,r.cents),38,164,11);
-      txt('FOR',38,136,8,true,'0.48 0.34 0.35'); txt(r.forText || '',38,117,11);
-      commands.push('0.56 0.15 0.19 rg 390 104 167 65 re f');
-      txt('TOTAL PAID',402,148,8,true,'1 1 1');
-      txt(centsToUSD(r.totalCents),402,121,19,true,'1 1 1');
-      txt('PAYMENT METHOD',38,80,8,true,'0.48 0.34 0.35'); txt((r.paymentMethod || 'CASH').toUpperCase(),38,62,11,true);
-      txt('SIGNATURE',310,80,8,true,'0.48 0.34 0.35'); txt(r.signature || '',310,62,11,true);
-      line(38,48,557,48); txt('With Thanks',250,31,10,true,'0.56 0.15 0.19');
+      const plum = '0.17 0.08 0.21';
+      const burgundy = '0.56 0.15 0.19';
+      const text = (v,x,y,size=10,bold=false,color='0.07 0.07 0.07') =>
+        commands.push(color+' rg BT /'+(bold?'F2':'F1')+' '+size+' Tf 1 0 0 1 '+x+' '+y+' Tm ('+esc(v)+') Tj ET');
+      const stroke = (x,y,x2,y2,w=0.8,dotted=false) =>
+        commands.push(plum+' RG '+w+' w '+(dotted?'[1.5 2] 0 d ':'[] 0 d ')+x+' '+y+' m '+x2+' '+y2+' l S');
+      const rect = (x,y,w,h,fill=false,radius=0) => {
+        if(radius) commands.push(plum+' RG 1.2 w '+x+' '+(y+radius)+' m '+x+' '+(y+h-radius)+' l '+x+' '+(y+h-radius)+' '+x+' '+(y+h)+' '+(x+radius)+' '+(y+h)+' c '+(x+w-radius)+' '+(y+h)+' l '+(x+w)+' '+(y+h)+' '+(x+w)+' '+(y+h-radius)+' c '+(x+w)+' '+(y+radius)+' l '+(x+w)+' '+y+' '+(x+w-radius)+' '+y+' c '+(x+radius)+' '+y+' l '+x+' '+y+' '+x+' '+(y+radius)+' c S');
+        else commands.push(plum+' RG 1.2 w '+x+' '+y+' '+w+' '+h+' re '+(fill?'f':'S'));
+      };
+      const wrap = (value,max=74) => {
+        const words=ascii(value).split(/\s+/).filter(Boolean), lines=[];
+        let line='';
+        for(const word of words){const next=line?line+' '+word:word;if(next.length>max&&line){lines.push(line);line=word;}else line=next;}
+        if(line)lines.push(line);
+        return lines.length?lines:[''];
+      };
 
-      const stream = commands.join('\n');
-      const streamLength = new TextEncoder().encode(stream).length;
-      const content = add('<< /Length '+streamLength+' >>\nstream\n'+stream+'\nendstream');
-      const page = add('<< /Type /Page /Parent '+pages+' 0 R /MediaBox [0 0 595 420] /Resources << /Font << /F1 '+font+' 0 R /F2 '+bold+' 0 R >> >> /Contents '+content+' 0 R >>');
-      objects[catalog-1] = '<< /Type /Catalog /Pages '+pages+' 0 R >>';
-      objects[pages-1] = '<< /Type /Pages /Kids ['+page+' 0 R] /Count 1 >>';
+      // Landscape receipt-book sheet; proportions and fields follow the on-screen book slip.
+      commands.push('1 1 1 rg 0 0 595 340 re f');
+      rect(15,15,565,310,false,5);
+      // Brand mark fallback is always drawn; actual school logo is overlaid when available.
+      commands.push(burgundy+' rg 27 269 42 42 re f');
+      commands.push('1 1 1 rg 35 278 m 48 300 l 61 278 l 54 278 l 48 289 l 42 278 l h f');
+      text(state.settings.schoolName || 'Tiny Toes Daycare & Pre-School',78,296,14,true,plum);
+      text(state.settings.tagline || 'Where Little Minds Grow',78,281,9,false,plum);
+      const contact=[br?.address1,br?.address2,br?.phone?'Cell: '+br.phone:'',br?.email].filter(Boolean);
+      contact.slice(0,4).forEach((line,i)=>{const t=ascii(line);text(t,555-Math.min(170,t.length*4.3),300-i*12,8,true);});
+      text('Date:',28,247,9,true);text(r.date||'',62,247,9,true);
+      stroke(60,241,250,241,0.7,true);
+      text('RECEIPT No.',438,247,9,true);text(formatReceiptNo(r.receiptNo),510,247,12,true,burgundy);
+      text('Received From:',28,219,9,true);text(r.receivedFrom||'',115,219,10,true);
+      stroke(115,213,420,213,0.7,true);
+      text('The Sum of:',28,188,9,true);
+      const sumLines=wrap(r.sumWords||buildAmountWords(r.dollars,r.cents),58).slice(0,2);
+      sumLines.forEach((line,i)=>text(line,115,188-i*13,9,true));
+      stroke(115,168,420,168,0.7,true);
+      text('For:',28,143,9,true);
+      const forLines=wrap(r.forText||'',62).slice(0,3);
+      forLines.forEach((line,i)=>text(line,65,143-i*12,8.5,true));
+      for(let i=0;i<Math.min(3,forLines.length);i++)stroke(65,137-i*12,420,137-i*12,0.6,true);
 
-      let pdf = '%PDF-1.4\n';
-      const offsets = [0];
-      objects.forEach((object,index) => {
-        offsets.push(new TextEncoder().encode(pdf).length);
-        pdf += (index+1)+' 0 obj\n'+object+'\nendobj\n';
-      });
-      const xrefOffset = new TextEncoder().encode(pdf).length;
-      pdf += 'xref\n0 '+(objects.length+1)+'\n0000000000 65535 f \n';
-      for (let i=1;i<offsets.length;i++) pdf += String(offsets[i]).padStart(10,'0')+' 00000 n \n';
-      pdf += 'trailer\n<< /Size '+(objects.length+1)+' /Root '+catalog+' 0 R >>\nstartxref\n'+xrefOffset+'\n%%EOF';
-      return new Blob([new TextEncoder().encode(pdf)],{type:'application/pdf'});
+      // Dollar / cents ledger box from the physical receipt design.
+      rect(430,95,125,105,false,0);
+      commands.push(plum+' RG 1 w 430 176 m 555 176 l S 520 176 m 520 200 l S 520 95 m 520 176 l S');
+      text('$',472,184,10,true);text('c',535,184,10,true);
+      const dollars=(r.dollars ?? Math.floor((r.totalCents||0)/100)).toLocaleString();
+      const cents=String(r.cents ?? ((r.totalCents||0)%100)).padStart(2,'0');
+      text(dollars,438,132,11,true);text(cents,528,132,11,true);
+
+      text('Signature:',28,69,9,true);text(r.signature||'',92,69,9,true);
+      stroke(90,63,300,63,0.7,true);
+      const mode=(r.paymentMethod||'CASH').toUpperCase();
+      const modeW=Math.max(62,Math.min(105,mode.length*5+16));
+      commands.push(plum+' RG 0.9 w 325 57 '+modeW+' 19 re S');
+      text(mode,332,64,7.5,true);
+      text('With Thanks',465,64,9,true,plum);
+
+      // Read the already-mounted official logo so the PDF carries the same mark as print.
+      let jpegBytes=null, logoW=0, logoH=0;
+      try {
+        const logo=document.querySelector('#modalBookSlip [data-emblem-slot] img');
+        if(logo && logo.complete && logo.naturalWidth){
+          const canvas=document.createElement('canvas');canvas.width=logo.naturalWidth;canvas.height=logo.naturalHeight;
+          const ctx=canvas.getContext('2d');ctx.drawImage(logo,0,0);
+          const data=canvas.toDataURL('image/jpeg',0.92).split(',')[1];
+          const raw=atob(data);jpegBytes=new Uint8Array(raw.length);
+          for(let i=0;i<raw.length;i++)jpegBytes[i]=raw.charCodeAt(i);
+          logoW=canvas.width;logoH=canvas.height;
+          commands.push('q 42 0 0 42 27 269 cm /Im1 Do Q');
+        }
+      } catch(e) { /* keep the vector emblem fallback if image export is unavailable */ }
+
+      const stream=commands.join('\n');
+      const encoder=new TextEncoder();
+      const chunks=[], offsets=[0];let byteLength=0;
+      const pushText=v=>{const b=encoder.encode(v);chunks.push(b);byteLength+=b.length;};
+      const pushBytes=b=>{chunks.push(b);byteLength+=b.length;};
+      const object=(n,body)=>{offsets[n]=byteLength;pushText(n+' 0 obj\n'+body+'\nendobj\n');};
+      pushText('%PDF-1.4\n%\xE2\xE3\xCF\xD3\n');
+      object(1,'<< /Type /Catalog /Pages 2 0 R >>');
+      object(2,'<< /Type /Pages /Kids [7 0 R] /Count 1 >>');
+      object(3,'<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>');
+      object(4,'<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold >>');
+      if(jpegBytes){
+        offsets[5]=byteLength;
+        pushText('5 0 obj\n<< /Type /XObject /Subtype /Image /Width '+logoW+' /Height '+logoH+' /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length '+jpegBytes.length+' >>\nstream\n');
+        pushBytes(jpegBytes);pushText('\nendstream\nendobj\n');
+      }
+      const contentId=jpegBytes?6:5, pageId=jpegBytes?7:6;
+      const resources=jpegBytes?'<< /Font << /F1 3 0 R /F2 4 0 R >> /XObject << /Im1 5 0 R >> >>':'<< /Font << /F1 3 0 R /F2 4 0 R >> >>';
+      object(contentId,'<< /Length '+encoder.encode(stream).length+' >>\nstream\n'+stream+'\nendstream');
+      object(pageId,'<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 340] /Resources '+resources+' /Contents '+contentId+' 0 R >>');
+      const xref=byteLength;const size=pageId+1;
+      pushText('xref\n0 '+size+'\n0000000000 65535 f \n');
+      for(let i=1;i<size;i++)pushText(String(offsets[i]||0).padStart(10,'0')+' 00000 n \n');
+      pushText('trailer\n<< /Size '+size+' /Root 1 0 R >>\nstartxref\n'+xref+'\n%%EOF');
+      return new Blob(chunks,{type:'application/pdf'});
     }
     function currentReceiptPdfFilename() {
       const r = modalReceiptCache;
@@ -5041,7 +5093,8 @@
 
     async function downloadCurrentReceiptPDF() {
       if (!modalReceiptCache) { showToast('Open a receipt first'); return; }
-      const blob = buildCurrentReceiptPDFBlob();
+      const blob = await buildCurrentReceiptPDFBlob();
+      if (!blob) return;
       const url=URL.createObjectURL(blob);
       const a=document.createElement('a'); a.href=url; a.download=currentReceiptPdfFilename();
       document.body.appendChild(a); a.click(); a.remove();
@@ -5051,7 +5104,8 @@
 
     async function sendCurrentReceiptPDFWhatsApp() {
       if (!modalReceiptCache) { showToast('Open a receipt first'); return; }
-      const blob = buildCurrentReceiptPDFBlob();
+      const blob = await buildCurrentReceiptPDFBlob();
+      if (!blob) return;
       const file = new File([blob], currentReceiptPdfFilename(), {type:'application/pdf'});
       if (navigator.share && navigator.canShare && navigator.canShare({files:[file]})) {
         try {
