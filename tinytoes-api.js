@@ -226,6 +226,11 @@
       }
     } catch (error) {
       if (error && error.status) throw error;
+      // Do not silently switch to offline authentication while the device reports an internet connection.
+      // This keeps API/network failures visible instead of misreporting them as a missing offline record.
+      if (navigator.onLine) {
+        throw new Error('The phone is online, but Tiny Toes could not reach its sign-in server. Check the connection to the preview server and try again. Your offline records have not been changed.');
+      }
       user = await loginOffline(username, password);
     }
     try { localStorage.setItem('tinytoesLastAccount', String(username).trim().toLowerCase()); localStorage.removeItem('tinytoesSignedOutLocally'); } catch (storageError) {}
