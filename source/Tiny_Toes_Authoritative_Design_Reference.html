@@ -4984,7 +4984,7 @@
       const r = modalReceiptCache;
       if (!r) { showToast('Open a receipt first'); return; }
       const br = getBranchById(r.branchId);
-      const escPdf = v => String(v ?? '').normalize('NFKD').replace(/[^\\x20-\\x7E]/g, '?').replace(/\\\\/g, '\\\\\\').replace(/\\(/g, '\\\\(').replace(/\\)/g, '\\\\)');
+      const escPdf = v => String(v ?? '').normalize('NFKD').replace(/[^\x20-\x7E]/g, '?').replace(/\\/g, '\\\\').replace(/\(/g, '\\(').replace(/\)/g, '\\)');
       const objs = [];
       const add = v => { objs.push(v); return objs.length; };
       const catalog = add('');
