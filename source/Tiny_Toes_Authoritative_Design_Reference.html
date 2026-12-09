@@ -1036,6 +1036,72 @@
       }
     }
 
+
+    /* Receipt output: print only the original physical book slip on one page. */
+    @page {
+      size: A5 landscape;
+      margin: 7mm;
+    }
+    @media print {
+      html, body {
+        width: 100% !important;
+        height: auto !important;
+        min-height: 0 !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        background: #ffffff !important;
+        overflow: visible !important;
+      }
+      body * {
+        visibility: hidden !important;
+      }
+      #printSlipModal,
+      #printSlipModal * {
+        visibility: visible !important;
+      }
+      #printSlipModal {
+        display: block !important;
+        position: absolute !important;
+        inset: 0 !important;
+        width: 100% !important;
+        height: auto !important;
+        min-height: 0 !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        background: #ffffff !important;
+        overflow: visible !important;
+      }
+      #printSlipModal .modal-box {
+        display: block !important;
+        width: 100% !important;
+        max-width: none !important;
+        max-height: none !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        border: 0 !important;
+        border-radius: 0 !important;
+        box-shadow: none !important;
+        overflow: visible !important;
+      }
+      #modalBookSlip {
+        display: block !important;
+        width: 100% !important;
+        max-width: 100% !important;
+        box-sizing: border-box !important;
+        margin: 0 !important;
+        padding: 12px !important;
+        border: 1.5px solid #2b1436 !important;
+        border-radius: 4px !important;
+        background: #ffffff !important;
+        break-inside: avoid !important;
+        page-break-inside: avoid !important;
+      }
+      #printSlipModal .no-print {
+        display: none !important;
+        visibility: hidden !important;
+      }
+    }
+
   </style>
 </head>
 <body>
