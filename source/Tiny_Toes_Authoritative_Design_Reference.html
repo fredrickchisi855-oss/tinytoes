@@ -5141,9 +5141,11 @@
       // Keep the "For" value on the same text column as "Received From"
       // and "The Sum of". The left edge of the amount ledger is x=430,
       // so the description is confined to the matching 115–420 text column.
-      const forLines=wrap(r.forText||'',54).slice(0,3);
+      // Wrap the itemisation to the actual description column so no text
+      // drifts into the dollar/cents ledger. Keep dotted rules below each line.
+      const forLines=wrap(r.forText||'',42).slice(0,3);
       forLines.forEach((line,i)=>text(line,115,143-i*12,8.5,true));
-      for(let i=0;i<forLines.length;i++)stroke(115,137-i*12,420,137-i*12,0.6,true);
+      for(let i=0;i<forLines.length;i++)stroke(115,133-i*12,420,133-i*12,0.6,true);
 
       // Dollar / cents ledger box from the physical receipt design.
       rect(430,95,125,105,false,0);
