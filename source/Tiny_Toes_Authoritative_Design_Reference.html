@@ -1114,7 +1114,15 @@
   <!-- =======================================================================
        VIEW A: ROLE & BRANCH LOGIN SCREEN
        ======================================================================= -->
-  <div id="loginView" class="login-screen no-print">
+  <div id="sessionRestoreView" class="login-screen no-print" aria-live="polite">
+    <div class="login-card" style="text-align:center;">
+      <div data-emblem-slot style="display:flex;justify-content:center;margin-bottom:12px;"></div>
+      <h1 style="margin:0;color:var(--plum);font-size:17px;">Tiny Toes Daycare &amp; Pre-School</h1>
+      <p style="margin:8px 0 0;color:var(--muted);font-size:13px;">Restoring your session…</p>
+      <p style="margin:5px 0 0;color:var(--muted);font-size:11px;">Please wait while we securely reopen your workspace.</p>
+    </div>
+  </div>
+  <div id="loginView" class="login-screen no-print hidden">
     <div class="login-card stack-4">
       <div class="flex-center">
         <div data-emblem-slot></div>
@@ -2569,44 +2577,52 @@
       }
     }
 
-    // App startup always requires a deliberate, manual sign-in.
-    // Do not call /api/me or restore the cached offline identity on page load.
-    // Offline verification remains available only after the user submits the login form.
+    // Keep the login form hidden while checking an existing session.
+    // Closing/reopening is not a sign-out; only the explicit sign-out lock ends this device session.
     async function restoreAccountSession() {
-      // Closing or reopening the app is not a sign-out.
-      renderLoginScreen();
+      const restoreView = document.getElementById('sessionRestoreView');
+      const loginView = document.getElementById('loginView');
+      const showLogin = () => {
+        if (restoreView) restoreView.classList.add('hidden');
+        if (loginView) loginView.classList.remove('hidden');
+        renderLoginScreen();
+      };
       try {
-        if (sessionStorage.getItem('tinytoesSignedOut') === '1') return;
-        if (localStorage.getItem('tinytoesSignedOutLocally') === '1') return;
+        if (sessionStorage.getItem('tinytoesSignedOut') === '1') { showLogin(); return; }
+        if (localStorage.getItem('tinytoesSignedOutLocally') === '1') { showLogin(); return; }
       } catch (storageError) {
-        // Continue with the session check when storage access is restricted.
+        // If storage is restricted, continue checking the server session.
       }
-      if (!window.TinyToesAPI) return;
+      if (!window.TinyToesAPI) { showLogin(); return; }
       try {
         if (TinyToesAPI.isOnline()) {
           try {
             const user = await TinyToesAPI.me();
             if (user) {
               await startSession(user);
+              if (restoreView) restoreView.classList.add('hidden');
               return;
             }
-            // Server-confirmed expired or absent session: require manual sign-in.
+            // Server confirmed there is no active session.
+            showLogin();
             return;
           } catch (networkError) {
-            // Do not use cached identity after an HTTP/auth response.
+            // An HTTP/auth response is definitive; only transport failures may use offline restore.
             if (networkError && networkError.status) throw networkError;
           }
         }
         const offlineUser = await TinyToesAPI.restoreOfflineSession();
         if (offlineUser) {
           await startSession(offlineUser);
+          if (restoreView) restoreView.classList.add('hidden');
           return;
         }
+        showLogin();
       } catch (restoreError) {
         currentUser = null;
         activeBranchId = 'all';
         currentTab = '';
-        renderLoginScreen();
+        showLogin();
         showLoginError('Your saved session could not be restored. Please sign in again. Your saved school records remain on this device.');
       }
     }
@@ -2706,6 +2722,7 @@
       const passwordField = document.getElementById('loginPassword');
       if (passwordField) passwordField.value = '';
       document.getElementById('loginView').classList.add('hidden');
+      document.getElementById('sessionRestoreView')?.classList.add('hidden');
       document.getElementById('workspaceView').classList.remove('hidden');
       document.getElementById('hdrSchoolName').textContent = state.settings.schoolName;
       document.getElementById('hdrSchoolTagline').textContent = state.settings.tagline;
