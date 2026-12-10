@@ -1397,9 +1397,9 @@
     const BRANCHES_KEY = 'tiny_toes_branches_v4';
 
     // Active school fee period. Existing untagged receipts remain historical/unassigned.
-    const CURRENT_ACADEMIC_YEAR = 2026;
-    const CURRENT_ACADEMIC_TERM = 3;
-    const CURRENT_TERM_KEY = CURRENT_ACADEMIC_YEAR + '-T' + CURRENT_ACADEMIC_TERM;
+    let CURRENT_ACADEMIC_YEAR = 2026;
+    let CURRENT_ACADEMIC_TERM = 3;
+    let CURRENT_TERM_KEY = CURRENT_ACADEMIC_YEAR + '-T' + CURRENT_ACADEMIC_TERM;
     const ACADEMIC_TERM_LABELS = { 1: 'Term 1', 2: 'Term 2', 3: 'Term 3' };
 
     const FEE_CATEGORIES = [
@@ -1747,6 +1747,10 @@
 
     let branches = loadBranchesSafe();
     let state = loadStateSafe();
+    state.academicPeriod = state.academicPeriod || { year: 2026, term: 3 };
+    CURRENT_ACADEMIC_YEAR = Math.max(2026, Number(state.academicPeriod.year) || 2026);
+    CURRENT_ACADEMIC_TERM = Math.min(3, Math.max(1, Number(state.academicPeriod.term) || 3));
+    CURRENT_TERM_KEY = CURRENT_ACADEMIC_YEAR + '-T' + CURRENT_ACADEMIC_TERM;
     let currentUser = null;
     let receiptVoidSettings = { auto_limit_minor: null, unlimited: true, available: false };
     let voidPollTimer = null;
@@ -2592,6 +2596,7 @@
         { id: 'void_settings', label: 'Void Rules', icon: '⚙️' },
         { id: 'branches', label: 'Branches', icon: '🏫' },
         { id: 'learners', label: 'Learners', icon: '🧒' },
+        { id: 'academic_terms', label: 'Academic Terms', icon: '📅' },
         { id: 'staff', label: 'Staff', icon: '🔐' }
       ],
       Teacher: [
@@ -3110,6 +3115,59 @@
 
       if (tab === 'day_end') return renderDayEndReportTab();
       if (tab === 'expenses') return renderAccountantTab('expenses');
+
+      if (tab === 'academic_terms') {
+        const learners = state.learners.filter(l => matchesActiveBranch(l.branchId));
+        const termRows = learners.map(l => {
+          const periods = [1, 2, 3].map(term => {
+            const key = String(CURRENT_ACADEMIC_YEAR) + '-T' + term;
+            const schedule = l.termFeesByPeriod && l.termFeesByPeriod[key];
+            const expected = schedule ? getLearnerTermFeeCents(l, CURRENT_ACADEMIC_YEAR, term) : 0;
+            const paid = getLearnerPaidCents(l.id, CURRENT_ACADEMIC_YEAR, term);
+            return { term, configured: !!schedule, expected, paid, balance: Math.max(0, expected - paid) };
+          });
+          const arrears = periods.filter(p => p.term < CURRENT_ACADEMIC_TERM && p.configured).reduce((sum, p) => sum + p.balance, 0);
+          const current = periods.find(p => p.term === CURRENT_ACADEMIC_TERM);
+          return `<div class="sub-card stack-2">
+            <div class="flex-between"><strong>${esc(l.name)}</strong><span class="badge badge-sky">${esc(l.group || 'Learner')}</span></div>
+            <div style="font-size:11px;color:var(--muted)">${esc(getBranchLabel(l.branchId))}</div>
+            <div class="grid-2">
+              <div><div style="font-size:10px;color:var(--muted)">${ACADEMIC_TERM_LABELS[CURRENT_ACADEMIC_TERM]} fee</div><strong>${current.configured ? centsToUSD(current.expected) : 'Not set'}</strong></div>
+              <div><div style="font-size:10px;color:var(--muted)">Current balance</div><strong>${current.configured ? centsToUSD(current.balance) : '—'}</strong></div>
+              <div><div style="font-size:10px;color:var(--muted)">Earlier configured-term arrears</div><strong>${centsToUSD(arrears)}</strong></div>
+              <div><div style="font-size:10px;color:var(--muted)">Historical unassigned receipts</div><strong>${getUnassignedLearnerReceiptCount(l.id)}</strong></div>
+            </div>
+            <div style="font-size:10px;color:var(--muted)">${periods.map(p => `${ACADEMIC_TERM_LABELS[p.term]}: ${p.configured ? 'Fee ' + centsToUSD(p.expected) + ' • Paid ' + centsToUSD(p.paid) + ' • Due ' + centsToUSD(p.balance) : 'Fee not configured'}`).join(' | ')}</div>
+          </div>`;
+        }).join('');
+        return `
+          <div class="card stack-3">
+            <div><h2 class="section-title">Academic Terms &amp; Fee Schedules</h2>
+              <p style="font-size:12px;color:var(--muted)">Choose the active academic period. New receipts and new learner fee assignments use this period. Existing receipts keep their original term.</p></div>
+            <div class="grid-2">
+              <div><label class="label" for="academicYearSelect">Academic year</label><input class="input" id="academicYearSelect" type="number" min="2026" max="2100" value="${CURRENT_ACADEMIC_YEAR}" /></div>
+              <div><label class="label" for="academicTermSelect">Active term</label><select class="select" id="academicTermSelect"><option value="1" ${CURRENT_ACADEMIC_TERM===1?'selected':''}>Term 1 (Jan–Apr)</option><option value="2" ${CURRENT_ACADEMIC_TERM===2?'selected':''}>Term 2 (May–Aug)</option><option value="3" ${CURRENT_ACADEMIC_TERM===3?'selected':''}>Term 3 (Sep–Dec)</option></select></div>
+            </div>
+            <button type="button" class="btn btn-plum w-full" onclick="saveAcademicPeriod()">Save Active Academic Period</button>
+          </div>
+          <div class="card stack-3">
+            <h2 class="section-title">Set / Update a Learner's Term Fees</h2>
+            <form class="stack-2" onsubmit="saveLearnerTermFees(event)">
+              <div><label class="label" for="termFeeLearner">Learner</label><select class="select" id="termFeeLearner" required><option value="">Choose learner</option>${learners.map(l=>`<option value="${esc(l.id)}">${esc(l.name)} — ${esc(getBranchById(l.branchId).shortCode)}</option>`).join('')}</select></div>
+              <div class="grid-2">
+                <div><label class="label">School fees ($)</label><input class="input" id="termSchoolFees" type="number" min="0" step="0.01" value="0" /></div>
+                <div><label class="label">Uniforms ($)</label><input class="input" id="termUniforms" type="number" min="0" step="0.01" value="0" /></div>
+                <div><label class="label">Registration ($)</label><input class="input" id="termRegistrations" type="number" min="0" step="0.01" value="0" /></div>
+                <div><label class="label">Meals ($)</label><input class="input" id="termMeals" type="number" min="0" step="0.01" value="0" /></div>
+                <div><label class="label">Sports fee ($)</label><input class="input" id="termSportsFee" type="number" min="0" step="0.01" value="0" /></div>
+              </div>
+              <button type="submit" class="btn btn-plum w-full" ${learners.length ? '' : 'disabled'}>Save Learner Fee Schedule</button>
+            </form>
+            <p style="font-size:11px;color:var(--muted)">Only the selected learner and selected year/term fee schedule are updated. Payments and receipts are not changed. Older terms without a fee schedule are shown as not configured, not assumed to be zero arrears.</p>
+          </div>
+          <div class="card stack-3"><h2 class="section-title">Term Balances &amp; Arrears — ${CURRENT_ACADEMIC_YEAR}</h2>${termRows || '<p style="font-size:12px;color:var(--muted)">No learners in this branch.</p>'}</div>
+        `;
+      }
 
       if (tab === 'void_settings') {
         const limit = receiptVoidSettings.auto_limit_minor;
@@ -3896,6 +3954,50 @@
       }
     }
 
+    function saveAcademicPeriod() {
+      const year = Number(document.getElementById('academicYearSelect')?.value);
+      const term = Number(document.getElementById('academicTermSelect')?.value);
+      if (!Number.isInteger(year) || year < 2026 || year > 2100 || ![1,2,3].includes(term)) {
+        showToast('Choose a valid academic year and term.'); return;
+      }
+      state.academicPeriod = { year, term };
+      CURRENT_ACADEMIC_YEAR = year;
+      CURRENT_ACADEMIC_TERM = term;
+      CURRENT_TERM_KEY = year + '-T' + term;
+      persistAll('Changed active academic period to ' + year + ' Term ' + term);
+      renderCurrentRoleView();
+      showToast('Active period set to ' + year + ' Term ' + term);
+    }
+
+    async function saveLearnerTermFees(e) {
+      e.preventDefault();
+      const learner = state.learners.find(l => l.id === document.getElementById('termFeeLearner')?.value);
+      if (!learner) { showToast('Choose a learner.'); return; }
+      const cents = {
+        schoolFees: Math.round(Math.max(0, Number(document.getElementById('termSchoolFees').value) || 0) * 100),
+        uniforms: Math.round(Math.max(0, Number(document.getElementById('termUniforms').value) || 0) * 100),
+        registrations: Math.round(Math.max(0, Number(document.getElementById('termRegistrations').value) || 0) * 100),
+        meals: Math.round(Math.max(0, Number(document.getElementById('termMeals').value) || 0) * 100),
+        sportsFee: Math.round(Math.max(0, Number(document.getElementById('termSportsFee').value) || 0) * 100)
+      };
+      const total = Object.values(cents).reduce((sum, value) => sum + value, 0);
+      const key = String(CURRENT_ACADEMIC_YEAR) + '-T' + CURRENT_ACADEMIC_TERM;
+      const updated = { ...learner, termFeesByPeriod: { ...(learner.termFeesByPeriod || {}), [key]: { termFeeCents: total, categoryFeesCents: cents } } };
+      try {
+        const result = await queueWorkspaceRecord('learner', updated);
+        Object.assign(learner, updated);
+        if (CURRENT_ACADEMIC_YEAR === 2026 && CURRENT_ACADEMIC_TERM === 3) {
+          learner.termFeeCents = total;
+          learner.categoryFeesCents = cents;
+        }
+        persistAll('Updated ' + learner.name + ' fee schedule for ' + CURRENT_ACADEMIC_YEAR + ' Term ' + CURRENT_ACADEMIC_TERM);
+        renderCurrentRoleView();
+        showToast(result.synced ? 'Term fee schedule saved to server.' : 'Term fee schedule saved locally and queued for sync.');
+      } catch (error) {
+        showToast('Fee schedule was not saved: ' + (error.message || 'Server error'));
+      }
+    }
+
     async function adminAddLearner(e) {
       e.preventDefault();
       const branchId = document.getElementById('admLBranch').value;
@@ -3916,7 +4018,7 @@
       const learner = {
         id: 'lrn-' + (crypto.randomUUID ? crypto.randomUUID() : Date.now()),
         branchId, name, group, guardian, phone, termFeeCents, categoryFeesCents,
-        termFeesByPeriod: { [CURRENT_TERM_KEY]: { termFeeCents, categoryFeesCents } },
+        termFeesByPeriod: { ...(state.academicPeriod && state.academicPeriod.year === CURRENT_ACADEMIC_YEAR ? {} : {}), [CURRENT_TERM_KEY]: { termFeeCents, categoryFeesCents } },
         active: true
       };
       try {
