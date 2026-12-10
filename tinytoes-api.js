@@ -481,6 +481,18 @@
       ...row, ...(learnerMetadata.get(String(row.id)) || {}),
       id: row.id, branch_id: row.branch_id
     }));
+    // Learners enrolled while offline have no row in the core learners table;
+    // their synced learner record remains the durable source until reconciled.
+    const baseLearnerIds = new Set(mappedLearners.map(learner => String(learner.id)));
+    live.filter(record => record.entity_type === 'learner').forEach(record => {
+      const id = String(record.record_id);
+      if (!baseLearnerIds.has(id)) {
+        mappedLearners.push(mapLearner({
+          ...(record.data || {}), id, branch_id: record.branch_id
+        }));
+        baseLearnerIds.add(id);
+      }
+    });
     const learnerList = user.role === 'Parent'
       ? mappedLearners.filter(learner => learner.id === user.learnerId)
       : mappedLearners;
