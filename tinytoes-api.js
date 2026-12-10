@@ -7,7 +7,7 @@
   const STORE = 'operations';
   const RECORD_STORE = 'server_records';
   const PRIVATE_STORE = 'private_cache';
-  const roleToUi = { owner: 'Admin', administrator: 'Admin', teacher: 'Teacher', parent: 'Parent', cashier: 'Cashier', accountant: 'Accountant' };
+  const roleToUi = { owner: 'Admin', administrator: 'Admin', teacher: 'Teacher', receptionist: 'Receptionist', parent: 'Parent', cashier: 'Cashier', accountant: 'Accountant' };
   let dbPromise;
 
   function openDb() {

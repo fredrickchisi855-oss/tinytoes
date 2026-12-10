@@ -2605,6 +2605,9 @@
         { id: 'notices', label: 'Notices', icon: '📢' },
         { id: 'roster', label: 'My Class', icon: '🧒' }
       ],
+      Receptionist: [
+        { id: 'register', label: 'Register Learner', icon: '🧒' }
+      ],
       Cashier: [
         { id: 'issue', label: 'New Receipt', icon: '🧾' },
         { id: 'history', label: 'Receipts', icon: '📒' },
@@ -2951,6 +2954,7 @@
       else if (currentUser.role === 'Teacher') html = renderTeacherTab(currentTab);
       else if (currentUser.role === 'Cashier') html = renderCashierTab(currentTab);
       else if (currentUser.role === 'Accountant') html = renderAccountantTab(currentTab);
+      else if (currentUser.role === 'Receptionist') html = renderReceptionistTab(currentTab);
       else html = renderParentTab(currentTab);
 
       container.innerHTML = html;
@@ -3106,6 +3110,82 @@
         <div class="grid-2"><div class="sub-card"><div class="kpi-label">Voided Receipts</div><div class="kpi-val">${r.voided.length}</div></div><div class="sub-card"><div class="kpi-label">Pending Voids</div><div class="kpi-val">${r.pending.length}</div></div></div>
         <div class="flex-wrap"><button type="button" class="btn btn-plum" onclick="downloadDayEndFinancialPDF()">Download Day-End PDF</button><button type="button" class="btn btn-plum" onclick="downloadExpenseBreakdownPDF()">Download Expenses PDF</button><button type="button" class="btn btn-plum" onclick="downloadIncomeExpenditurePDF()">Download Income vs Expenditure PDF</button><button type="button" class="btn btn-emerald" onclick="exportDayEndReportCSV()">Export Excel / CSV</button></div>
         <p style="font-size:10.5px;color:var(--muted);margin:0;">Voided and pending-void receipts are excluded from collections but shown for reconciliation. CSV includes receipt and expense details.</p></div>`;
+    }
+
+    function renderReceptionistTab(tab) {
+      if (tab !== 'register') return '<div class="card">Choose Register Learner from the menu.</div>';
+      const branchId = currentUser && currentUser.branchId;
+      const branch = branchId && branchId !== 'all' ? getBranchById(branchId) : null;
+      if (!branch) return '<div class="card stack-2"><h2 class="section-title">Register a Learner</h2><p>Your Receptionist account must be assigned to one branch before you can register learners. Ask an Administrator to update your account.</p></div>';
+      return `
+        <div class="card stack-3">
+          <div class="flex-between">
+            <h2 class="section-title">Register a Learner</h2>
+            <span class="badge badge-plum">Assigned branch only</span>
+          </div>
+          <div class="sub-card"><strong>Branch:</strong> ${esc(branch.name || branch.shortCode || 'Assigned branch')}<div style="font-size:11px;color:var(--muted);">Learner records will be saved to this branch. Receptionists cannot set or change fees.</div></div>
+          <form class="stack-3" onsubmit="receptionistAddLearner(event)">
+            <div>
+              <label class="label" for="recLearnerName">Learner full name</label>
+              <input id="recLearnerName" class="input" type="text" autocomplete="off" required />
+            </div>
+            <div class="grid-2">
+              <div><label class="label" for="recLearnerDob">Date of birth</label><input id="recLearnerDob" class="input" type="date" /></div>
+              <div><label class="label" for="recLearnerClass">Class / group</label><input id="recLearnerClass" class="input" type="text" placeholder="e.g. Reception" /></div>
+            </div>
+            <div>
+              <label class="label" for="recGuardianName">Parent / guardian name</label>
+              <input id="recGuardianName" class="input" type="text" autocomplete="name" />
+            </div>
+            <div>
+              <label class="label" for="recGuardianPhone">Parent / guardian phone</label>
+              <input id="recGuardianPhone" class="input" type="tel" inputmode="tel" autocomplete="tel" />
+            </div>
+            <div>
+              <label class="label" for="recEnrollmentDate">Enrollment date</label>
+              <input id="recEnrollmentDate" class="input" type="date" />
+            </div>
+            <div>
+              <label class="label" for="recLearnerNotes">Notes (optional)</label>
+              <textarea id="recLearnerNotes" class="textarea" rows="2" placeholder="Additional learner information"></textarea>
+            </div>
+            <button type="submit" class="btn btn-plum">Save Learner</button>
+          </form>
+        </div>`;
+    }
+
+    async function receptionistAddLearner(event) {
+      event.preventDefault();
+      if (!currentUser || currentUser.role !== 'Receptionist') return;
+      const branchId = String(currentUser.branchId || '');
+      if (!branchId || branchId === 'all') { showToast('Your account needs one assigned branch. Ask an Administrator.'); return; }
+      const name = document.getElementById('recLearnerName').value.trim();
+      if (!name) { showToast('Enter the learner name.'); return; }
+      const learner = {
+        id: 'lrn-' + (crypto.randomUUID ? crypto.randomUUID() : Date.now()),
+        branchId,
+        name,
+        dateOfBirth: document.getElementById('recLearnerDob').value || '',
+        group: document.getElementById('recLearnerClass').value.trim(),
+        guardian: document.getElementById('recGuardianName').value.trim(),
+        phone: document.getElementById('recGuardianPhone').value.trim(),
+        enrollmentDate: document.getElementById('recEnrollmentDate').value || '',
+        notes: document.getElementById('recLearnerNotes').value.trim(),
+        active: true
+      };
+      try {
+        const saved = await saveLearnerToServerOrQueue(learner);
+        state.learners.push(learner);
+        persistAll('Receptionist registered learner ' + name, {
+          branchId, type: 'admin_post', title: 'New Learner Registered: ' + name,
+          message: currentUser.name + ' registered ' + name + ' at ' + (getBranchById(branchId).shortCode || getBranchById(branchId).name) + '.',
+          targetRoles: ['Admin']
+        });
+        showToast(saved.queued ? name + ' saved offline — waiting to sync' : name + ' saved to the server');
+        renderCurrentRoleView();
+      } catch (error) {
+        showToast('Learner was not saved: ' + (error.message || 'Server error'));
+      }
     }
 
     function renderAdminTab(tab) {
@@ -3774,6 +3854,7 @@
                 <label class="label">Role</label>
                 <select id="admURole" class="select">
                   <option value="Teacher">Teacher</option>
+                  <option value="Receptionist">Receptionist</option>
                   <option value="Cashier">Cashier</option>
                   <option value="Accountant">Accountant</option>
                   <option value="Admin">Admin</option>
