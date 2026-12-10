@@ -4986,67 +4986,36 @@
         const defBranch = activeBranchId === 'all' ? (branches[0]?.id || 'br-stoneridge') : activeBranchId;
         return `
           <div class="card stack-3">
-            <h2 class="section-title">Record Expense / Payroll</h2>
+            <h2 class="section-title">Record Multiple Expenses / Payroll</h2>
+            <p style="font-size:12px;color:var(--muted);">Add several separate expenses in one submission. Each entry has its own type, date, amount, method and description.</p>
             <form onsubmit="addExpenseEntry(event)" class="stack-3">
-              <div class="grid-2">
-                <div>
-                  <label class="label">Branch</label>
-                  <select id="expBranch" class="select">
-                    ${branches.filter(b => b.active !== false).map(b => `
-                      <option value="${esc(b.id)}" ${b.id === defBranch ? 'selected' : ''}>${esc(b.name)}</option>
-                    `).join('')}
-                  </select>
-                </div>
-                <div>
-                  <label class="label">Type</label>
-                  <select id="expCat" class="select">
-                    <option value="Staff Payroll">Staff Payroll</option>
-                    <option value="Meals & Kitchen">Meals &amp; Kitchen</option>
-                    <option value="Uniform Stock">Uniform Stock</option>
-                    <option value="Sports & Activities">Sports &amp; Activities</option>
-                    <option value="Utilities & ZESA">Utilities &amp; ZESA</option>
-                    <option value="Rent">Rent</option>
-                    <option value="Transport">Transport</option>
-                    <option value="Repairs & Maintenance">Repairs &amp; Maintenance</option>
-                    <option value="Learning Materials">Learning Materials</option>
-                    <option value="Other">Other</option>
-                  </select>
+              <div><label class="label">Branch</label><select id="expBranch" class="select">${branches.filter(b=>b.active!==false).map(b=>`<option value="${esc(b.id)}" ${b.id===defBranch?'selected':''}>${esc(b.name)}</option>`).join('')}</select></div>
+              <div id="expenseEntryRows" class="stack-3">
+                <div class="sub-card expense-entry-row stack-2"><strong style="font-size:12px;color:var(--plum);">Expense 1</strong>
+                  <div><label class="label">Type</label><select class="select exp-row-cat" required><option value="Staff Payroll">Staff Payroll</option><option value="Meals & Kitchen">Meals &amp; Kitchen</option><option value="Uniform Stock">Uniform Stock</option><option value="Sports & Activities">Sports &amp; Activities</option><option value="Utilities & ZESA">Utilities &amp; ZESA</option><option value="Rent">Rent</option><option value="Transport">Transport</option><option value="Repairs & Maintenance">Repairs &amp; Maintenance</option><option value="Learning Materials">Learning Materials</option><option value="Stationery & Printing">Stationery &amp; Printing</option><option value="Cleaning & Hygiene">Cleaning &amp; Hygiene</option><option value="Internet & Communication">Internet &amp; Communication</option><option value="Medical & First Aid">Medical &amp; First Aid</option><option value="Security">Security</option><option value="Staff Training">Staff Training</option><option value="Licences & Fees">Licences &amp; Fees</option><option value="Other">Other</option></select></div>
+                  <div class="grid-2"><div><label class="label">Expense Date</label><input type="date" class="input exp-row-date" value="${getTodayISO()}" required /></div><div><label class="label">Amount ($)</label><input type="number" inputmode="decimal" step="0.01" min="0.01" placeholder="0.00" class="input exp-row-amount" required /></div><div><label class="label">Payment Method</label><select class="select exp-row-method"><option>Cash</option><option>EcoCash</option><option>Bank/Swipe</option></select></div></div>
+                  <div><label class="label">Description / Ref</label><input type="text" class="input exp-row-description" placeholder="e.g. Teacher payroll or kitchen supplies" required /></div>
                 </div>
               </div>
-              <div class="grid-2">
-                <div>
-                  <label class="label">Expense Date</label>
-                  <input type="date" id="expDate" class="input" value="${getTodayISO()}" required />
-                </div>
-                <div>
-                  <label class="label">Amount ($)</label>
-                  <input type="number" id="expAmt" inputmode="decimal" step="0.01" min="0.01" placeholder="0.00" class="input" required />
-                </div>
-                <div>
-                  <label class="label">Payment Method</label>
-                  <select id="expMode" class="select">
-                    <option value="Cash">Cash</option>
-                    <option value="EcoCash">EcoCash</option>
-                    <option value="Bank/Swipe">Swipe</option>
-                  </select>
-                </div>
-              </div>
-              <div>
-                <label class="label">Description / Ref</label>
-                <input type="text" id="expDesc" class="input" placeholder="e.g. October Teacher Payroll or Kitchen supplies" required />
-              </div>
-              <button type="submit" class="btn btn-plum w-full">Save Expense Entry</button>
+              <button type="button" onclick="addExpenseEntryRow()" class="btn btn-plum-soft w-full">＋ Add Another Expense</button>
+              <button type="submit" class="btn btn-plum w-full">Save All Expense Entries</button>
             </form>
           </div>
 
 
           <div class="card stack-3">
-            <h2 class="section-title">Record Expense Recovery / Refund</h2>
-            <p style="font-size:12px;color:var(--muted);">Money returned against an earlier expense is added back to net cashflow. Original expense history stays unchanged.</p>
+            <h2 class="section-title">Record Multiple Expense Recoveries / Refunds</h2>
+            <p style="font-size:12px;color:var(--muted);">Record partial refunds in separate entries, including multiple recoveries against the same original expense. The combined total cannot exceed the amount originally spent.</p>
             <form onsubmit="addExpenseRecovery(event)" class="stack-3">
-              <div><label class="label">Original Expense</label><select id="recExpenseId" class="select" required><option value="">Choose expense to recover</option>${state.expenses.filter(x=>matchesActiveBranch(x.branchId)).map(x=>{const got=(state.expenseRecoveries||[]).filter(y=>y.expenseId===x.id).reduce((a,y)=>a+(Number(y.amountCents)||0),0),left=Math.max(0,(Number(x.amountCents)||0)-got);return left>0?`<option value="${esc(x.id)}">${esc(getBranchById(x.branchId).shortCode)} • ${esc(x.date)} • ${esc(x.description)} • Remaining ${centsToUSD(left)}</option>`:'';}).join('')}</select></div>
-              <div class="grid-2"><div><label class="label">Recovery Date</label><input type="date" id="recDate" class="input" value="${getTodayISO()}" required /></div><div><label class="label">Amount Returned ($)</label><input type="number" id="recAmount" class="input" min="0.01" step="0.01" required /></div><div><label class="label">Received Through</label><select id="recMethod" class="select"><option>Cash</option><option>EcoCash</option><option>Bank/Swipe</option></select></div></div>
-              <div><label class="label">Reason / Reference</label><input type="text" id="recDescription" class="input" required /></div><button type="submit" class="btn btn-plum w-full">Save Expense Recovery</button>
+              <div id="expenseRecoveryRows" class="stack-3">
+                <div class="sub-card recovery-entry-row stack-2"><strong style="font-size:12px;color:var(--plum);">Recovery 1</strong>
+                  <div><label class="label">Original Expense</label><select class="select rec-row-expense" required><option value="">Choose expense to recover</option>${getExpenseRecoveryOptionsHTML()}</select></div>
+                  <div class="grid-2"><div><label class="label">Recovery Date</label><input type="date" class="input rec-row-date" value="${getTodayISO()}" required /></div><div><label class="label">Amount Returned ($)</label><input type="number" class="input rec-row-amount" min="0.01" step="0.01" required /></div><div><label class="label">Received Through</label><select class="select rec-row-method"><option>Cash</option><option>EcoCash</option><option>Bank/Swipe</option></select></div></div>
+                  <div><label class="label">Reason / Reference</label><input type="text" class="input rec-row-description" required /></div>
+                </div>
+              </div>
+              <button type="button" onclick="addExpenseRecoveryRow()" class="btn btn-plum-soft w-full">＋ Add Another Recovery</button>
+              <button type="submit" class="btn btn-plum w-full">Save All Recoveries</button>
             </form>
           </div>
           <div class="card stack-2"><h2 class="section-title">Expense Recoveries (${(state.expenseRecoveries||[]).filter(x=>matchesActiveBranch(x.branchId)).length})</h2>${(state.expenseRecoveries||[]).filter(x=>matchesActiveBranch(x.branchId)).map(x=>{const o=state.expenses.find(y=>y.id===x.expenseId);return `<div class="sub-card flex-between"><div><strong>${esc(x.description||'Recovery')}</strong><div style="font-size:11px;color:var(--muted);">${esc(x.date)} • Against: ${esc(o?.description||'Original expense')}</div></div><strong style="color:var(--emerald);">+${centsToUSD(x.amountCents)}</strong></div>`;}).join('')||'<p style="font-size:12px;color:var(--muted);">No recoveries recorded.</p>'}</div>
@@ -5130,34 +5099,82 @@
       `;
     }
 
+    function getExpenseRecoveryOptionsHTML() {
+      return state.expenses.filter(x=>matchesActiveBranch(x.branchId)).map(x=>{
+        const recovered=(state.expenseRecoveries||[]).filter(y=>y.expenseId===x.id).reduce((a,y)=>a+(Number(y.amountCents)||0),0);
+        const left=Math.max(0,(Number(x.amountCents)||0)-recovered);
+        return left>0?`<option value="${esc(x.id)}">${esc(getBranchById(x.branchId).shortCode)} • ${esc(x.date)} • ${esc(x.description)} • Remaining ${centsToUSD(left)}</option>`:'';
+      }).join('');
+    }
+    function addExpenseEntryRow() {
+      const host=document.getElementById('expenseEntryRows');if(!host)return;
+      const n=host.querySelectorAll('.expense-entry-row').length+1;
+      host.insertAdjacentHTML('beforeend',`<div class="sub-card expense-entry-row stack-2">
+        <div class="flex-between"><strong style="font-size:12px;color:var(--plum);">Expense ${n}</strong><button type="button" class="btn btn-xs btn-rose-soft" onclick="removeExpenseEntryRow(this)">Remove</button></div>
+        <div><label class="label">Type</label><select class="select exp-row-cat" required><option value="Staff Payroll">Staff Payroll</option><option value="Meals & Kitchen">Meals &amp; Kitchen</option><option value="Uniform Stock">Uniform Stock</option><option value="Sports & Activities">Sports &amp; Activities</option><option value="Utilities & ZESA">Utilities &amp; ZESA</option><option value="Rent">Rent</option><option value="Transport">Transport</option><option value="Repairs & Maintenance">Repairs &amp; Maintenance</option><option value="Learning Materials">Learning Materials</option><option value="Stationery & Printing">Stationery &amp; Printing</option><option value="Cleaning & Hygiene">Cleaning &amp; Hygiene</option><option value="Internet & Communication">Internet &amp; Communication</option><option value="Medical & First Aid">Medical &amp; First Aid</option><option value="Security">Security</option><option value="Staff Training">Staff Training</option><option value="Licences & Fees">Licences &amp; Fees</option><option value="Other">Other</option></select></div>
+        <div class="grid-2"><div><label class="label">Expense Date</label><input type="date" class="input exp-row-date" value="${getTodayISO()}" required /></div><div><label class="label">Amount ($)</label><input type="number" inputmode="decimal" step="0.01" min="0.01" placeholder="0.00" class="input exp-row-amount" required /></div><div><label class="label">Payment Method</label><select class="select exp-row-method"><option>Cash</option><option>EcoCash</option><option>Bank/Swipe</option></select></div></div>
+        <div><label class="label">Description / Ref</label><input type="text" class="input exp-row-description" placeholder="Expense description or reference" required /></div></div>`);
+    }
+    function removeExpenseEntryRow(button) {
+      const host=document.getElementById('expenseEntryRows');if(host&&host.querySelectorAll('.expense-entry-row').length>1)button.closest('.expense-entry-row').remove();
+    }
+    function addExpenseRecoveryRow() {
+      const host=document.getElementById('expenseRecoveryRows');if(!host)return;
+      const n=host.querySelectorAll('.recovery-entry-row').length+1;
+      host.insertAdjacentHTML('beforeend',`<div class="sub-card recovery-entry-row stack-2">
+        <div class="flex-between"><strong style="font-size:12px;color:var(--plum);">Recovery ${n}</strong><button type="button" class="btn btn-xs btn-rose-soft" onclick="removeExpenseRecoveryRow(this)">Remove</button></div>
+        <div><label class="label">Original Expense</label><select class="select rec-row-expense" required><option value="">Choose expense to recover</option>${getExpenseRecoveryOptionsHTML()}</select></div>
+        <div class="grid-2"><div><label class="label">Recovery Date</label><input type="date" class="input rec-row-date" value="${getTodayISO()}" required /></div><div><label class="label">Amount Returned ($)</label><input type="number" class="input rec-row-amount" min="0.01" step="0.01" required /></div><div><label class="label">Received Through</label><select class="select rec-row-method"><option>Cash</option><option>EcoCash</option><option>Bank/Swipe</option></select></div></div>
+        <div><label class="label">Reason / Reference</label><input type="text" class="input rec-row-description" required /></div></div>`);
+    }
+    function removeExpenseRecoveryRow(button) {
+      const host=document.getElementById('expenseRecoveryRows');if(host&&host.querySelectorAll('.recovery-entry-row').length>1)button.closest('.recovery-entry-row').remove();
+    }
     async function addExpenseRecovery(e) {
       e.preventDefault();
-      if (!currentUser || !['Admin','Accountant'].includes(currentUser.role)) { showToast('Administrator or Accountant access is required.'); return; }
-      const expenseId=document.getElementById('recExpenseId').value, date=document.getElementById('recDate').value||getTodayISO(), amountCents=Math.round(Math.max(0,parseFloat(document.getElementById('recAmount').value)||0)*100), paymentMethod=document.getElementById('recMethod').value, description=document.getElementById('recDescription').value.trim();
-      const original=state.expenses.find(x=>x.id===expenseId); if(!original){showToast('Choose the original expense first.');return;}
-      if(!/^\d{4}-\d{2}-\d{2}$/.test(date)){showToast('Select a valid recovery date');return;}
-      const already=(state.expenseRecoveries||[]).filter(x=>x.expenseId===expenseId).reduce((a,x)=>a+(Number(x.amountCents)||0),0), remaining=Math.max(0,(Number(original.amountCents)||0)-already);
-      if(amountCents<=0||amountCents>remaining){showToast('Recovery cannot exceed remaining expense balance: '+centsToUSD(remaining));return;}
-      const recovery={id:'recovery-'+(crypto.randomUUID?crypto.randomUUID():Date.now()),expenseId,branchId:original.branchId,date,amountCents,paymentMethod,description,recordedBy:currentUser.name};
-      try { const sync=await queueWorkspaceRecord('expense_recovery',recovery); state.expenseRecoveries=state.expenseRecoveries||[]; state.expenseRecoveries.unshift(recovery); persistAll('Recovered '+centsToUSD(amountCents)+' from expense '+(original.description||original.id),{branchId:original.branchId,type:'posting',title:'Expense Recovery: '+centsToUSD(amountCents),message:currentUser.name+' recorded a recovery against '+(original.description||'an expense')+'.',targetRoles:['Admin','Accountant']}); showToast(sync.synced?'Expense recovery saved to server':'Recovery saved; waiting to sync'); e.target.reset(); renderCurrentRoleView(); } catch(err){showToast('Recovery was not confirmed: '+(err.message||''));}
+      if(!currentUser||!['Admin','Accountant'].includes(currentUser.role)){showToast('Administrator or Accountant access is required.');return;}
+      const rows=[...document.querySelectorAll('#expenseRecoveryRows .recovery-entry-row')],planned={},items=[];
+      for(const row of rows){
+        const expenseId=row.querySelector('.rec-row-expense').value,date=row.querySelector('.rec-row-date').value||getTodayISO(),amountCents=Math.round(Math.max(0,parseFloat(row.querySelector('.rec-row-amount').value)||0)*100),paymentMethod=row.querySelector('.rec-row-method').value,description=row.querySelector('.rec-row-description').value.trim(),original=state.expenses.find(x=>x.id===expenseId);
+        if(!original){showToast('Choose an original expense for every recovery row.');return;}
+        if(!/^\\d{4}-\\d{2}-\\d{2}$/.test(date)||!Number.isFinite(Date.parse(date))){showToast('Select a valid date for every recovery.');return;}
+        if(amountCents<=0||!description){showToast('Enter a valid amount and reason for every recovery.');return;}
+        planned[expenseId]=(planned[expenseId]||0)+amountCents;items.push({original,expenseId,date,amountCents,paymentMethod,description});
+      }
+      for(const [expenseId,total] of Object.entries(planned)){
+        const original=state.expenses.find(x=>x.id===expenseId),already=(state.expenseRecoveries||[]).filter(x=>x.expenseId===expenseId).reduce((a,x)=>a+(Number(x.amountCents)||0),0),remaining=Math.max(0,(Number(original.amountCents)||0)-already);
+        if(total>remaining){showToast('Combined recoveries exceed the remaining balance for '+(original.description||'the selected expense')+'. Remaining: '+centsToUSD(remaining));return;}
+      }
+      let saved=0;
+      for(const item of items){
+        const recovery={id:'recovery-'+(crypto.randomUUID?crypto.randomUUID():Date.now())+'-'+saved,expenseId:item.expenseId,branchId:item.original.branchId,date:item.date,amountCents:item.amountCents,paymentMethod:item.paymentMethod,description:item.description,recordedBy:currentUser.name};
+        try{
+          await queueWorkspaceRecord('expense_recovery',recovery);state.expenseRecoveries=state.expenseRecoveries||[];state.expenseRecoveries.unshift(recovery);
+          persistAll('Recovered '+centsToUSD(item.amountCents)+' from expense '+(item.original.description||item.original.id),{branchId:item.original.branchId,type:'posting',title:'Expense Recovery: '+centsToUSD(item.amountCents),message:currentUser.name+' recorded a recovery against '+(item.original.description||'an expense')+'.',targetRoles:['Admin','Accountant']});saved++;
+        }catch(err){showToast(saved?'Saved '+saved+' recovery entries; another entry failed and was not confirmed.':'Recovery was not saved: '+(err.message||''));renderCurrentRoleView();return;}
+      }
+      showToast(saved+' recovery entr'+(saved===1?'y':'ies')+' saved; sync will complete when online.');e.target.reset();renderCurrentRoleView();
     }
-
     async function addExpenseEntry(e) {
       e.preventDefault();
-      if (!currentUser || !['Admin', 'Accountant'].includes(currentUser.role)) { showToast('Administrator or Accountant access is required.'); return; }
-      const branchId = document.getElementById('expBranch').value, category = document.getElementById('expCat').value, amountCents = Math.round(Math.max(0, parseFloat(document.getElementById('expAmt').value) || 0) * 100), paymentMethod = document.getElementById('expMode').value, description = document.getElementById('expDesc').value.trim(), expenseDate = document.getElementById('expDate')?.value || getTodayISO();
-      if (amountCents <= 0) { showToast('Enter a valid amount'); return; }
-      if (!/^\d{4}-\d{2}-\d{2}$/.test(expenseDate) || !Number.isFinite(Date.parse(expenseDate)) || new Date(expenseDate + 'T00:00:00Z').toISOString().slice(0,10) !== expenseDate) { showToast('Select a valid expense date'); return; }
-      if (!branchId || branchId === 'all') { showToast('Select a specific branch'); return; }
-      if (!category || !paymentMethod || !description) { showToast('Complete all expense details'); return; }
-      const expense = { id: 'exp-' + (crypto.randomUUID ? crypto.randomUUID() : Date.now()), branchId, date: expenseDate, category, description, amountCents, paymentMethod, refNo: 'PV-' + String(Math.floor(100 + Math.random() * 899)), recordedBy: currentUser.name };
-      try {
-        const sync = await queueWorkspaceRecord('expense', expense);
-        state.expenses.unshift(expense);
-        persistAll('Recorded ' + category + ': ' + description + ' (' + centsToUSD(amountCents) + ')', { branchId, type: 'posting', title: 'Expense Logged: ' + centsToUSD(amountCents) + ' (' + getBranchById(branchId).shortCode + ')', message: currentUser.name + ' posted ' + category + ' (' + paymentMethod + '): ' + description + '.', targetRoles: ['Admin', 'Accountant'] });
-        showToast(sync.synced ? 'Expense saved to the server' : 'Expense saved; waiting to sync');
-        e.target.reset(); renderCurrentRoleView();
-      } catch (error) { showToast('Expense was not confirmed: ' + (error.message || '')); }
+      if(!currentUser||!['Admin','Accountant'].includes(currentUser.role)){showToast('Administrator or Accountant access is required.');return;}
+      const branchId=document.getElementById('expBranch').value;if(!branchId||branchId==='all'){showToast('Select a specific branch');return;}
+      const rows=[...document.querySelectorAll('#expenseEntryRows .expense-entry-row')],items=[];
+      for(const row of rows){
+        const category=row.querySelector('.exp-row-cat').value,amountCents=Math.round(Math.max(0,parseFloat(row.querySelector('.exp-row-amount').value)||0)*100),paymentMethod=row.querySelector('.exp-row-method').value,description=row.querySelector('.exp-row-description').value.trim(),expenseDate=row.querySelector('.exp-row-date').value||getTodayISO();
+        if(amountCents<=0||!description||!category||!paymentMethod){showToast('Complete the type, amount and description for every expense.');return;}
+        if(!/^\\d{4}-\\d{2}-\\d{2}$/.test(expenseDate)||!Number.isFinite(Date.parse(expenseDate))||new Date(expenseDate+'T00:00:00Z').toISOString().slice(0,10)!==expenseDate){showToast('Select a valid date for every expense.');return;}
+        items.push({category,amountCents,paymentMethod,description,expenseDate});
+      }
+      let saved=0;
+      for(const item of items){
+        const expense={id:'exp-'+(crypto.randomUUID?crypto.randomUUID():Date.now())+'-'+saved,branchId,date:item.expenseDate,category:item.category,description:item.description,amountCents:item.amountCents,paymentMethod:item.paymentMethod,refNo:'PV-'+String(Math.floor(100+Math.random()*899)),recordedBy:currentUser.name};
+        try{
+          await queueWorkspaceRecord('expense',expense);state.expenses.unshift(expense);
+          persistAll('Recorded '+item.category+': '+item.description+' ('+centsToUSD(item.amountCents)+')',{branchId,type:'posting',title:'Expense Logged: '+centsToUSD(item.amountCents)+' ('+getBranchById(branchId).shortCode+')',message:currentUser.name+' posted '+item.category+' ('+item.paymentMethod+'): '+item.description+'.',targetRoles:['Admin','Accountant']});saved++;
+        }catch(error){showToast(saved?'Saved '+saved+' expense entries; another entry failed and was not confirmed.':'Expense was not saved: '+(error.message||''));renderCurrentRoleView();return;}
+      }
+      showToast(saved+' expense entr'+(saved===1?'y':'ies')+' saved; sync will complete when online.');e.target.reset();renderCurrentRoleView();
     }
 
         // =========================================================================
