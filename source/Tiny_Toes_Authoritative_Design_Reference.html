@@ -2557,6 +2557,7 @@
       Admin: [
         { id: 'overview', label: 'Reports & Bal', icon: '📊' },
         { id: 'day_end', label: 'Day-End Report', icon: '📘' },
+        { id: 'expenses', label: 'Expenses', icon: '💸' },
         { id: 'receipts_rep', label: 'Receipts', icon: '🧾' },
         { id: 'alerts', label: 'Alerts', icon: '🔔' },
         { id: 'void_settings', label: 'Void Rules', icon: '⚙️' },
@@ -3058,6 +3059,7 @@
 
 
       if (tab === 'day_end') return renderDayEndReportTab();
+      if (tab === 'expenses') return renderAccountantTab('expenses');
 
       if (tab === 'void_settings') {
         const limit = receiptVoidSettings.auto_limit_minor;
@@ -4954,10 +4956,20 @@
                     <option value="Meals & Kitchen">Meals &amp; Kitchen</option>
                     <option value="Uniform Stock">Uniform Stock</option>
                     <option value="Sports & Activities">Sports &amp; Activities</option>
-                    <option value="Utilities & ZESA">Utilities &amp; ZESA</option>                  </select>
+                    <option value="Utilities & ZESA">Utilities &amp; ZESA</option>
+                    <option value="Rent">Rent</option>
+                    <option value="Transport">Transport</option>
+                    <option value="Repairs & Maintenance">Repairs &amp; Maintenance</option>
+                    <option value="Learning Materials">Learning Materials</option>
+                    <option value="Other">Other</option>
+                  </select>
                 </div>
               </div>
               <div class="grid-2">
+                <div>
+                  <label class="label">Expense Date</label>
+                  <input type="date" id="expDate" class="input" value="${getTodayISO()}" required />
+                </div>
                 <div>
                   <label class="label">Amount ($)</label>
                   <input type="number" id="expAmt" inputmode="decimal" step="0.01" min="0.01" placeholder="0.00" class="input" required />
@@ -5061,10 +5073,13 @@
 
     async function addExpenseEntry(e) {
       e.preventDefault();
-      const branchId = document.getElementById('expBranch').value, category = document.getElementById('expCat').value, amountCents = Math.round(Math.max(0, parseFloat(document.getElementById('expAmt').value) || 0) * 100), paymentMethod = document.getElementById('expMode').value, description = document.getElementById('expDesc').value.trim();
+      if (!currentUser || !['Admin', 'Accountant'].includes(currentUser.role)) { showToast('Administrator or Accountant access is required.'); return; }
+      const branchId = document.getElementById('expBranch').value, category = document.getElementById('expCat').value, amountCents = Math.round(Math.max(0, parseFloat(document.getElementById('expAmt').value) || 0) * 100), paymentMethod = document.getElementById('expMode').value, description = document.getElementById('expDesc').value.trim(), expenseDate = document.getElementById('expDate')?.value || getTodayISO();
       if (amountCents <= 0) { showToast('Enter a valid amount'); return; }
+      if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(expenseDate) || Number.isNaN(Date.parse(expenseDate))) { showToast('Select a valid expense date'); return; }
       if (!branchId || branchId === 'all') { showToast('Select a specific branch'); return; }
-      const expense = { id: 'exp-' + (crypto.randomUUID ? crypto.randomUUID() : Date.now()), branchId, date: getTodayISO(), category, description, amountCents, paymentMethod, refNo: 'PV-' + String(Math.floor(100 + Math.random() * 899)), recordedBy: currentUser.name };
+      if (!category || !paymentMethod || !description) { showToast('Complete all expense details'); return; }
+      const expense = { id: 'exp-' + (crypto.randomUUID ? crypto.randomUUID() : Date.now()), branchId, date: expenseDate, category, description, amountCents, paymentMethod, refNo: 'PV-' + String(Math.floor(100 + Math.random() * 899)), recordedBy: currentUser.name };
       try {
         const sync = await queueWorkspaceRecord('expense', expense);
         state.expenses.unshift(expense);
