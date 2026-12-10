@@ -5137,7 +5137,7 @@
       for(const row of rows){
         const expenseId=row.querySelector('.rec-row-expense').value,date=row.querySelector('.rec-row-date').value||getTodayISO(),amountCents=Math.round(Math.max(0,parseFloat(row.querySelector('.rec-row-amount').value)||0)*100),paymentMethod=row.querySelector('.rec-row-method').value,description=row.querySelector('.rec-row-description').value.trim(),original=state.expenses.find(x=>x.id===expenseId);
         if(!original){showToast('Choose an original expense for every recovery row.');return;}
-        if(!/^\\d{4}-\\d{2}-\\d{2}$/.test(date)||!Number.isFinite(Date.parse(date))){showToast('Select a valid date for every recovery.');return;}
+        if(!/^\d{4}-\d{2}-\d{2}$/.test(date)||!Number.isFinite(Date.parse(date))){showToast('Select a valid date for every recovery.');return;}
         if(amountCents<=0||!description){showToast('Enter a valid amount and reason for every recovery.');return;}
         planned[expenseId]=(planned[expenseId]||0)+amountCents;items.push({original,expenseId,date,amountCents,paymentMethod,description});
       }
@@ -5163,7 +5163,7 @@
       for(const row of rows){
         const category=row.querySelector('.exp-row-cat').value,amountCents=Math.round(Math.max(0,parseFloat(row.querySelector('.exp-row-amount').value)||0)*100),paymentMethod=row.querySelector('.exp-row-method').value,description=row.querySelector('.exp-row-description').value.trim(),expenseDate=row.querySelector('.exp-row-date').value||getTodayISO();
         if(amountCents<=0||!description||!category||!paymentMethod){showToast('Complete the type, amount and description for every expense.');return;}
-        if(!/^\\d{4}-\\d{2}-\\d{2}$/.test(expenseDate)||!Number.isFinite(Date.parse(expenseDate))||new Date(expenseDate+'T00:00:00Z').toISOString().slice(0,10)!==expenseDate){showToast('Select a valid date for every expense.');return;}
+        if(!/^\d{4}-\d{2}-\d{2}$/.test(expenseDate)||!Number.isFinite(Date.parse(expenseDate))||new Date(expenseDate+'T00:00:00Z').toISOString().slice(0,10)!==expenseDate){showToast('Select a valid date for every expense.');return;}
         items.push({category,amountCents,paymentMethod,description,expenseDate});
       }
       let saved=0;
