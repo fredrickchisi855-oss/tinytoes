@@ -1396,6 +1396,12 @@
     const STORE_KEY = 'tiny_toes_mgmt_system_v4';
     const BRANCHES_KEY = 'tiny_toes_branches_v4';
 
+    // Active school fee period. Existing untagged receipts remain historical/unassigned.
+    const CURRENT_ACADEMIC_YEAR = 2026;
+    const CURRENT_ACADEMIC_TERM = 3;
+    const CURRENT_TERM_KEY = CURRENT_ACADEMIC_YEAR + '-T' + CURRENT_ACADEMIC_TERM;
+    const ACADEMIC_TERM_LABELS = { 1: 'Term 1', 2: 'Term 2', 3: 'Term 3' };
+
     const FEE_CATEGORIES = [
       { key: 'schoolFees', label: 'School Fees', short: 'School Fees', defaultTermCents: 10000 },
       { key: 'uniforms', label: 'Uniforms', short: 'Uniforms', defaultTermCents: 3500 },
@@ -2275,37 +2281,53 @@
       return out;
     }
 
-    function getLearnerExpectedCategories(learner) {
+    function getLearnerExpectedCategories(learner, academicYear = CURRENT_ACADEMIC_YEAR, academicTerm = CURRENT_ACADEMIC_TERM) {
       const base = emptyCategoryMap();
-      if (learner.categoryFeesCents && typeof learner.categoryFeesCents === 'object') {
-        FEE_CATEGORIES.forEach(cat => {
-          base[cat.key] = Math.round(Number(learner.categoryFeesCents[cat.key]) || 0);
-        });
-        const catSum = FEE_CATEGORIES.reduce((s, cat) => s + base[cat.key], 0);
+      if (!learner) return base;
+      const termKey = String(academicYear) + '-T' + Number(academicTerm);
+      const schedule = learner.termFeesByPeriod && learner.termFeesByPeriod[termKey];
+      const categoryFees = schedule && schedule.categoryFeesCents && typeof schedule.categoryFeesCents === 'object'
+        ? schedule.categoryFeesCents
+        : (Number(academicYear) === CURRENT_ACADEMIC_YEAR && Number(academicTerm) === CURRENT_ACADEMIC_TERM ? learner.categoryFeesCents : null);
+      if (categoryFees && typeof categoryFees === 'object') {
+        FEE_CATEGORIES.forEach(cat => { base[cat.key] = Math.max(0, Math.round(Number(categoryFees[cat.key]) || 0)); });
+        const catSum = FEE_CATEGORIES.reduce((sum, cat) => sum + base[cat.key], 0);
         if (catSum > 0) return base;
       }
-      const total = Math.round(Number(learner.termFeeCents) || 0);
+      const total = schedule
+        ? Math.max(0, Math.round(Number(schedule.termFeeCents) || 0))
+        : (Number(academicYear) === CURRENT_ACADEMIC_YEAR && Number(academicTerm) === CURRENT_ACADEMIC_TERM ? Math.max(0, Math.round(Number(learner.termFeeCents) || 0)) : 0);
       base.schoolFees = total;
       return base;
     }
 
-    function getLearnerPaidCategories(learnerId) {
+    function getLearnerTermFeeCents(learner, academicYear = CURRENT_ACADEMIC_YEAR, academicTerm = CURRENT_ACADEMIC_TERM) {
+      return Object.values(getLearnerExpectedCategories(learner, academicYear, academicTerm)).reduce((sum, cents) => sum + cents, 0);
+    }
+
+    function isReceiptForTerm(receipt, academicYear = CURRENT_ACADEMIC_YEAR, academicTerm = CURRENT_ACADEMIC_TERM) {
+      return Number(receipt.academicYear) === Number(academicYear) && Number(receipt.academicTerm) === Number(academicTerm);
+    }
+
+    function getLearnerPaidCategories(learnerId, academicYear = CURRENT_ACADEMIC_YEAR, academicTerm = CURRENT_ACADEMIC_TERM) {
       const paid = emptyCategoryMap();
       state.receipts
-        .filter(r => r.status !== 'Voided' && r.learnerId === learnerId)
+        .filter(r => r.status !== 'Voided' && r.learnerId === learnerId && isReceiptForTerm(r, academicYear, academicTerm))
         .forEach(r => {
           const split = inferReceiptCategorySplit(r);
-          Object.keys(paid).forEach(k => {
-            paid[k] += split[k] || 0;
-          });
+          Object.keys(paid).forEach(k => { paid[k] += split[k] || 0; });
         });
       return paid;
     }
 
-    function getLearnerPaidCents(learnerId) {
+    function getLearnerPaidCents(learnerId, academicYear = CURRENT_ACADEMIC_YEAR, academicTerm = CURRENT_ACADEMIC_TERM) {
       return state.receipts
-        .filter(r => r.status !== 'Voided' && r.learnerId === learnerId)
+        .filter(r => r.status !== 'Voided' && r.learnerId === learnerId && isReceiptForTerm(r, academicYear, academicTerm))
         .reduce((sum, r) => sum + Math.round(Number(r.totalCents) || 0), 0);
+    }
+
+    function getUnassignedLearnerReceiptCount(learnerId) {
+      return state.receipts.filter(r => r.status !== 'Voided' && r.learnerId === learnerId && (!Number.isFinite(Number(r.academicYear)) || !Number.isFinite(Number(r.academicTerm)))).length;
     }
 
     // Returns per-category { expected, collected, balance } for a branch or 'all'
@@ -2331,7 +2353,7 @@
 
     function getBranchCategoryBalances(branchScope = activeBranchId) {
       const scopedLearners = state.learners.filter(l => l.active !== false && matchesBranch(l.branchId, branchScope));
-      const scopedReceipts = state.receipts.filter(r => r.status !== 'Voided' && matchesBranch(r.branchId, branchScope));
+      const scopedReceipts = state.receipts.filter(r => r.status !== 'Voided' && matchesBranch(r.branchId, branchScope) && isReceiptForTerm(r));
 
       const expected = emptyCategoryMap();
       const collected = emptyCategoryMap();
@@ -2461,12 +2483,10 @@
       const scopedLearners = state.learners.filter(l => l.active !== false && matchesBranch(l.branchId, branchScope));
       const scopedExpenses = state.expenses.filter(e => matchesBranch(e.branchId, branchScope));
 
-      const collectedCents = validRecs.reduce((s, r) => s + Math.round(Number(r.totalCents) || 0), 0);
-      const expectedCents = scopedLearners.reduce((s, l) => s + Math.round(Number(l.termFeeCents) || 0), 0);
-      const arrearsCents = scopedLearners.reduce((s, l) => {
-        const paid = getLearnerPaidCents(l.id);
-        return s + Math.max(0, Math.round(Number(l.termFeeCents) || 0) - paid);
-      }, 0);
+      const termRecs = validRecs.filter(r => isReceiptForTerm(r));
+      const collectedCents = termRecs.reduce((sum, r) => sum + Math.round(Number(r.totalCents) || 0), 0);
+      const expectedCents = scopedLearners.reduce((sum, l) => sum + getLearnerTermFeeCents(l), 0);
+      const arrearsCents = scopedLearners.reduce((sum, l) => sum + Math.max(0, getLearnerTermFeeCents(l) - getLearnerPaidCents(l.id)), 0);
       const expenseCents = scopedExpenses.reduce((s, e) => s + Math.round(Number(e.amountCents) || 0), 0);
       const recoveredCents = (state.expenseRecoveries || []).filter(x => matchesBranch(x.branchId, branchScope)).reduce((a,x)=>a+Math.max(0,Number(x.amountCents)||0),0);
       const netCashflowCents = collectedCents - expenseCents + recoveredCents;
@@ -3653,8 +3673,9 @@
             <input type="text" value="${esc(adminSearchQuery)}" oninput="adminSearchQuery=this.value.toLowerCase();renderCurrentRoleView();" placeholder="Search learner, guardian, or class..." class="input" />
             <div class="stack-2">
               ${filtered.map(l => {
+                const expected = getLearnerTermFeeCents(l);
                 const paid = getLearnerPaidCents(l.id);
-                const bal = Math.max(0, (l.termFeeCents || 0) - paid);
+                const bal = Math.max(0, expected - paid);
                 return `
                   <div class="sub-card stack-2">
                     <div class="flex-between">
@@ -3665,7 +3686,7 @@
                       <span class="badge ${bal === 0 ? 'badge-emerald' : 'badge-amber'}">${bal === 0 ? 'Paid' : 'Bal ' + centsToUSD(bal)}</span>
                     </div>
                     <div class="grid-3 text-center" style="background:#fff;padding:6px;border-radius:8px;border:1px solid var(--border);">
-                      <div><div style="font-size:10px;color:var(--muted);">TOTAL</div><strong style="font-size:12px;">${centsToUSD(l.termFeeCents)}</strong></div>
+                      <div><div style="font-size:10px;color:var(--muted);">2026 TERM 3</div><strong style="font-size:12px;">${centsToUSD(expected)}</strong></div>
                       <div><div style="font-size:10px;color:var(--muted);">PAID</div><strong style="font-size:12px;color:var(--emerald);">${centsToUSD(paid)}</strong></div>
                       <div><div style="font-size:10px;color:var(--muted);">BALANCE</div><strong style="font-size:12px;color:var(--crimson);">${centsToUSD(bal)}</strong></div>
                     </div>
@@ -3893,7 +3914,9 @@
       const termFeeCents = Object.values(categoryFeesCents).reduce((a, b) => a + b, 0);
       const learner = {
         id: 'lrn-' + (crypto.randomUUID ? crypto.randomUUID() : Date.now()),
-        branchId, name, group, guardian, phone, termFeeCents, categoryFeesCents, active: true
+        branchId, name, group, guardian, phone, termFeeCents, categoryFeesCents,
+        termFeesByPeriod: { [CURRENT_TERM_KEY]: { termFeeCents, categoryFeesCents } },
+        active: true
       };
       try {
         const saved = await saveLearnerToServerOrQueue(learner);
@@ -4376,7 +4399,7 @@
             <div class="flex-between">
               <div>
                 <h2 class="section-title">Receipt Entry (${esc(opBranch.shortCode)})</h2>
-                <div style="font-size:11px;color:var(--muted);">${esc(opBranch.name)}</div>
+                <div style="font-size:11px;color:var(--muted);">${esc(opBranch.name)} • 2026 Term 3</div>
               </div>
               <div class="flex-center">
                 <button type="button" onclick="cashierDraft.splitMode=!cashierDraft.splitMode;renderCurrentRoleView();" class="btn btn-xs btn-plum-soft">
@@ -4392,7 +4415,7 @@
                 <select id="cLrnPick" onchange="applyCashierLearner(this.value)" class="select">
                   <option value="">-- Optional: Select Learner --</option>
                   ${branchLearners.map(l => {
-                    const bal = Math.max(0, (l.termFeeCents || 0) - getLearnerPaidCents(l.id));
+                    const bal = Math.max(0, getLearnerTermFeeCents(l) - getLearnerPaidCents(l.id));
                     return `<option value="${l.id}" ${cashierDraft.learnerId === l.id ? 'selected' : ''}>${esc(l.name)} (${esc(l.group)}) • Bal ${centsToUSD(bal)}</option>`;
                   }).join('')}
                 </select>
@@ -4570,7 +4593,7 @@
             ${state.learners.filter(l => l.active !== false && (l.branchId || 'br-stoneridge') === opBranch.id).map(l => {
               const exp = getLearnerExpectedCategories(l);
               const paidCat = getLearnerPaidCategories(l.id);
-              const bal = Math.max(0, (l.termFeeCents || 0) - getLearnerPaidCents(l.id));
+              const bal = Math.max(0, getLearnerTermFeeCents(l) - getLearnerPaidCents(l.id));
               return `
                 <div class="sub-card stack-2">
                   <div class="flex-between">
@@ -4892,7 +4915,7 @@
       const categorySplitCents = emptyCategoryMap();
       Object.keys(categorySplitCents).forEach(k => { categorySplitCents[k] = Math.max(0, Math.floor(Number(splitDollars[k]) || 0)) * 100; });
       const forText = cashierDraft.forText.trim() || buildAutoForTextFromSplit(splitDollars) || 'School Fees';
-      const rec = { id: 'rec-' + (crypto.randomUUID ? crypto.randomUUID() : Date.now()), branchId: opBranch.id, receiptNo: recNo, date: cashierDraft.date || getTodayISO(), learnerId: cashierDraft.learnerId || '', receivedFrom: cashierDraft.receivedFrom.trim(), dollars: d, cents: c, totalCents, categorySplitCents, forText, paymentMethod: cashierDraft.paymentMethod || 'Cash', signature: cashierDraft.signature.trim(), issuedBy: currentUser.name, sumWords: cashierDraft.sumWords.trim() || buildAmountWords(d, c), status: 'Valid', voidReason: '' };
+      const rec = { id: 'rec-' + (crypto.randomUUID ? crypto.randomUUID() : Date.now()), branchId: opBranch.id, receiptNo: recNo, date: cashierDraft.date || getTodayISO(), academicYear: CURRENT_ACADEMIC_YEAR, academicTerm: CURRENT_ACADEMIC_TERM, academicTermLabel: ACADEMIC_TERM_LABELS[CURRENT_ACADEMIC_TERM], learnerId: cashierDraft.learnerId || '', receivedFrom: cashierDraft.receivedFrom.trim(), dollars: d, cents: c, totalCents, categorySplitCents, forText, paymentMethod: cashierDraft.paymentMethod || 'Cash', signature: cashierDraft.signature.trim(), issuedBy: currentUser.name, sumWords: cashierDraft.sumWords.trim() || buildAmountWords(d, c), status: 'Valid', voidReason: '' };
       try {
         const sync = await queueWorkspaceRecord('receipt', rec);
         state.receipts.push(rec);
@@ -5041,8 +5064,9 @@
         const rows = state.learners
           .filter(l => l.active !== false && matchesActiveBranch(l.branchId))
           .map(l => {
+            const expected = getLearnerTermFeeCents(l);
             const paid = getLearnerPaidCents(l.id);
-            const bal = Math.max(0, (l.termFeeCents || 0) - paid);
+            const bal = Math.max(0, expected - paid);
             return { ...l, paid, bal };
           })
           .sort((a, b) => b.bal - a.bal);
@@ -5189,8 +5213,9 @@
       const child = state.learners.find(l => l.id === selectedId) || parentLearners[0];
       const br = getBranchById(child.branchId);
       const today = getTodayISO();
+      const expected = getLearnerTermFeeCents(child);
       const paid = getLearnerPaidCents(child.id);
-      const bal = Math.max(0, (child.termFeeCents || 0) - paid);
+      const bal = Math.max(0, expected - paid);
       const att = state.attendance.find(a => a.date === today && a.learnerId === child.id);
       const notes = state.careLogs.filter(c => c.learnerId === child.id);
       const slips = getOrderedReceipts(false, 'all').filter(r => r.learnerId === child.id && r.status !== 'Voided');
@@ -5234,9 +5259,9 @@
         return `
           ${childSwitcherHTML}
           <div class="card stack-3">
-            <h2 class="section-title">Fee Statement</h2>
+            <h2 class="section-title">Fee Statement • 2026 Term 3</h2>
             <div class="grid-3 text-center">
-              <div class="sub-card"><div class="kpi-label">Term Fee</div><strong>${centsToUSD(child.termFeeCents)}</strong></div>
+              <div class="sub-card"><div class="kpi-label">Term Fee</div><strong>${centsToUSD(expected)}</strong></div>
               <div class="sub-card"><div class="kpi-label">Paid</div><strong style="color:var(--emerald);">${centsToUSD(paid)}</strong></div>
               <div class="sub-card"><div class="kpi-label">Balance</div><strong style="color:var(--crimson);">${centsToUSD(bal)}</strong></div>
             </div>
