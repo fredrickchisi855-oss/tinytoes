@@ -456,7 +456,8 @@
       enrollmentDate: row.enrollment_date || row.enrollmentDate || '', notes: row.notes || '',
       active: row.status ? row.status === 'active' : row.active !== false,
       termFeeCents: Math.max(0, Math.round(Number(row.termFeeCents ?? row.term_fee_cents) || 0)),
-      categoryFeesCents
+      categoryFeesCents,
+      termFeesByPeriod: row.termFeesByPeriod && typeof row.termFeesByPeriod === 'object' ? row.termFeesByPeriod : {}
     };
   }
 
