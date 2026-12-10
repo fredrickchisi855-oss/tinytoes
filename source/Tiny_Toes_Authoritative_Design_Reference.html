@@ -5114,7 +5114,7 @@
       if (!currentUser || !['Admin', 'Accountant'].includes(currentUser.role)) { showToast('Administrator or Accountant access is required.'); return; }
       const branchId = document.getElementById('expBranch').value, category = document.getElementById('expCat').value, amountCents = Math.round(Math.max(0, parseFloat(document.getElementById('expAmt').value) || 0) * 100), paymentMethod = document.getElementById('expMode').value, description = document.getElementById('expDesc').value.trim(), expenseDate = document.getElementById('expDate')?.value || getTodayISO();
       if (amountCents <= 0) { showToast('Enter a valid amount'); return; }
-      if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(expenseDate) || Number.isNaN(Date.parse(expenseDate))) { showToast('Select a valid expense date'); return; }
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(expenseDate) || !Number.isFinite(Date.parse(expenseDate)) || new Date(expenseDate + 'T00:00:00Z').toISOString().slice(0,10) !== expenseDate) { showToast('Select a valid expense date'); return; }
       if (!branchId || branchId === 'all') { showToast('Select a specific branch'); return; }
       if (!category || !paymentMethod || !description) { showToast('Complete all expense details'); return; }
       const expense = { id: 'exp-' + (crypto.randomUUID ? crypto.randomUUID() : Date.now()), branchId, date: expenseDate, category, description, amountCents, paymentMethod, refNo: 'PV-' + String(Math.floor(100 + Math.random() * 899)), recordedBy: currentUser.name };
