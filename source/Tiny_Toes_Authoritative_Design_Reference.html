@@ -2082,7 +2082,7 @@
     }
 
     async function saveLearnerToServerOrQueue(learner) {
-      const payload = {
+      const corePayload = {
         full_name: learner.name, branch_id: learner.branchId,
         date_of_birth: learner.dateOfBirth || null,
         guardian_name: learner.guardian, guardian_phone: learner.phone,
@@ -2090,26 +2090,29 @@
         status: learner.active === false ? 'inactive' : 'active',
         notes: learner.notes || ''
       };
+      // Keep the core learner profile in its existing endpoint, and persist fee
+      // assignments as a separate synced learner record with the same server ID.
       if (navigator.onLine) {
         try {
-          const result = await TinyToesAPI.createLearner({
-            full_name: learner.name, branch_id: learner.branchId,
-            guardian_name: learner.guardian, guardian_phone: learner.phone,
-            class_name: learner.group, status: learner.active === false ? 'inactive' : 'active',
-            notes: learner.notes || ''
-          });
+          const result = await TinyToesAPI.createLearner(corePayload);
           if (!result || !result.learner || !result.learner.id) throw new Error('The server did not return the saved learner.');
           learner.id = result.learner.id;
-          return { queued: false };
+          await TinyToesAPI.enqueue('learner', learner.id, 'upsert', learner.branchId, learner);
+          try {
+            const synced = await TinyToesAPI.flushQueue();
+            return { queued: Number(synced.pending || 0) > 0 };
+          } catch (syncError) {
+            return { queued: true, syncError: syncError.message || 'Fee assignment is waiting to sync.' };
+          }
         } catch (error) {
           if (!navigator.onLine) {
-            await TinyToesAPI.enqueue('learner', learner.id, 'upsert', learner.branchId, payload);
+            await TinyToesAPI.enqueue('learner', learner.id, 'upsert', learner.branchId, learner);
             return { queued: true };
           }
           throw error;
         }
       }
-      await TinyToesAPI.enqueue('learner', learner.id, 'upsert', learner.branchId, payload);
+      await TinyToesAPI.enqueue('learner', learner.id, 'upsert', learner.branchId, learner);
       return { queued: true };
     }
 
