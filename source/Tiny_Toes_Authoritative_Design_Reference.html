@@ -1650,6 +1650,7 @@
             author: 'Mrs. E. Moyo (Principal)'
           }
         ],
+        expenseRecoveries: [],
         expenses: [
           { id: 'exp-1', branchId: 'br-stoneridge', date: today, category: 'Meals & Kitchen', description: 'Stoneridge weekly fruit, milk & lunch supplies', amountCents: 6500, paymentMethod: 'Cash', refNo: 'PV-104', recordedBy: 'Mrs. R. Chikwanda' },
           { id: 'exp-2', branchId: 'br-stoneridge', date: d3Ago, category: 'Uniform Stock', description: 'Stoneridge tracksuits & sunhats batch', amountCents: 8000, paymentMethod: 'EcoCash', refNo: 'PV-105', recordedBy: 'Mrs. R. Chikwanda' },
@@ -2432,14 +2433,18 @@
         expenseByCat[cat] = (expenseByCat[cat] || 0) + amt;
       });
 
-      const netCents = totalIncomeCents - totalExpenseCents;
+      const periodRecoveries = (state.expenseRecoveries || []).filter(x => matchesBranch(x.branchId, branchScope) && isDateInPeriod(x.date, periodMode));
+      const totalRecoveredCents = periodRecoveries.reduce((a,x)=>a+Math.max(0,Number(x.amountCents)||0),0);
+      const netCents = totalIncomeCents - totalExpenseCents + totalRecoveredCents;
       const catBalances = getBranchCategoryBalances(branchScope);
 
       return {
         periodReceipts,
         periodExpenses,
+        periodRecoveries,
         totalIncomeCents,
         totalExpenseCents,
+        totalRecoveredCents,
         netCents,
         incomeByCat,
         expenseByCat,
@@ -2460,7 +2465,8 @@
         return s + Math.max(0, Math.round(Number(l.termFeeCents) || 0) - paid);
       }, 0);
       const expenseCents = scopedExpenses.reduce((s, e) => s + Math.round(Number(e.amountCents) || 0), 0);
-      const netCashflowCents = collectedCents - expenseCents;
+      const recoveredCents = (state.expenseRecoveries || []).filter(x => matchesBranch(x.branchId, branchScope)).reduce((a,x)=>a+Math.max(0,Number(x.amountCents)||0),0);
+      const netCashflowCents = collectedCents - expenseCents + recoveredCents;
       const collectionPct = expectedCents > 0 ? Math.min(100, Math.round((collectedCents / expectedCents) * 100)) : 0;
 
       const byMethod = { Cash: 0, EcoCash: 0, 'Bank/Swipe': 0 };
@@ -2469,7 +2475,7 @@
         byMethod[m] = (byMethod[m] || 0) + Math.round(Number(r.totalCents) || 0);
       });
 
-      return { collectedCents, expectedCents, arrearsCents, expenseCents, netCashflowCents, collectionPct, byMethod };
+      return { collectedCents, expectedCents, arrearsCents, expenseCents, recoveredCents, netCashflowCents, collectionPct, byMethod };
     }
 
     function toWordsUnder1000(num) {
@@ -2772,6 +2778,8 @@
       state.careLogs = Array.isArray(snapshot.careLogs) ? snapshot.careLogs : [];
       state.notices = Array.isArray(snapshot.notices) ? snapshot.notices : [];
       state.expenses = Array.isArray(snapshot.expenses) ? snapshot.expenses : [];
+      state.expenseRecoveries = Array.isArray(snapshot.expenseRecoveries) ? snapshot.expenseRecoveries : [];
+      try { const rr = await TinyToesAPI.cachedRecords('expense_recovery', null); state.expenseRecoveries = rr.filter(x => !x.deleted_at && x.data).map(x => ({...x.data,id:x.record_id||x.data.id})); } catch (e) {}
       state.isOnline = snapshot.sync ? snapshot.sync.online === true : !!navigator.onLine;
 
       // Only administrators can request the protected staff directory.
@@ -3022,7 +3030,9 @@
       const income=valid.reduce((sum,r)=>{const a=Math.max(0,Math.round(Number(r.totalCents)||0));const m=r.paymentMethod||'Cash';methods[m]=(methods[m]||0)+a;return sum+a;},0);
       const expenses=(state.expenses||[]).filter(e=>matchesBranch(e.branchId||'br-stoneridge',dayEndBranchFilter)&&isDateInPeriod(e.date,adminPeriodMode));
       const expenseTotal=expenses.reduce((sum,e)=>sum+Math.max(0,Math.round(Number(e.amountCents)||0)),0);
-      return {receipts,valid,voided,pending,methods,income,expenses,expenseTotal,net:income-expenseTotal};
+      const recoveries=(state.expenseRecoveries||[]).filter(x=>matchesBranch(x.branchId||'br-stoneridge',dayEndBranchFilter)&&isDateInPeriod(x.date,adminPeriodMode));
+      const recoveredTotal=recoveries.reduce((sum,x)=>sum+Math.max(0,Number(x.amountCents)||0),0);
+      return {receipts,valid,voided,pending,methods,income,expenses,expenseTotal,recoveries,recoveredTotal,net:income-expenseTotal+recoveredTotal};
     }
     function exportDayEndReportCSV() {
       if(!currentUser||currentUser.role!=='Admin'){showToast('Owner/Admin access is required.');return;}
@@ -5029,6 +5039,17 @@
             </form>
           </div>
 
+
+          <div class="card stack-3">
+            <h2 class="section-title">Record Expense Recovery / Refund</h2>
+            <p style="font-size:12px;color:var(--muted);">Money returned against an earlier expense is added back to net cashflow. Original expense history stays unchanged.</p>
+            <form onsubmit="addExpenseRecovery(event)" class="stack-3">
+              <div><label class="label">Original Expense</label><select id="recExpenseId" class="select" required><option value="">Choose expense to recover</option>${state.expenses.filter(x=>matchesActiveBranch(x.branchId)).map(x=>{const got=(state.expenseRecoveries||[]).filter(y=>y.expenseId===x.id).reduce((a,y)=>a+(Number(y.amountCents)||0),0),left=Math.max(0,(Number(x.amountCents)||0)-got);return left>0?`<option value="${esc(x.id)}">${esc(getBranchById(x.branchId).shortCode)} • ${esc(x.date)} • ${esc(x.description)} • Remaining ${centsToUSD(left)}</option>`:'';}).join('')}</select></div>
+              <div class="grid-2"><div><label class="label">Recovery Date</label><input type="date" id="recDate" class="input" value="${getTodayISO()}" required /></div><div><label class="label">Amount Returned ($)</label><input type="number" id="recAmount" class="input" min="0.01" step="0.01" required /></div><div><label class="label">Received Through</label><select id="recMethod" class="select"><option>Cash</option><option>EcoCash</option><option>Bank/Swipe</option></select></div></div>
+              <div><label class="label">Reason / Reference</label><input type="text" id="recDescription" class="input" required /></div><button type="submit" class="btn btn-plum w-full">Save Expense Recovery</button>
+            </form>
+          </div>
+          <div class="card stack-2"><h2 class="section-title">Expense Recoveries (${(state.expenseRecoveries||[]).filter(x=>matchesActiveBranch(x.branchId)).length})</h2>${(state.expenseRecoveries||[]).filter(x=>matchesActiveBranch(x.branchId)).map(x=>{const o=state.expenses.find(y=>y.id===x.expenseId);return `<div class="sub-card flex-between"><div><strong>${esc(x.description||'Recovery')}</strong><div style="font-size:11px;color:var(--muted);">${esc(x.date)} • Against: ${esc(o?.description||'Original expense')}</div></div><strong style="color:var(--emerald);">+${centsToUSD(x.amountCents)}</strong></div>`;}).join('')||'<p style="font-size:12px;color:var(--muted);">No recoveries recorded.</p>'}</div>
           <div class="card stack-2">
             <h2 class="section-title">Expense &amp; Payroll Entries (${scopedExp.length})</h2>
             ${scopedExp.map(ex => `
@@ -5107,6 +5128,18 @@
           `).join('')}
         </div>
       `;
+    }
+
+    async function addExpenseRecovery(e) {
+      e.preventDefault();
+      if (!currentUser || !['Admin','Accountant'].includes(currentUser.role)) { showToast('Administrator or Accountant access is required.'); return; }
+      const expenseId=document.getElementById('recExpenseId').value, date=document.getElementById('recDate').value||getTodayISO(), amountCents=Math.round(Math.max(0,parseFloat(document.getElementById('recAmount').value)||0)*100), paymentMethod=document.getElementById('recMethod').value, description=document.getElementById('recDescription').value.trim();
+      const original=state.expenses.find(x=>x.id===expenseId); if(!original){showToast('Choose the original expense first.');return;}
+      if(!/^\d{4}-\d{2}-\d{2}$/.test(date)){showToast('Select a valid recovery date');return;}
+      const already=(state.expenseRecoveries||[]).filter(x=>x.expenseId===expenseId).reduce((a,x)=>a+(Number(x.amountCents)||0),0), remaining=Math.max(0,(Number(original.amountCents)||0)-already);
+      if(amountCents<=0||amountCents>remaining){showToast('Recovery cannot exceed remaining expense balance: '+centsToUSD(remaining));return;}
+      const recovery={id:'recovery-'+(crypto.randomUUID?crypto.randomUUID():Date.now()),expenseId,branchId:original.branchId,date,amountCents,paymentMethod,description,recordedBy:currentUser.name};
+      try { const sync=await queueWorkspaceRecord('expense_recovery',recovery); state.expenseRecoveries=state.expenseRecoveries||[]; state.expenseRecoveries.unshift(recovery); persistAll('Recovered '+centsToUSD(amountCents)+' from expense '+(original.description||original.id),{branchId:original.branchId,type:'posting',title:'Expense Recovery: '+centsToUSD(amountCents),message:currentUser.name+' recorded a recovery against '+(original.description||'an expense')+'.',targetRoles:['Admin','Accountant']}); showToast(sync.synced?'Expense recovery saved to server':'Recovery saved; waiting to sync'); e.target.reset(); renderCurrentRoleView(); } catch(err){showToast('Recovery was not confirmed: '+(err.message||''));}
     }
 
     async function addExpenseEntry(e) {
