@@ -1918,14 +1918,18 @@
         const rows = await TinyToesAPI.cachedRecords('receipt', null);
         const liveRows = rows.filter(row => !row.deleted_at && row.data && row.record_id);
         const storedKey = 'tinytoesOwnerNotifiedReceiptIds';
-        let savedIds = [];
+        let savedIds = [], hasBaseline = false;
         try {
           const rawIds = localStorage.getItem(storedKey);
-          if (rawIds) savedIds = JSON.parse(rawIds);
+          hasBaseline = rawIds !== null;
+          if (rawIds) {
+            const parsedIds = JSON.parse(rawIds);
+            if (Array.isArray(parsedIds)) savedIds = parsedIds;
+            else hasBaseline = false;
+          }
         } catch (storageError) {}
-        const hasBaseline = Array.isArray(savedIds);
-        const notified = new Set(hasBaseline ? savedIds.map(String) : []);
-        if (!hasBaseline || savedIds.length === 0 && liveRows.length > 0 && !localStorage.getItem(storedKey)) {
+        const notified = new Set(savedIds.map(String));
+        if (!hasBaseline) {
           liveRows.forEach(row => notified.add(String(row.record_id)));
           try { localStorage.setItem(storedKey, JSON.stringify([...notified].slice(-5000))); } catch (storageError) {}
           knownAdminReceiptIds = notified;
@@ -1934,6 +1938,10 @@
         const fresh = liveRows.filter(row => !notified.has(String(row.record_id)));
         let added = false;
         fresh.forEach(row => {
+          if (state.notifications.some(item => String(item.receiptId || '') === String(row.record_id))) {
+            notified.add(String(row.record_id));
+            return;
+          }
           const rec = row.data || {};
           const receiptNo = formatReceiptNo(rec.receiptNo || row.record_id);
           const branch = (state.branches || []).find(item => String(item.id) === String(row.branch_id || rec.branchId));
