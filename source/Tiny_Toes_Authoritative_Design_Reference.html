@@ -5646,7 +5646,8 @@
         else showToast(pushed.pending + ' item(s) still need attention and remain safely queued.');
       } catch (error) {
         updateSyncAndStorageUI();
-        showToast('Connection restored, but sync is incomplete. Your queued records were kept.');
+        const message = error && error.message ? error.message : 'Sync is incomplete. Your queued records were kept.';
+        showToast(message.slice(0, 180));
       } finally { reconnectSyncRunning = false; }
     }
     window.addEventListener('online', syncWhenConnectionReturns);
