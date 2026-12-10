@@ -307,7 +307,11 @@
       if (ack.length !== Number(result.accepted || 0) + Number(result.duplicates || 0)) break;
       if (ack.length) await acknowledge(ack);
       accepted += Number(result.accepted || 0);
-      if (skippedIds.size) break;
+      if (skippedIds.size) {
+        const first = (result.skipped || []).find(item => skippedIds.has(item.op_id));
+        throw new Error(first && first.error ? 'Sync blocked: ' + first.error : 'Sync blocked: the server rejected one or more queued records.');
+      }
+      if (ack.length !== batch.length) throw new Error('Sync incomplete: the server did not confirm every queued record. They remain safely stored.');
     }
     return { online: true, pending: (await pending()).length, accepted };
   }
