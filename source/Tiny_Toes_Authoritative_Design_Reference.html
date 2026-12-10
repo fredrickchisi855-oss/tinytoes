@@ -3997,7 +3997,7 @@
       const endDate = document.getElementById('termEndDate')?.value || '';
       if ((startDate && endDate && startDate > endDate) || (dueDate && startDate && dueDate < startDate) || (dueDate && endDate && dueDate > endDate)) { showToast('Check the dates: start, fee due and end dates must be in order.'); return; }
       const previousSchedule = learner.termFeesByPeriod && learner.termFeesByPeriod[key] || {};
-      const updated = { ...learner, termFeesByPeriod: { ...(learner.termFeesByPeriod || {}), [key]: { ...previousSchedule, termFeeCents: total, categoryFeesCents: cents, startDate, dueDate, endDate } } };
+      const updated = { ...learner, termFeesByPeriod: { ...(learner.termFeesByPeriod || {}), [key]: { ...previousSchedule, termFeeCents: total, categoryFeesCents: cents, startDate: startDate || previousSchedule.startDate || '', dueDate: dueDate || previousSchedule.dueDate || '', endDate: endDate || previousSchedule.endDate || '' } } };
       try {
         const result = await queueWorkspaceRecord('learner', updated);
         Object.assign(learner, updated);
