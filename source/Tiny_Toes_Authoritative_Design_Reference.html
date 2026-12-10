@@ -3154,6 +3154,32 @@
         </div>`;
     }
 
+    async function saveReceptionistLearner(learner) {
+      const payload = {
+        full_name: learner.name,
+        branch_id: learner.branchId,
+        date_of_birth: learner.dateOfBirth || null,
+        guardian_name: learner.guardian || null,
+        guardian_phone: learner.phone || null,
+        class_name: learner.group || null,
+        enrollment_date: learner.enrollmentDate || null,
+        status: 'active',
+        notes: learner.notes || ''
+      };
+      if (navigator.onLine) {
+        try {
+          const result = await TinyToesAPI.createLearner(payload);
+          if (!result || !result.learner || !result.learner.id) throw new Error('The server did not return the saved learner.');
+          learner.id = result.learner.id;
+          return { queued: false };
+        } catch (error) {
+          if (navigator.onLine) throw error;
+        }
+      }
+      await TinyToesAPI.enqueue('learner', learner.id, 'upsert', learner.branchId, learner);
+      return { queued: true };
+    }
+
     async function receptionistAddLearner(event) {
       event.preventDefault();
       if (!currentUser || currentUser.role !== 'Receptionist') return;
@@ -3174,7 +3200,7 @@
         active: true
       };
       try {
-        const saved = await saveLearnerToServerOrQueue(learner);
+        const saved = await saveReceptionistLearner(learner);
         state.learners.push(learner);
         persistAll('Receptionist registered learner ' + name, {
           branchId, type: 'admin_post', title: 'New Learner Registered: ' + name,
