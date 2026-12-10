@@ -1,7 +1,7 @@
 /* Tiny Toes API/offline foundation. No credentials or setup secrets are stored here. */
 (() => {
   'use strict';
-  const API_BASE = 'https://tinytoes-management-api-preview.tinytoes-preschool.workers.dev';
+  const API_BASE = 'https://tinytoes-management-api-parent-preview.tinytoes-preschool.workers.dev';
   const DB_NAME = 'tinytoes-offline-v1';
   const DB_VERSION = 4;
   const STORE = 'operations';
