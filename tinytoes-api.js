@@ -440,13 +440,23 @@
   }
 
   function mapLearner(row) {
+    const feeSource = row.categoryFeesCents && typeof row.categoryFeesCents === 'object'
+      ? row.categoryFeesCents : (row.category_fees_cents && typeof row.category_fees_cents === 'object' ? row.category_fees_cents : {});
+    const categoryFeesCents = {
+      schoolFees: Math.max(0, Math.round(Number(feeSource.schoolFees) || 0)),
+      uniforms: Math.max(0, Math.round(Number(feeSource.uniforms) || 0)),
+      registrations: Math.max(0, Math.round(Number(feeSource.registrations) || 0)),
+      meals: Math.max(0, Math.round(Number(feeSource.meals) || 0)),
+      sportsFee: Math.max(0, Math.round(Number(feeSource.sportsFee) || 0))
+    };
     return {
-      id: row.id, branchId: row.branch_id, name: row.full_name || '',
-      group: row.class_name || 'Unassigned', guardian: row.guardian_name || '',
-      phone: row.guardian_phone || '', dateOfBirth: row.date_of_birth || '',
-      enrollmentDate: row.enrollment_date || '', notes: row.notes || '',
-      active: row.status === 'active', termFeeCents: 0,
-      categoryFeesCents: { schoolFees: 0, uniforms: 0, registrations: 0, meals: 0, sportsFee: 0 }
+      id: row.id, branchId: row.branch_id || row.branchId, name: row.full_name || row.name || '',
+      group: row.class_name || row.group || 'Unassigned', guardian: row.guardian_name || row.guardian || '',
+      phone: row.guardian_phone || row.phone || '', dateOfBirth: row.date_of_birth || row.dateOfBirth || '',
+      enrollmentDate: row.enrollment_date || row.enrollmentDate || '', notes: row.notes || '',
+      active: row.status ? row.status === 'active' : row.active !== false,
+      termFeeCents: Math.max(0, Math.round(Number(row.termFeeCents ?? row.term_fee_cents) || 0)),
+      categoryFeesCents
     };
   }
 
@@ -458,14 +468,22 @@
     }
     const [branchRows, learnerRows] = await Promise.all([branches(), learners()]);
     const branchList = branchRows.map(mapBranch);
-    // Parent accounts must never receive another learner's profile in the UI snapshot.
-    const mappedLearners = learnerRows.map(mapLearner);
-    const learnerList = user.role === 'Parent'
-      ? mappedLearners.filter(learner => learner.id === user.learnerId)
-      : mappedLearners;
     const sync = await syncDown(user.branchId && user.branchId !== 'all' ? user.branchId : null);
     const records = await cachedRecords(null, user.branchId && user.branchId !== 'all' ? user.branchId : null);
     const live = records.filter(record => !record.deleted_at);
+    // Fee assignments are kept as versioned learner records, separate from the
+    // core learner table, so existing learner rows and receipts remain untouched.
+    const learnerMetadata = new Map(live
+      .filter(record => record.entity_type === 'learner')
+      .map(record => [String(record.record_id), record.data || {}]));
+    // Parent accounts must never receive another learner's profile in the UI snapshot.
+    const mappedLearners = learnerRows.map(row => mapLearner({
+      ...row, ...(learnerMetadata.get(String(row.id)) || {}),
+      id: row.id, branch_id: row.branch_id
+    }));
+    const learnerList = user.role === 'Parent'
+      ? mappedLearners.filter(learner => learner.id === user.learnerId)
+      : mappedLearners;
     const byType = type => live.filter(record => record.entity_type === type).map(record => record.data);
     const snapshot = {
       branches: branchList, learners: learnerList,
