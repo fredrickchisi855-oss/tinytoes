@@ -2589,6 +2589,9 @@
     const ROLE_TABS = {
       Admin: [
         { id: 'overview', label: 'Reports & Bal', icon: '📊' },
+        { id: 'finance', label: 'Financial Overview', icon: '📈' },
+        { id: 'arrears', label: 'Fee Arrears', icon: '📋' },
+        { id: 'ledger', label: 'Audit & CSV', icon: '📑' },
         { id: 'day_end', label: 'Day-End Report', icon: '📘' },
         { id: 'expenses', label: 'Expenses', icon: '💸' },
         { id: 'receipts_rep', label: 'Receipts', icon: '🧾' },
@@ -3220,6 +3223,9 @@
 
 
       if (tab === 'day_end') return renderDayEndReportTab();
+      if (tab === 'finance') return renderAccountantTab('finance');
+      if (tab === 'arrears') return renderAccountantTab('arrears');
+      if (tab === 'ledger') return renderAccountantTab('ledger');
       if (tab === 'expenses') return renderAccountantTab('expenses');
 
       if (tab === 'academic_terms') {
