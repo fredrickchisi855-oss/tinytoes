@@ -3038,6 +3038,23 @@
       const exp=r.expenses.map(x=>'<tr><td>'+safe(x.date)+'</td><td>'+safe(getBranchById(x.branchId)?.name||'')+'</td><td>'+safe(x.category||'')+'</td><td>'+safe(x.description||'')+'</td><td>'+safe(x.paymentMethod||'')+'</td><td>'+money(x.amountCents)+'</td></tr>').join('');
       w.document.write('<!doctype html><html><head><title>Tiny Toes Day-End Report</title><style>body{font:12px Arial;padding:22px;color:#222}h1,h2{color:#641820}table{width:100%;border-collapse:collapse;margin:10px 0 22px}th,td{border:1px solid #ddd;padding:6px;text-align:left;font-size:10px}th{background:#f7eeee}.summary{display:flex;gap:12px}.tile{border:1px solid #ddd;padding:10px;flex:1}.tile b{display:block;font-size:17px;margin-top:5px}@media print{button{display:none}}</style></head><body><h1>Tiny Toes Day-End Financial Report</h1><p>Branch: '+safe(getBranchLabel(dayEndBranchFilter))+' | Cashier: '+safe(dayEndCashierFilter==='all'?'All cashiers':dayEndCashierFilter)+'<br>Period: '+safe(getPeriodLabel(adminPeriodMode))+'</p><div class="summary"><div class="tile">Collections<b>'+money(r.income)+'</b></div><div class="tile">Expenses<b>'+money(r.expenseTotal)+'</b></div><div class="tile">Net cashflow<b>'+money(r.net)+'</b></div></div><h2>Payment Breakdown</h2><p>Cash: '+money(r.methods.Cash)+' | EcoCash: '+money(r.methods.EcoCash)+' | Bank/Swipe: '+money(r.methods['Bank/Swipe'])+' | Voided: '+r.voided.length+' | Pending voids: '+r.pending.length+'</p><h2>Receipts</h2><table><tr><th>Receipt</th><th>Date</th><th>Branch</th><th>Cashier</th><th>Payer</th><th>Method</th><th>Status</th><th>Amount</th></tr>'+(rec||'<tr><td colspan="8">No receipts.</td></tr>')+'</table><h2>Expenses</h2><table><tr><th>Date</th><th>Branch</th><th>Category</th><th>Description</th><th>Method</th><th>Amount</th></tr>'+(exp||'<tr><td colspan="6">No expenses.</td></tr>')+'</table><button onclick="window.print()">Print / Save as PDF</button></body></html>');w.document.close();
     }
+    async function downloadDayEndFinancialPDF() {
+      if (!currentUser || currentUser.role !== 'Admin') { showToast('Owner/Admin access is required.'); return; }
+      const r = dayEndData();
+      const expenseRows = r.expenses.map(e => ({ ...e, branchName: getBranchById(e.branchId)?.name || '' }));
+      await createProfessionalCashierPDF({ rows:r.receipts, branchLabel:getBranchLabel(dayEndBranchFilter), cashierLabel:dayEndCashierFilter==='all'?'All cashiers':dayEndCashierFilter, periodLabel:getPeriodLabel(adminPeriodMode), filename:'TinyToes_Day_End_Financial_Report_'+adminPeriodMode+'_'+getTodayISO()+'.pdf', reportTitle:'DAY-END FINANCIAL REPORT', expenseRows, financialSummary:{incomeCents:r.income,expenseCents:r.expenseTotal,netCents:r.net,voidedCount:r.voided.length,pendingVoidCount:r.pending.length} });
+    }
+    async function downloadExpenseBreakdownPDF() {
+      if (!currentUser || currentUser.role !== 'Admin') { showToast('Owner/Admin access is required.'); return; }
+      const r=dayEndData(), expenseRows=r.expenses.map(e=>({...e,branchName:getBranchById(e.branchId)?.name||''}));
+      await createProfessionalCashierPDF({rows:[],branchLabel:getBranchLabel(dayEndBranchFilter),cashierLabel:'All recorded expenses',periodLabel:getPeriodLabel(adminPeriodMode),filename:'TinyToes_Expense_Breakdown_'+adminPeriodMode+'_'+getTodayISO()+'.pdf',reportTitle:'EXPENSE BREAKDOWN REPORT',expenseRows,financialSummary:{incomeCents:0,expenseCents:r.expenseTotal,netCents:-r.expenseTotal,voidedCount:0,pendingVoidCount:0}});
+    }
+    async function downloadIncomeExpenditurePDF() {
+      if (!currentUser || currentUser.role !== 'Admin') { showToast('Owner/Admin access is required.'); return; }
+      const r=dayEndData(), expenseRows=r.expenses.map(e=>({...e,branchName:getBranchById(e.branchId)?.name||''}));
+      await createProfessionalCashierPDF({rows:r.valid,branchLabel:getBranchLabel(dayEndBranchFilter),cashierLabel:dayEndCashierFilter==='all'?'All cashiers':dayEndCashierFilter,periodLabel:getPeriodLabel(adminPeriodMode),filename:'TinyToes_Income_Expenditure_'+adminPeriodMode+'_'+getTodayISO()+'.pdf',reportTitle:'INCOME VS EXPENDITURE',expenseRows,financialSummary:{incomeCents:r.income,expenseCents:r.expenseTotal,netCents:r.net,voidedCount:r.voided.length,pendingVoidCount:r.pending.length}});
+    }
+
     function renderDayEndReportTab() {
       if(!currentUser||currentUser.role!=='Admin')return '<div class="card">Owner/Admin access is required.</div>';
       const r=dayEndData(), cashiers=[...new Set((state.receipts||[]).map(x=>String(x.issuedBy||x.signature||'').trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b));
@@ -3049,7 +3066,7 @@
         <div class="grid-3"><div class="kpi-tile"><div class="kpi-label">Collections</div><div class="kpi-val" style="color:var(--emerald);">${centsToUSD(r.income)}</div><div class="kpi-sub">${r.valid.length} valid receipts</div></div><div class="kpi-tile"><div class="kpi-label">Expenses</div><div class="kpi-val" style="color:var(--crimson);">${centsToUSD(r.expenseTotal)}</div><div class="kpi-sub">${r.expenses.length} entries</div></div><div class="kpi-tile"><div class="kpi-label">Net Cashflow</div><div class="kpi-val">${centsToUSD(r.net)}</div><div class="kpi-sub">Collections less expenses</div></div></div>
         <div class="sub-card stack-2"><strong style="font-size:12px;color:var(--plum);">Payment Breakdown</strong>${Object.entries(r.methods).map(([m,v])=>`<div class="flex-between" style="font-size:12px;"><span>${esc(m)}</span><strong>${centsToUSD(v)}</strong></div>`).join('')}</div>
         <div class="grid-2"><div class="sub-card"><div class="kpi-label">Voided Receipts</div><div class="kpi-val">${r.voided.length}</div></div><div class="sub-card"><div class="kpi-label">Pending Voids</div><div class="kpi-val">${r.pending.length}</div></div></div>
-        <div class="flex-wrap"><button type="button" class="btn btn-plum" onclick="printDayEndReport()">Print / Save PDF</button><button type="button" class="btn btn-emerald" onclick="exportDayEndReportCSV()">Export Excel / CSV</button></div>
+        <div class="flex-wrap"><button type="button" class="btn btn-plum" onclick="downloadDayEndFinancialPDF()">Download Day-End PDF</button><button type="button" class="btn btn-plum" onclick="downloadExpenseBreakdownPDF()">Download Expenses PDF</button><button type="button" class="btn btn-plum" onclick="downloadIncomeExpenditurePDF()">Download Income vs Expenditure PDF</button><button type="button" class="btn btn-emerald" onclick="exportDayEndReportCSV()">Export Excel / CSV</button></div>
         <p style="font-size:10.5px;color:var(--muted);margin:0;">Voided and pending-void receipts are excluded from collections but shown for reconciliation. CSV includes receipt and expense details.</p></div>`;
     }
 
@@ -4563,7 +4580,7 @@
       `;
     }
 
-    async function createProfessionalCashierPDF({ rows, branchLabel, cashierLabel, periodLabel, filename }) {
+    async function createProfessionalCashierPDF({ rows, branchLabel, cashierLabel, periodLabel, filename, reportTitle = 'CASHIER COLLECTION REPORT', expenseRows = [], financialSummary = null }) {
       const money = cents => '$' + ((Number(cents) || 0) / 100).toFixed(2);
       const valid = rows.filter(r => !['Voided', 'Void Requested', 'Void Pending Sync'].includes(r.status));
       const total = valid.reduce((sum, r) => sum + (Number(r.totalCents) || 0), 0);
@@ -4607,7 +4624,7 @@
         rect(0, 842, 595, 9, plum);
         if (logoObject) commands.push('q 48 0 0 48 38 778 cm /TinyToesLogo Do Q');
         txt('TINY TOES DAYCARE & PRE-SCHOOL', logoObject ? 96 : 38, 802, 17, true, plum);
-        txt('CASHIER COLLECTION REPORT', logoObject ? 96 : 38, 782, 10, true, '0.48 0.34 0.35');
+        txt(reportTitle, logoObject ? 96 : 38, 782, 10, true, '0.48 0.34 0.35');
         rule(38, 766, 557);
         y = 744;
       };
@@ -4627,6 +4644,12 @@
       labelValue('Voided', String(voided), 355, y-8);
       labelValue('Pending voids', String(pending), 455, y-8);
       y -= 78;
+      if (financialSummary) {
+        txt('FINANCIAL SUMMARY', 38, y, 9, true, plum); y -= 18;
+        const summaryItems = [['Collections', money(financialSummary.incomeCents)], ['Expenses', money(financialSummary.expenseCents)], ['Net cashflow', money(financialSummary.netCents)], ['Voided receipts', String(financialSummary.voidedCount || 0)], ['Pending voids', String(financialSummary.pendingVoidCount || 0)]];
+        summaryItems.forEach((item, i) => { const col = i % 3, row = Math.floor(i / 3), x = 38 + col * 176, top = y - row * 48; rect(x, top + 12, 164, 38, pale); txt(item[0].toUpperCase(), x + 8, top, 6.5, true, '0.48 0.38 0.39'); txt(item[1], x + 8, top - 17, 11, true, plum); });
+        y -= Math.ceil(summaryItems.length / 3) * 48 + 8;
+      }
       txt('PAYMENT BREAKDOWN', 38, y, 9, true, plum); y -= 19;
       const cards = [['CASH', money(methods.Cash)], ['ECOCASH', money(methods.EcoCash)], ['BANK / SWIPE', money(methods['Bank/Swipe'])]];
       cards.forEach((c, i) => {
@@ -4669,6 +4692,21 @@
         y -= purpose ? 29 : 20;
         if (idx % 2 === 1) rule(38, y+7, 557, '0.92 0.90 0.93');
       });
+      if (expenseRows.length || financialSummary) {
+        ensure(55);
+        y -= 8;
+        txt('EXPENSE DETAILS', 38, y, 9, true, plum); y -= 18;
+        const drawExpenseHeader = () => { rect(38, y + 10, 519, 20, plum); txt('DATE', 47, y - 3, 7, true, '1 1 1'); txt('BRANCH', 105, y - 3, 7, true, '1 1 1'); txt('CATEGORY / DESCRIPTION', 190, y - 3, 7, true, '1 1 1'); txt('METHOD', 420, y - 3, 7, true, '1 1 1'); txt('AMOUNT', 493, y - 3, 7, true, '1 1 1'); y -= 25; };
+        drawExpenseHeader();
+        if (!expenseRows.length) { txt('No expenses were recorded for this selection.', 48, y, 8, false); y -= 18; }
+        expenseRows.forEach((e, idx) => {
+          if (y < 75) { newPage(); txt('EXPENSE DETAILS (CONTINUED)', 38, y, 9, true, plum); y -= 18; drawExpenseHeader(); }
+          txt(String(e.date || '—'), 47, y, 7, false); txt(String(e.branchName || '—').slice(0, 15), 105, y, 7, false);
+          txt(String((e.category || 'Expense') + ' / ' + (e.description || '')).replace(/\\s+/g, ' ').slice(0, 39), 190, y, 6.8, false);
+          txt(String(e.paymentMethod || '—').slice(0, 12), 420, y, 7, false); txt(money(e.amountCents), 493, y, 7, true);
+          y -= 17; if (idx % 2 === 1) rule(38, y + 6, 557, '0.92 0.90 0.93');
+        });
+      }
       ensure(40);
       y -= 4;
       rule(38, y, 557);
