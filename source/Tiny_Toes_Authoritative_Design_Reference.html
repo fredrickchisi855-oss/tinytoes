@@ -2625,6 +2625,7 @@
       ],
       Parent: [
         { id: 'child', label: 'My Child', icon: '💛' },
+        { id: 'attendance', label: 'Attendance', icon: '✅' },
         { id: 'fees', label: 'Fees & Slips', icon: '🧾' },
         { id: 'school_news', label: 'Notices', icon: '📢' },
         { id: 'contact', label: 'School Info', icon: '🏫' }
@@ -5439,9 +5440,10 @@
     // 10. PARENT PORTAL
     // =========================================================================
     function renderParentTab(tab) {
-      const parentLearners = state.learners.filter(l => l.active !== false);
-      const selectedId = currentUser.learnerId || (parentLearners[0] && parentLearners[0].id) || 'lrn-1';
-      const child = state.learners.find(l => l.id === selectedId) || parentLearners[0];
+      const linkedLearnerId = String(currentUser.learnerId || '');
+      const parentLearners = state.learners.filter(l => l.active !== false && linkedLearnerId && String(l.id) === linkedLearnerId);
+      const child = parentLearners[0] || null;
+      if (!child) return '<div class="card stack-2"><strong style="color:var(--plum);">No learner linked to this account</strong><p style="margin:0;color:var(--muted);">Please contact the school administrator to link your parent account to your child.</p></div>';
       const br = getBranchById(child.branchId);
       const today = getTodayISO();
       const expected = getLearnerTermFeeCents(child);
@@ -5451,14 +5453,7 @@
       const notes = state.careLogs.filter(c => c.learnerId === child.id);
       const slips = getOrderedReceipts(false, 'all').filter(r => r.learnerId === child.id && r.status !== 'Voided');
 
-      const childSwitcherHTML = `
-        <div class="card">
-          <label class="label">Select Child</label>
-          <select onchange="currentUser.learnerId=this.value;renderCurrentRoleView();" class="select">
-            ${parentLearners.map(l => `<option value="${l.id}" ${l.id === child.id ? 'selected' : ''}>${esc(l.name)} (${esc(l.group)} • ${esc(getBranchById(l.branchId).shortCode)})</option>`).join('')}
-          </select>
-        </div>
-      `;
+      const childSwitcherHTML = '';
 
       if (tab === 'child') {
         return `
@@ -5481,6 +5476,25 @@
                   <div style="margin-top:2px;">"${esc(n.note)}"</div>
                 </div>
               `).join('') || '<div style="font-size:12px;color:var(--muted);">No care notes recorded yet.</div>'}
+            </div>
+          </div>
+        `;
+      }
+
+      if (tab === 'attendance') {
+        const history = state.attendance
+          .filter(a => String(a.learnerId) === String(child.id))
+          .sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')));
+        return `
+          <div class="card stack-3">
+            <h2 class="section-title">Attendance History • ${esc(child.name)}</h2>
+            <div class="stack-2">
+              ${history.map(a => `
+                <div class="sub-card flex-between">
+                  <div><strong>${esc(a.date || '')}</strong><div style="font-size:11px;color:var(--muted);">${esc(a.timeIn || '')}${a.timeOut ? ' – ' + esc(a.timeOut) : ''}</div></div>
+                  <span class="badge ${a.status === 'Present' || a.status === 'Late' ? 'badge-emerald' : 'badge-amber'}">${esc(a.status || 'Unmarked')}</span>
+                </div>
+              `).join('') || '<div style="font-size:12px;color:var(--muted);">No attendance records have been recorded yet.</div>'}
             </div>
           </div>
         `;
@@ -5515,7 +5529,7 @@
       }
 
       if (tab === 'school_news') {
-        const list = state.notices.filter(n => n.branchId === 'all' || n.branchId === child.branchId);
+        const list = state.notices.filter(n => (n.branchId === 'all' || n.branchId === child.branchId) && (!n.targetGroup || ['all', 'all classes', 'whole school'].includes(String(n.targetGroup).toLowerCase()) || String(n.targetGroup).toLowerCase() === String(child.group).toLowerCase()));
         return `
           ${childSwitcherHTML}
           <div class="stack-2">
