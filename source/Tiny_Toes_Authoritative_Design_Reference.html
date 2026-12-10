@@ -5138,9 +5138,12 @@
       sumLines.forEach((line,i)=>text(line,115,188-i*13,9,true));
       stroke(115,168,420,168,0.7,true);
       text('For:',28,143,9,true);
-      const forLines=wrap(r.forText||'',62).slice(0,3);
-      forLines.forEach((line,i)=>text(line,65,143-i*12,8.5,true));
-      for(let i=0;i<Math.min(3,forLines.length);i++)stroke(65,137-i*12,420,137-i*12,0.6,true);
+      // Keep the "For" value on the same text column as "Received From"
+      // and "The Sum of". The left edge of the amount ledger is x=430,
+      // so the description is confined to the matching 115–420 text column.
+      const forLines=wrap(r.forText||'',54).slice(0,3);
+      forLines.forEach((line,i)=>text(line,115,143-i*12,8.5,true));
+      for(let i=0;i<forLines.length;i++)stroke(115,137-i*12,420,137-i*12,0.6,true);
 
       // Dollar / cents ledger box from the physical receipt design.
       rect(430,95,125,105,false,0);
