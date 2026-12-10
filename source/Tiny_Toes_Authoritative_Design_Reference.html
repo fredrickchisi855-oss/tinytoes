@@ -2493,7 +2493,7 @@
       const collectionPct = expectedCents > 0 ? Math.min(100, Math.round((collectedCents / expectedCents) * 100)) : 0;
 
       const byMethod = { Cash: 0, EcoCash: 0, 'Bank/Swipe': 0 };
-      validRecs.forEach(r => {
+      termRecs.forEach(r => {
         const m = r.paymentMethod || 'Cash';
         byMethod[m] = (byMethod[m] || 0) + Math.round(Number(r.totalCents) || 0);
       });
@@ -3690,6 +3690,7 @@
                       <div><div style="font-size:10px;color:var(--muted);">PAID</div><strong style="font-size:12px;color:var(--emerald);">${centsToUSD(paid)}</strong></div>
                       <div><div style="font-size:10px;color:var(--muted);">BALANCE</div><strong style="font-size:12px;color:var(--crimson);">${centsToUSD(bal)}</strong></div>
                     </div>
+                    ${getUnassignedLearnerReceiptCount(l.id) ? '<div style="font-size:10.5px;color:var(--amber);">Historical receipts not assigned to a term: ' + getUnassignedLearnerReceiptCount(l.id) + '</div>' : ''}
                   </div>
                 `;
               }).join('')}
