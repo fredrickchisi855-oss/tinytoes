@@ -2954,14 +2954,23 @@
       if (!container || !currentUser) return;
 
       let html = '';
-      if (currentUser.role === 'Admin') html = renderAdminTab(currentTab);
-      else if (currentUser.role === 'Teacher') html = renderTeacherTab(currentTab);
-      else if (currentUser.role === 'Cashier') html = renderCashierTab(currentTab);
-      else if (currentUser.role === 'Accountant') html = renderAccountantTab(currentTab);
-      else if (currentUser.role === 'Receptionist') html = renderReceptionistTab(currentTab);
-      else html = renderParentTab(currentTab);
+      try {
+        if (currentUser.role === 'Admin') html = renderAdminTab(currentTab);
+        else if (currentUser.role === 'Teacher') html = renderTeacherTab(currentTab);
+        else if (currentUser.role === 'Cashier') html = renderCashierTab(currentTab);
+        else if (currentUser.role === 'Accountant') html = renderAccountantTab(currentTab);
+        else if (currentUser.role === 'Receptionist') html = renderReceptionistTab(currentTab);
+        else html = renderParentTab(currentTab);
+      } catch (renderError) {
+        console.error('Tiny Toes workspace render failed:', renderError);
+        html = `<div class="card stack-2" role="alert">
+          <strong style="color:var(--plum);">This section could not be displayed.</strong>
+          <p style="margin:0;color:var(--muted);">Your account is signed in, but this dashboard section encountered a display error. Please use the menu to try another section or refresh the page. Your saved school records have not been changed.</p>
+          <button type="button" class="btn btn-plum-soft" onclick="renderCurrentRoleView()">Try Again</button>
+        </div>`;
+      }
 
-      container.innerHTML = html;
+      container.innerHTML = html || '<div class="card">There is no information to display in this section yet.</div>';
       mountEmblems();
       updateNotificationBadges();
       if (currentUser.role === 'Cashier' && currentTab === 'issue') {
@@ -4419,13 +4428,13 @@
             ${list.map(n => `
               <div class="card stack-2">
                 <div class="flex-between">
-                  <strong style="color:var(--plum);">${esc(n.title)}</strong>
-                  <span class="badge badge-plum">${esc(n.targetGroup)}</span>
+                  <strong style="color:var(--plum);">${esc(n.title || 'School notice')}</strong>
+                  <span class="badge badge-plum">${esc(n.targetGroup || 'All Classes')}</span>
                 </div>
-                <p style="margin:0;font-size:12.5px;">${esc(n.body)}</p>
-                <div style="font-size:11px;color:var(--muted);">${esc(n.date)} • ${esc(n.author)}</div>
+                <p style="margin:0;font-size:12.5px;">${esc(n.body || '')}</p>
+                <div style="font-size:11px;color:var(--muted);">${esc(n.date || '')}${n.author ? ' • ' + esc(n.author) : ''}</div>
               </div>
-            `).join('')}
+            `).join('') || '<div class="card"><strong>No notices yet</strong><p style="margin:6px 0 0;color:var(--muted);font-size:12px;">School notices for your child\'s branch and class will appear here when the Administrator or Teacher publishes them.</p></div>'}
           </div>
         `;
       }
