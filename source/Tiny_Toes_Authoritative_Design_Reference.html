@@ -1745,6 +1745,9 @@
     let voidPollTimer = null;
     let voidPollRunning = false;
     let knownVoidStatuses = new Map();
+    let adminReceiptPollTimer = null;
+    let adminReceiptPollRunning = false;
+    let knownAdminReceiptIds = new Set();
     let activeBranchId = 'all';
     let currentTab = '';
     let modalReceiptCache = null;
@@ -1796,9 +1799,9 @@
     // =========================================================================
     // 3. NOTIFICATIONS, SYNC QUEUE & PERSISTENCE
     // =========================================================================
-    function pushNotification({ branchId = 'all', type = 'posting', title = '', message = '', targetRoles = ['Admin'] }) {
+    function pushNotification({ branchId = 'all', type = 'posting', title = '', message = '', targetRoles = ['Admin'], receiptId = '', actorRole = '' }) {
       const ts = `${getTodayISO()} ${new Date().toTimeString().slice(0, 5)}`;
-      const actorRole = currentUser ? currentUser.role : 'System';
+      const actorRoleFallback = currentUser ? currentUser.role : 'System';
       state.notifications.unshift({
         id: 'ntf-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
         branchId,
@@ -1806,8 +1809,9 @@
         type,
         title,
         message,
-        actorRole,
+        actorRole: actorRole || actorRoleFallback,
         targetRoles,
+        ...(receiptId ? { receiptId: String(receiptId) } : {}),
         read: false
       });
       if (state.notifications.length > 100) state.notifications.length = 100;
@@ -1903,6 +1907,73 @@
       } catch (error) {
         // Keep the last confirmed void state and retry on the next polling cycle.
       } finally { voidPollRunning = false; }
+    }
+
+    async function pollOwnerReceiptNotifications() {
+      if (!currentUser || currentUser.role !== 'Admin' || !navigator.onLine || adminReceiptPollRunning || !window.TinyToesAPI) return;
+      adminReceiptPollRunning = true;
+      try {
+        // Owner/Admin syncs receipt records across every branch, including receipts queued offline by workers.
+        await TinyToesAPI.syncDown(null);
+        const rows = await TinyToesAPI.cachedRecords('receipt', null);
+        const liveRows = rows.filter(row => !row.deleted_at && row.data && row.record_id);
+        const storedKey = 'tinytoesOwnerNotifiedReceiptIds';
+        let savedIds = [];
+        try {
+          const rawIds = localStorage.getItem(storedKey);
+          if (rawIds) savedIds = JSON.parse(rawIds);
+        } catch (storageError) {}
+        const hasBaseline = Array.isArray(savedIds);
+        const notified = new Set(hasBaseline ? savedIds.map(String) : []);
+        if (!hasBaseline || savedIds.length === 0 && liveRows.length > 0 && !localStorage.getItem(storedKey)) {
+          liveRows.forEach(row => notified.add(String(row.record_id)));
+          try { localStorage.setItem(storedKey, JSON.stringify([...notified].slice(-5000))); } catch (storageError) {}
+          knownAdminReceiptIds = notified;
+          return;
+        }
+        const fresh = liveRows.filter(row => !notified.has(String(row.record_id)));
+        let added = false;
+        fresh.forEach(row => {
+          const rec = row.data || {};
+          const receiptNo = formatReceiptNo(rec.receiptNo || row.record_id);
+          const branch = (state.branches || []).find(item => String(item.id) === String(row.branch_id || rec.branchId));
+          const branchName = branch ? branch.name : 'Branch';
+          const amount = centsToUSD(Number(rec.totalCents) || 0);
+          const worker = String(rec.issuedBy || 'A staff member');
+          pushNotification({
+            branchId: 'all',
+            type: 'receipt',
+            title: 'New Receipt No. ' + receiptNo + ' (' + amount + ')',
+            message: worker + ' issued a receipt at ' + branchName + ' for ' + String(rec.receivedFrom || 'a customer') + ' (' + String(rec.paymentMethod || 'Cash') + ').',
+            targetRoles: ['Admin'],
+            receiptId: row.record_id,
+            actorRole: 'Cashier'
+          });
+          notified.add(String(row.record_id));
+          added = true;
+        });
+        knownAdminReceiptIds = notified;
+        try { localStorage.setItem(storedKey, JSON.stringify([...notified].slice(-5000))); } catch (storageError) {}
+        if (added) {
+          persistAll('');
+          updateNotificationBadges();
+          if (!document.getElementById('notificationsModal').classList.contains('hidden')) renderNotificationsModalList();
+          if (currentTab === 'alerts') renderCurrentRoleView();
+        }
+      } catch (error) {
+        // Retain the last known receipt IDs and retry on the next polling cycle.
+      } finally {
+        adminReceiptPollRunning = false;
+      }
+    }
+
+    function startAdminReceiptPolling() {
+      if (adminReceiptPollTimer) clearInterval(adminReceiptPollTimer);
+      adminReceiptPollTimer = null;
+      adminReceiptPollRunning = false;
+      if (!currentUser || currentUser.role !== 'Admin') return;
+      pollOwnerReceiptNotifications();
+      adminReceiptPollTimer = setInterval(pollOwnerReceiptNotifications, 5000);
     }
 
     function startVoidRequestPolling() {
@@ -2745,6 +2816,7 @@
       updateSyncAndStorageUI();
       updateNotificationBadges();
       startVoidRequestPolling();
+      startAdminReceiptPolling();
       showToast(`Signed in: ${user.name}`);
     }
 
@@ -2763,6 +2835,8 @@
       }
       if (voidPollTimer) { clearInterval(voidPollTimer); voidPollTimer = null; }
       voidPollRunning = false;
+      if (adminReceiptPollTimer) { clearInterval(adminReceiptPollTimer); adminReceiptPollTimer = null; }
+      adminReceiptPollRunning = false;
       knownVoidStatuses = new Map();
       if (window.TinyToesAPI) TinyToesAPI.clearLastAccount();
       currentUser = null;
@@ -4717,7 +4791,7 @@
         const sync = await queueWorkspaceRecord('receipt', rec);
         state.receipts.push(rec);
         opBranch.nextReceiptNo = formatReceiptNo(Math.max(parseReceiptNum(opBranch.nextReceiptNo), parseReceiptNum(recNo) + 1));
-        persistAll('Issued ' + opBranch.shortCode + ' Receipt No. ' + recNo + ' (' + centsToUSD(totalCents) + ')', { branchId: opBranch.id, type: 'receipt', title: 'New Receipt No. ' + recNo + ' (' + centsToUSD(totalCents) + ') • ' + opBranch.shortCode, message: currentUser.name + ' received ' + centsToUSD(totalCents) + ' from ' + rec.receivedFrom + ' (' + rec.paymentMethod + ') for ' + forText + '.', targetRoles: ['Admin', 'Accountant'] });
+        persistAll('Issued ' + opBranch.shortCode + ' Receipt No. ' + recNo + ' (' + centsToUSD(totalCents) + ')', { branchId: opBranch.id, type: 'receipt', title: 'New Receipt No. ' + recNo + ' (' + centsToUSD(totalCents) + ') • ' + opBranch.shortCode, message: currentUser.name + ' received ' + centsToUSD(totalCents) + ' from ' + rec.receivedFrom + ' (' + rec.paymentMethod + ') for ' + forText + '.', targetRoles: ['Admin'], receiptId: rec.id, actorRole: 'Cashier' });
         showToast(sync.synced ? 'Receipt No. ' + recNo + ' saved to the server' : 'Receipt No. ' + recNo + ' saved offline; waiting to sync');
         resetCashierDraft(); openSlipModal(rec.id);
       } catch (error) { showToast('Receipt was not confirmed: ' + (error.message || '')); }
