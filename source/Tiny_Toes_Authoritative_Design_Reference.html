@@ -3345,14 +3345,28 @@
         const rep = getIncomeExpenditureReport(activeBranchId, adminPeriodMode);
         const overallRep = getIncomeExpenditureReport('all', adminPeriodMode);
         const activeLearners = state.learners.filter(l => l.active !== false && matchesActiveBranch(l.branchId));
-        const todayAtt = state.attendance.filter(a => a.date === today && matchesActiveBranch(a.branchId));
-        const presentCount = todayAtt.filter(a => a.status === 'Present' || a.status === 'Late').length;
+        const activeLearnerIds = new Set(activeLearners.map(l => String(l.id)));
+        // Count each active learner once, using the latest attendance row for today.
+        // This keeps the school-wide total correct when records are synced from several branches.
+        const todayAttendanceByLearner = new Map();
+        state.attendance
+          .filter(a => String(a.date || '').slice(0, 10) === today && activeLearnerIds.has(String(a.learnerId || a.learner_id || '')))
+          .forEach(a => todayAttendanceByLearner.set(String(a.learnerId || a.learner_id), a));
+        const todayAtt = [...todayAttendanceByLearner.values()];
+        const presentCount = todayAtt.filter(a => ['present', 'late'].includes(String(a.status || '').toLowerCase())).length;
+        const absentCount = todayAtt.filter(a => ['absent', 'excused'].includes(String(a.status || '').toLowerCase())).length;
+        const markedCount = todayAtt.length;
         const attPct = activeLearners.length > 0 ? Math.round((presentCount / activeLearners.length) * 100) : 0;
+        const attendanceSummary = activeLearners.length === 0
+          ? 'No active learners'
+          : markedCount === 0
+            ? 'Not marked yet'
+            : `${attPct}% • ${presentCount}/${activeLearners.length} present • ${absentCount} absent • ${activeLearners.length - markedCount} unmarked`;
 
         return `
           <div class="flex-between sub-card" style="background:var(--plum-soft);border-color:var(--plum-border);">
             <div style="font-size:12px;font-weight:800;color:var(--plum);">
-              Scope: ${esc(getBranchLabel(activeBranchId))} • Attendance ${attPct}%
+              Scope: ${esc(getBranchLabel(activeBranchId))} • Attendance ${esc(attendanceSummary)}
             </div>
             <button type="button" onclick="openNotificationsDrawer()" class="btn btn-xs btn-crimson">
               Alerts (${getUnreadNotificationCount()})
