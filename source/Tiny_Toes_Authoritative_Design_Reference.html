@@ -3311,7 +3311,6 @@
       if (tab === 'arrears') return reportsBack + renderAccountantTab('arrears');
       if (tab === 'ledger') return reportsBack + renderAccountantTab('ledger');
       if (tab === 'expenses') return reportsBack + renderAccountantTab('expenses');
-      if (tab === 'receipts_rep') return reportsBack + renderAdminReceiptsReportTab();
 
       if (tab === 'academic_terms') {
         const learners = state.learners.filter(l => matchesActiveBranch(l.branchId));
