@@ -2618,13 +2618,7 @@
     // =========================================================================
     const ROLE_TABS = {
       Admin: [
-        { id: 'overview', label: 'Reports & Bal', icon: '📊' },
-        { id: 'finance', label: 'Financial Overview', icon: '📈' },
-        { id: 'arrears', label: 'Fee Arrears', icon: '📋' },
-        { id: 'ledger', label: 'Audit & CSV', icon: '📑' },
-        { id: 'day_end', label: 'Day-End Report', icon: '📘' },
-        { id: 'expenses', label: 'Expenses', icon: '💸' },
-        { id: 'receipts_rep', label: 'Receipts', icon: '🧾' },
+        { id: 'overview', label: 'Reports & Balances', icon: '📊' },
         { id: 'alerts', label: 'Alerts', icon: '🔔' },
         { id: 'void_settings', label: 'Void Rules', icon: '⚙️' },
         { id: 'branches', label: 'Branches', icon: '🏫' },
@@ -3450,6 +3444,7 @@
       }
 
       if (tab === 'receipts_rep') {
+        const reportsBackHtml = reportsBack;
         const filteredRecs = state.receipts
           .filter(r => {
             const bMatch = adminReceiptBranchFilter === 'all' || (r.branchId || 'br-stoneridge') === adminReceiptBranchFilter;
@@ -3473,6 +3468,7 @@
           .reduce((s, r) => s + (Number(r.totalCents) || 0), 0);
 
         return `
+          ${reportsBackHtml}
           <div class="card stack-3">
             <div class="flex-between">
               <div>
