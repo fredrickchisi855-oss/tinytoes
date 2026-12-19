@@ -294,12 +294,20 @@
        3. TOP HEADER & BOTTOM NAVIGATION
        ========================================================================= */
     .top-header {
-      position: sticky;
+      position: fixed;
       top: 0;
-      z-index: 30;
+      left: 0;
+      right: 0;
+      width: 100%;
+      z-index: 1000;
       background: linear-gradient(135deg, var(--plum) 0%, var(--plum-deep) 100%);
       color: #ffffff;
       box-shadow: var(--shadow-sm);
+    }
+
+    /* Reserve the original header space so fixing it does not cover the first dashboard row. */
+    #roleMainContainer {
+      padding-top: 86px;
     }
 
     .top-header-inner {
