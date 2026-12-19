@@ -1191,43 +1191,13 @@
        ======================================================================= -->
   <div id="workspaceView" class="app-shell hidden">
 
-    <!-- Sticky Top Header -->
+    <!-- Compact workspace header: branch and sync controls live in the menu -->
     <header class="top-header no-print">
-      <div class="top-header-inner">
-        <div class="flex-center min-w-0" style="gap:8px;">
-          <button type="button" id="roleMenuTrigger" class="menu-trigger" onclick="toggleRoleMenu()" aria-label="Open navigation menu" aria-expanded="false" title="Menu">☰</button>
-          <div data-emblem-slot></div>
-          <div class="min-w-0">
-            <h1 id="hdrSchoolName" class="school-title truncate">Tiny Toes Daycare &amp; Pre-School</h1>
-            <p id="hdrSchoolTagline" class="school-sub truncate">"Where Little Minds Grow"</p>
-          </div>
-        </div>
-        <div class="flex-center shrink-0">
-          <button type="button" id="hdrBellBtn" onclick="openNotificationsDrawer()" class="bell-btn" title="Notifications">
-            <span>🔔</span>
-            <span id="hdrBellBadge" class="bell-count hidden">0</span>
-          </button>
-          <button type="button" onclick="logoutUser()" class="btn btn-xs"
-            style="background:rgba(255,255,255,0.16);color:#fff;border:1px solid rgba(255,255,255,0.25);">
-            Sign Out
-          </button>
-        </div>
-      </div>
-
-      <div class="session-strip">
-        <div class="session-strip-inner">
-          <div class="flex-center min-w-0">
-            <span id="hdrRoleBadge" class="badge" style="background:#fde047;color:#641820;font-weight:900;">ADMIN</span>
-            <span id="hdrUserName" class="truncate" style="font-weight:700;color:#fff;">Mrs. E. Moyo</span>
-          </div>
-          <div class="flex-center shrink-0" style="gap:6px;">
-            <span id="hdrBranchHost"></span>
-            <button type="button" id="hdrSyncBtn" onclick="toggleOnlineMode()" class="sync-pill shrink-0">
-              <span id="hdrSyncDot" class="sync-dot online"></span>
-              <span id="hdrSyncLabel">Online</span>
-            </button>
-          </div>
-        </div>
+      <div class="top-header-inner" style="justify-content:space-between;">
+        <button type="button" id="roleMenuTrigger" class="menu-trigger" onclick="toggleRoleMenu()" aria-label="Open navigation menu" aria-expanded="false" title="Menu">☰</button>
+        <button type="button" id="hdrBellBtn" onclick="openNotificationsDrawer()" class="bell-btn" title="Notifications">
+          <span>🔔</span><span id="hdrBellBadge" class="bell-count hidden">0</span>
+        </button>
       </div>
     </header>
 
@@ -1241,7 +1211,23 @@
           <div><div class="role-menu-heading">Tiny Toes Menu</div><div class="role-menu-subtitle" id="roleMenuRole">Workspace</div></div>
           <button type="button" class="btn btn-xs btn-soft" onclick="closeRoleMenu()" aria-label="Close menu">✕</button>
         </div>
+        <div class="sub-card" style="margin-top:14px;">
+          <div class="role-menu-heading" id="menuIdentityRole">Administrator</div>
+          <div class="role-menu-subtitle" id="menuIdentityName">Signed-in account</div>
+        </div>
+        <div id="adminBranchMenu" class="sub-card stack-2 hidden" style="margin-top:10px;">
+          <div class="section-title">Branch Management</div>
+          <label class="label" for="menuBranchSelect">Select active branch</label>
+          <select id="menuBranchSelect" class="select" onchange="switchActiveBranch(this.value);"></select>
+          <button type="button" class="role-menu-item" onclick="openBranchManagement('delete')"><span class="nav-ico">🗑️</span><span>Delete Branch</span></button>
+        </div>
+        <div id="menuSyncCentre" class="sub-card stack-2" style="margin-top:10px;">
+          <div class="section-title">Sync Centre</div>
+          <div class="role-menu-subtitle" id="menuSyncStatus">Checking connection…</div>
+          <button type="button" class="btn btn-plum w-full" onclick="runManualSync()">↻ Sync Now</button>
+        </div>
         <nav id="roleDrawerNav" class="role-menu-list" aria-label="Dashboard sections"></nav>
+        <button type="button" class="role-menu-item" onclick="logoutUser()"><span class="nav-ico">↪</span><span>Sign Out</span></button>
         <div class="role-menu-footer">Choose a section to open it</div>
       </aside>
     </div>
@@ -2231,19 +2217,7 @@
           : 'Storage: Temporary in-memory fallback — changes may not survive a reload';
       }
 
-      const dot = document.getElementById('hdrSyncDot');
-      const lbl = document.getElementById('hdrSyncLabel');
-      if (dot && lbl) {
-        dot.className = 'sync-dot ' + (state.isOnline ? 'online' : 'offline');
-        lbl.textContent = state.isOnline ? 'Online • Checking sync' : (qLen > 0 ? `Offline (${qLen} local changes)` : 'Offline');
-        if (window.TinyToesAPI) {
-          TinyToesAPI.pending().then(items => {
-            if (!dot.isConnected || !lbl.isConnected) return;
-            if (!navigator.onLine) lbl.textContent = items.length ? `Offline • ${items.length} waiting` : 'Offline • No queued records';
-            else lbl.textContent = items.length ? `Online • ${items.length} waiting to sync` : 'Online • Queue clear';
-          }).catch(() => { if (lbl.isConnected && navigator.onLine) lbl.textContent = 'Online • Sync status unavailable'; });
-        }
-      }
+      updateMenuSyncStatus();
     }
 
     // =========================================================================
@@ -2816,7 +2790,7 @@
       const opBranch = getOperationalBranch();
       cashierDraft.branchId = opBranch.id;
       cashierDraft.receiptNo = formatReceiptNo(opBranch.nextReceiptNo);
-      renderHeaderBranchSwitcher();
+      renderBottomNav();
       renderCurrentRoleView();
       showToast(`Scope: ${getBranchLabel(activeBranchId)}`);
     }
@@ -2939,12 +2913,49 @@
       showToast(serverSignOutConfirmed ? 'Signed out' : 'Signed out on this device. Server sign-out will be retried when online.');
     }
 
+    function openBranchManagement(action) {
+      if (!currentUser || currentUser.role !== 'Admin') return;
+      closeRoleMenu();
+      switchRoleTab('branches');
+      if (action === 'delete') showToast('Branch management opened. Review the branch and its linked records before deletion.');
+    }
+
+    async function runManualSync() {
+      closeRoleMenu();
+      if (!navigator.onLine) { showToast('You are offline. Pending records remain safely queued.'); return; }
+      if (typeof syncWhenConnectionReturns === 'function') await syncWhenConnectionReturns();
+      updateMenuSyncStatus();
+    }
+
+    function updateMenuSyncStatus() {
+      const node = document.getElementById('menuSyncStatus');
+      if (!node) return;
+      const online = typeof navigator !== 'undefined' && navigator.onLine;
+      node.textContent = online ? 'Online • checking pending records…' : 'Offline • records stay safely queued';
+      if (window.TinyToesAPI) TinyToesAPI.pending().then(items => {
+        if (node.isConnected) node.textContent = (online ? 'Online' : 'Offline') + ' • ' + items.length + ' waiting to sync';
+      }).catch(() => {});
+    }
+
     function renderBottomNav() {
       const nav = document.getElementById('roleDrawerNav');
       if (!nav || !currentUser) return;
       const tabs = ROLE_TABS[currentUser.role] || ROLE_TABS.Admin;
       const roleLabel = document.getElementById('roleMenuRole');
       if (roleLabel) roleLabel.textContent = currentUser.role + ' Workspace';
+      const identityRole = document.getElementById('menuIdentityRole');
+      const identityName = document.getElementById('menuIdentityName');
+      if (identityRole) identityRole.textContent = currentUser.role === 'Admin' ? 'ADMINISTRATOR' : currentUser.role;
+      if (identityName) identityName.textContent = currentUser.name || currentUser.username || 'Signed-in account';
+      const branchBox = document.getElementById('adminBranchMenu');
+      if (branchBox) branchBox.classList.toggle('hidden', currentUser.role !== 'Admin');
+      const branchSelect = document.getElementById('menuBranchSelect');
+      if (branchSelect && currentUser.role === 'Admin') {
+        const active = branches.filter(b => b.active !== false);
+        branchSelect.innerHTML = '<option value="all">All Branches (Overall)</option>' + active.map(b => '<option value="' + esc(b.id) + '">' + esc(b.name) + '</option>').join('');
+        branchSelect.value = activeBranchId;
+      }
+      updateMenuSyncStatus();
       nav.innerHTML = tabs.map(t => `
         <button type="button" data-tab="${t.id}" onclick="switchRoleTab('${t.id}')" class="role-menu-item ${currentTab === t.id ? 'active' : ''}">
           <span class="nav-ico">${t.icon}</span><span>${t.label}</span>
