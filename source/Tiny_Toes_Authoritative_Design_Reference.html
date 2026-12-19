@@ -2619,6 +2619,7 @@
     const ROLE_TABS = {
       Admin: [
         { id: 'overview', label: 'Reports & Balances', icon: '📊' },
+        { id: 'virtual_balances', label: 'Payment Balances', icon: '💳' },
         { id: 'alerts', label: 'Alerts', icon: '🔔' },
         { id: 'void_settings', label: 'Void Rules', icon: '⚙️' },
         { id: 'branches', label: 'Branches', icon: '🏫' },
@@ -3299,12 +3300,45 @@
       }
     }
 
+    function renderVirtualPaymentBalancesTab() {
+      const back = '<div class="flex-between" style="margin-bottom:10px;"><button type="button" class="btn btn-xs btn-soft" onclick="switchRoleTab(\'overview\')">← Back to Reports &amp; Balances</button></div>';
+      const activeBranches = branches.filter(b => b.active !== false);
+      const visibleBranches = activeBranchId === 'all' ? activeBranches : activeBranches.filter(b => b.id === activeBranchId);
+      const receipts = (state.receipts || []).filter(r =>
+        r.status !== 'Voided' &&
+        matchesBranch(r.branchId, activeBranchId) &&
+        isDateInPeriod(r.date, adminPeriodMode)
+      );
+      const methods = [...new Set(['Cash', 'EcoCash', 'Bank/Swipe', ...receipts.map(r => String(r.paymentMethod || 'Cash').trim()).filter(Boolean)])];
+      const totalCents = receipts.reduce((sum, r) => sum + Math.max(0, Math.round(Number(r.totalCents) || 0)), 0);
+      const virtualMethods = methods.filter(m => !/^cash$/i.test(m));
+      const virtualCents = receipts.filter(r => !/^cash$/i.test(String(r.paymentMethod || 'Cash'))).reduce((sum, r) => sum + Math.max(0, Math.round(Number(r.totalCents) || 0)), 0);
+      const methodCard = (rows, method) => {
+        const matching = rows.filter(r => String(r.paymentMethod || 'Cash') === method);
+        const amount = matching.reduce((sum, r) => sum + Math.max(0, Math.round(Number(r.totalCents) || 0)), 0);
+        return '<div class="kpi-tile"><div class="kpi-label">' + esc(method) + '</div><div class="kpi-val">' + centsToUSD(amount) + '</div><div class="kpi-sub">' + matching.length + ' receipt' + (matching.length === 1 ? '' : 's') + '</div></div>';
+      };
+      const branchCards = visibleBranches.map(branch => {
+        const branchRows = receipts.filter(r => (r.branchId || 'br-stoneridge') === branch.id);
+        const branchTotal = branchRows.reduce((sum, r) => sum + Math.max(0, Math.round(Number(r.totalCents) || 0)), 0);
+        return '<div class="card stack-3"><div class="flex-between"><div><h3 style="margin:0;color:var(--plum);font-size:14px;">' + esc(branch.name) + '</h3><div style="font-size:10.5px;color:var(--muted);">' + esc(branch.shortCode || '') + ' • ' + branchRows.length + ' valid receipts</div></div><strong style="font-size:16px;color:var(--emerald);">' + centsToUSD(branchTotal) + '</strong></div><div class="grid-2">' + methods.map(m => methodCard(branchRows, m)).join('') + '</div></div>';
+      }).join('');
+      return back +
+        '<div class="card stack-3"><div><h2 class="section-title">Payment Method Balances</h2><p style="font-size:12px;color:var(--muted);margin:4px 0 0;">Recorded collections grouped by payment method and branch. EcoCash and Bank/Swipe totals are calculated from valid school receipts.</p></div>' +
+        renderPeriodControlsHTML() +
+        '<div class="grid-2"><div class="kpi-tile"><div class="kpi-label">All recorded collections</div><div class="kpi-val">' + centsToUSD(totalCents) + '</div><div class="kpi-sub">' + receipts.length + ' valid receipts</div></div><div class="kpi-tile"><div class="kpi-label">Non-cash / virtual methods</div><div class="kpi-val">' + centsToUSD(virtualCents) + '</div><div class="kpi-sub">' + (virtualMethods.length ? virtualMethods.map(esc).join(', ') : 'No virtual methods recorded') + '</div></div></div>' +
+        '<div class="sub-card stack-2"><div class="section-title">Overall by payment method</div><div class="grid-2">' + methods.map(m => methodCard(receipts, m)).join('') + '</div></div></div>' +
+        (branchCards || '<div class="card" style="color:var(--muted);">No active branches are available in this scope.</div>') +
+        '<div class="sub-card" style="font-size:10.5px;color:var(--muted);">These are school-recorded receipt totals, not live balances fetched from EcoCash, a bank, or another payment provider. Voided receipts are excluded. Existing receipt and payment records are not changed.</div>';
+    }
+
     function renderAdminTab(tab) {
       const today = getTodayISO();
       const voidReqs = state.receipts.filter(r => r.status === 'Void Requested' && matchesActiveBranch(r.branchId));
 
 
       const reportsBack = '<div class="flex-between" style="margin-bottom:10px;"><button type="button" class="btn btn-xs btn-soft" onclick="switchRoleTab(\'overview\')">← Back to Reports &amp; Balances</button></div>';
+      if (tab === 'virtual_balances') return renderVirtualPaymentBalancesTab();
       if (tab === 'day_end') return reportsBack + renderDayEndReportTab();
       if (tab === 'finance') return reportsBack + renderAccountantTab('finance');
       if (tab === 'arrears') return reportsBack + renderAccountantTab('arrears');
