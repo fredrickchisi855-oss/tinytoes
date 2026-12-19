@@ -3305,11 +3305,13 @@
       const voidReqs = state.receipts.filter(r => r.status === 'Void Requested' && matchesActiveBranch(r.branchId));
 
 
-      if (tab === 'day_end') return renderDayEndReportTab();
-      if (tab === 'finance') return renderAccountantTab('finance');
-      if (tab === 'arrears') return renderAccountantTab('arrears');
-      if (tab === 'ledger') return renderAccountantTab('ledger');
-      if (tab === 'expenses') return renderAccountantTab('expenses');
+      const reportsBack = '<div class="flex-between" style="margin-bottom:10px;"><button type="button" class="btn btn-xs btn-soft" onclick="switchRoleTab(\'overview\')">← Back to Reports &amp; Balances</button></div>';
+      if (tab === 'day_end') return reportsBack + renderDayEndReportTab();
+      if (tab === 'finance') return reportsBack + renderAccountantTab('finance');
+      if (tab === 'arrears') return reportsBack + renderAccountantTab('arrears');
+      if (tab === 'ledger') return reportsBack + renderAccountantTab('ledger');
+      if (tab === 'expenses') return reportsBack + renderAccountantTab('expenses');
+      if (tab === 'receipts_rep') return reportsBack + renderAdminReceiptsReportTab();
 
       if (tab === 'academic_terms') {
         const learners = state.learners.filter(l => matchesActiveBranch(l.branchId));
@@ -3415,175 +3417,34 @@
       }
 
       if (tab === 'overview') {
+        const areas = [
+          ['finance','Financial Overview','Income, expenditure and net cashflow','📈'],
+          ['arrears','Fee Arrears','Outstanding learner balances and term arrears','📋'],
+          ['ledger','Audit & CSV','Audit history, exports and backup tools','📑'],
+          ['day_end','Day-End Report','Daily collections, expenses and cashier totals','📘'],
+          ['expenses','Expenses','Recorded expenditure and expense recoveries','💸'],
+          ['receipts_rep','Receipts','Receipt history, filters and reports','🧾']
+        ];
         const rep = getIncomeExpenditureReport(activeBranchId, adminPeriodMode);
-        const overallRep = getIncomeExpenditureReport('all', adminPeriodMode);
-        const activeLearners = state.learners.filter(l => l.active !== false && matchesActiveBranch(l.branchId));
-        const activeLearnerIds = new Set(activeLearners.map(l => String(l.id)));
-        // Count each active learner once, using the latest attendance row for today.
-        // This keeps the school-wide total correct when records are synced from several branches.
-        const todayAttendanceByLearner = new Map();
-        state.attendance
-          .filter(a => String(a.date || '').slice(0, 10) === today && activeLearnerIds.has(String(a.learnerId || a.learner_id || '')))
-          .forEach(a => todayAttendanceByLearner.set(String(a.learnerId || a.learner_id), a));
-        const todayAtt = [...todayAttendanceByLearner.values()];
-        const presentCount = todayAtt.filter(a => ['present', 'late'].includes(String(a.status || '').toLowerCase())).length;
-        const absentCount = todayAtt.filter(a => ['absent', 'excused'].includes(String(a.status || '').toLowerCase())).length;
-        const markedCount = todayAtt.length;
-        const attPct = activeLearners.length > 0 ? Math.round((presentCount / activeLearners.length) * 100) : 0;
-        const attendanceSummary = activeLearners.length === 0
-          ? 'No active learners'
-          : markedCount === 0
-            ? 'Not marked yet'
-            : `${attPct}% • ${presentCount}/${activeLearners.length} present • ${absentCount} absent • ${activeLearners.length - markedCount} unmarked`;
-
+        const learners = state.learners.filter(l => l.active !== false && matchesActiveBranch(l.branchId)).length;
         return `
-          <div class="flex-between sub-card" style="background:var(--plum-soft);border-color:var(--plum-border);">
-            <div style="font-size:12px;font-weight:800;color:var(--plum);">
-              Scope: ${esc(getBranchLabel(activeBranchId))} • Attendance ${esc(attendanceSummary)}
-            </div>
-            <button type="button" onclick="openNotificationsDrawer()" class="btn btn-xs btn-crimson">
-              Alerts (${getUnreadNotificationCount()})
-            </button>
-          </div>
-
-          ${renderPeriodControlsHTML()}
-
-          <!-- Period Income vs Expenditure Summary -->
           <div class="card stack-3">
-            <div class="flex-between">
-              <h2 class="section-title">Income vs. Expenditure (${esc(getBranchLabel(activeBranchId))})</h2>
-              <span class="badge ${rep.netCents >= 0 ? 'badge-emerald' : 'badge-crimson'}">
-                Net ${rep.netCents >= 0 ? 'Surplus' : 'Deficit'}: ${centsToUSD(rep.netCents)}
-              </span>
+            <div><h2 class="section-title">Reports &amp; Balances</h2>
+              <p style="font-size:12px;color:var(--muted);margin:4px 0 0;">Choose a section to open its dedicated dashboard. Each section has a Back button to return here.</p>
+              <div class="sub-card" style="margin-top:10px;"><strong>${esc(getBranchLabel(activeBranchId))}</strong><div style="font-size:11px;color:var(--muted);">${esc(getPeriodLabel(adminPeriodMode))} • ${learners} active learners</div></div>
             </div>
-
-            <div class="grid-3">
-              <div class="kpi-tile">
-                <div class="kpi-label">Period Income</div>
-                <div class="kpi-val" style="color:var(--emerald);">${centsToUSD(rep.totalIncomeCents)}</div>
-                <div class="kpi-sub">${rep.periodReceipts.length} receipts</div>
-              </div>
-              <div class="kpi-tile">
-                <div class="kpi-label">Expenditure</div>
-                <div class="kpi-val" style="color:var(--crimson);">${centsToUSD(rep.totalExpenseCents)}</div>
-                <div class="kpi-sub">${rep.periodExpenses.length} expenses</div>
-              </div>
-              <div class="kpi-tile">
-                <div class="kpi-label">Net Cashflow</div>
-                <div class="kpi-val" style="color:${rep.netCents >= 0 ? 'var(--plum)' : 'var(--crimson)'};">${centsToUSD(rep.netCents)}</div>
-                <div class="kpi-sub">${esc(adminPeriodMode)}</div>
-              </div>
+            <div class="grid-2">
+              <div class="kpi-tile"><div class="kpi-label">Income</div><div class="kpi-val" style="color:var(--emerald);">${centsToUSD(rep.totalIncomeCents)}</div></div>
+              <div class="kpi-tile"><div class="kpi-label">Expenditure</div><div class="kpi-val" style="color:var(--crimson);">${centsToUSD(rep.totalExpenseCents)}</div></div>
             </div>
-
-            <!-- Income Breakdown by Fee Category -->
-            <div class="sub-card stack-2">
-              <div style="font-size:11px;font-weight:800;color:var(--plum);text-transform:uppercase;">Period Income by Category</div>
-              ${FEE_CATEGORIES.map(c => `
-                <div class="flex-between" style="font-size:12px;padding:2px 0;border-bottom:1px dashed var(--border);">
-                  <span>${esc(c.label)}</span>
-                  <strong style="color:var(--emerald);">${centsToUSD(rep.incomeByCat[c.key] || 0)}</strong>
-                </div>
+            <div class="grid-2">
+              ${areas.map(([id,title,desc,ico]) => `
+                <button type="button" class="sub-card stack-2" style="text-align:left;cursor:pointer;min-height:112px;" onclick="switchRoleTab('${id}')">
+                  <div class="flex-between"><span style="font-size:22px;">${ico}</span><span style="color:var(--plum);font-weight:900;">Open →</span></div>
+                  <strong style="font-size:13px;color:var(--ink);">${title}</strong>
+                  <span style="font-size:11px;color:var(--muted);">${desc}</span>
+                </button>
               `).join('')}
-            </div>
-
-            <!-- Expenditure Breakdown -->
-            <div class="sub-card stack-2">
-              <div style="font-size:11px;font-weight:800;color:var(--crimson);text-transform:uppercase;">Period Expenditure Breakdown</div>
-              ${Object.keys(rep.expenseByCat).length > 0 ? Object.entries(rep.expenseByCat).map(([cat, amt]) => `
-                <div class="flex-between" style="font-size:12px;padding:2px 0;border-bottom:1px dashed var(--border);">
-                  <span>${esc(cat)}</span>
-                  <strong style="color:var(--crimson);">-${centsToUSD(amt)}</strong>
-                </div>
-              `).join('') : '<div style="font-size:12px;color:var(--muted);">No expenses recorded in this period.</div>'}
-            </div>
-          </div>
-
-          <!-- Per-Branch & Overall Category Balances (School Fees, Uniforms, Registrations, Meals, Sports Fee) -->
-          ${renderCategoryBalancesCard(activeBranchId, `${activeBranchId === 'all' ? 'Overall All-Branches' : getBranchById(activeBranchId).shortCode} Category Balances`)}
-
-          ${activeBranchId !== 'all' ? renderCategoryBalancesCard('all', 'Overall School-Wide Category Balances (All Branches)') : ''}
-
-          <!-- Overall Schools Summary + Branch-by-Branch Performance -->
-          <div class="card stack-3">
-            <div class="flex-between">
-              <h2 class="section-title">Overall Schools &amp; Branch Performance</h2>
-              <span class="badge badge-sky">${esc(getPeriodLabel(adminPeriodMode))}</span>
-            </div>
-
-            <div class="sub-card" style="background:var(--plum-soft);border-color:var(--plum-border);">
-              <div style="font-size:11px;font-weight:800;color:var(--plum);text-transform:uppercase;">Overall All-Branches Total (${esc(adminPeriodMode)})</div>
-              <div class="grid-3 text-center" style="margin-top:6px;">
-                <div><div style="font-size:10px;color:var(--muted);">INCOME</div><strong style="color:var(--emerald);">${centsToUSD(overallRep.totalIncomeCents)}</strong></div>
-                <div><div style="font-size:10px;color:var(--muted);">EXPENSE</div><strong style="color:var(--crimson);">${centsToUSD(overallRep.totalExpenseCents)}</strong></div>
-                <div><div style="font-size:10px;color:var(--muted);">NET</div><strong style="color:var(--plum);">${centsToUSD(overallRep.netCents)}</strong></div>
-              </div>
-            </div>
-
-            <div class="stack-2">
-              ${branches.map(b => {
-                const bRep = getIncomeExpenditureReport(b.id, adminPeriodMode);
-                const bLearners = state.learners.filter(l => l.active !== false && (l.branchId || 'br-stoneridge') === b.id);
-                const bPresent = state.attendance.filter(a => a.date === today && (a.branchId || 'br-stoneridge') === b.id && (a.status === 'Present' || a.status === 'Late')).length;
-                const bAttPct = bLearners.length > 0 ? Math.round((bPresent / bLearners.length) * 100) : 0;
-                const bFin = getSchoolFinancials(b.id);
-                return `
-                  <div class="sub-card stack-2">
-                    <div class="flex-between">
-                      <div class="min-w-0">
-                        <div style="font-weight:800;font-size:13px;" class="truncate">${esc(b.name)} <span class="badge badge-plum">${esc(b.shortCode)}</span></div>
-                        <div style="font-size:11px;color:var(--muted);">${bLearners.length} learners • Att ${bAttPct}% • Collection ${bFin.collectionPct}%</div>
-                      </div>
-                      <span class="badge ${bRep.netCents >= 0 ? 'badge-emerald' : 'badge-crimson'}">
-                        Net ${centsToUSD(bRep.netCents)}
-                      </span>
-                    </div>
-                    <div class="grid-3 text-center" style="background:#fff;padding:6px;border-radius:8px;border:1px solid var(--border);">
-                      <div><div style="font-size:10px;color:var(--muted);">INCOME</div><strong style="font-size:12px;color:var(--emerald);">${centsToUSD(bRep.totalIncomeCents)}</strong></div>
-                      <div><div style="font-size:10px;color:var(--muted);">EXPENSE</div><strong style="font-size:12px;color:var(--crimson);">${centsToUSD(bRep.totalExpenseCents)}</strong></div>
-                      <div><div style="font-size:10px;color:var(--muted);">BALANCE DUE</div><strong style="font-size:12px;color:var(--amber);">${centsToUSD(bRep.catBalances.totalBalance)}</strong></div>
-                    </div>
-                    <div style="font-size:10.5px;color:var(--muted);">
-                      Fees: ${centsToUSD(bRep.catBalances.collected.schoolFees)} • Uniforms: ${centsToUSD(bRep.catBalances.collected.uniforms)} • Reg: ${centsToUSD(bRep.catBalances.collected.registrations)} • Meals: ${centsToUSD(bRep.catBalances.collected.meals)} • Sports: ${centsToUSD(bRep.catBalances.collected.sportsFee)}
-                    </div>
-                  </div>
-                `;
-              }).join('')}
-            </div>
-          </div>
-
-          ${voidReqs.length > 0 ? `
-            <div class="card stack-2" style="border-color:#fca5a5;background:#fff8f8;">
-              <div class="flex-between">
-                <h2 class="section-title" style="color:var(--crimson);">Void Approval Queue (${voidReqs.length})</h2>
-                <span class="badge badge-crimson">Action Required</span>
-              </div>
-              ${voidReqs.map(r => `
-                <div class="sub-card stack-2" style="background:#fff;">
-                  <div>
-                    <strong style="color:var(--crimson);">Receipt No. ${esc(formatReceiptNo(r.receiptNo))}</strong> • ${centsToUSD(r.totalCents)} <span class="badge badge-sky">${esc(getBranchById(r.branchId).shortCode)}</span>
-                    <div style="font-size:12px;color:var(--muted);">${esc(r.receivedFrom)} (${esc(r.forText)})</div>
-                  </div>
-                  <div class="grid-2">
-                    <button type="button" onclick="adminDecideVoid('${r.id}', true)" class="btn btn-xs btn-crimson">Approve Void</button>
-                    <button type="button" onclick="adminDecideVoid('${r.id}', false)" class="btn btn-xs btn-soft">Reject</button>
-                  </div>
-                </div>
-              `).join('')}
-            </div>
-          ` : ''}
-
-          <div class="card stack-2">
-            <h2 class="section-title">Reports Export &amp; Backup</h2>
-            <div class="flex-wrap">
-              <button type="button" onclick="exportReceiptsCSV()" class="btn btn-xs btn-emerald">Receipts CSV</button>
-              <button type="button" onclick="exportExpensesCSV()" class="btn btn-xs btn-rose-soft">Expenses CSV</button>
-              <button type="button" onclick="exportIncomeExpenditureCSV()" class="btn btn-xs btn-sky-soft">Income vs Exp CSV</button>
-              <button type="button" onclick="exportFullJSON()" class="btn btn-xs btn-plum-soft">Full JSON Backup</button>
-              <label class="btn btn-xs btn-soft" style="cursor:pointer;">
-                Restore JSON
-                <input type="file" accept=".json,application/json" onchange="importJSONBackup(event)" class="hidden" />
-              </label>
-              <button type="button" onclick="resetDemoData()" class="btn btn-xs btn-rose-soft">Reset Demo</button>
             </div>
           </div>
         `;
