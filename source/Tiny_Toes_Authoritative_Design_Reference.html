@@ -3008,7 +3008,12 @@
 
     function switchRoleTab(tabId) {
       const allowed = ROLE_TABS[currentUser && currentUser.role] || [];
-      if (!allowed.some(tab => tab.id === tabId)) return;
+      // Admin report sub-dashboards are intentionally hidden from the main menu,
+      // but must remain valid destinations from the Reports & Balances hub.
+      const adminReportTabs = ['finance', 'arrears', 'ledger', 'day_end', 'expenses', 'receipts_rep'];
+      const isAllowed = allowed.some(tab => tab.id === tabId) ||
+        (currentUser && currentUser.role === 'Admin' && adminReportTabs.includes(tabId));
+      if (!isAllowed) return;
       currentTab = tabId;
       closeRoleMenu();
       renderBottomNav();
