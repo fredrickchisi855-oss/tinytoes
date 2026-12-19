@@ -1191,11 +1191,18 @@
        ======================================================================= -->
   <div id="workspaceView" class="app-shell hidden">
 
-    <!-- Compact workspace header: branch and sync controls live in the menu -->
+    <!-- School identity stays in the header; branch, profile and sync controls stay in the menu -->
     <header class="top-header no-print">
-      <div class="top-header-inner" style="justify-content:space-between;">
-        <button type="button" id="roleMenuTrigger" class="menu-trigger" onclick="toggleRoleMenu()" aria-label="Open navigation menu" aria-expanded="false" title="Menu">☰</button>
-        <button type="button" id="hdrBellBtn" onclick="openNotificationsDrawer()" class="bell-btn" title="Notifications">
+      <div class="top-header-inner" style="justify-content:space-between;gap:10px;">
+        <div class="flex-center min-w-0" style="gap:10px;flex:1;">
+          <button type="button" id="roleMenuTrigger" class="menu-trigger" onclick="toggleRoleMenu()" aria-label="Open navigation menu" aria-expanded="false" title="Menu">☰</button>
+          <div data-emblem-slot style="flex:0 0 52px;"></div>
+          <div class="min-w-0" style="flex:1;">
+            <h1 id="hdrSchoolName" class="school-title truncate">Tiny Toes Daycare &amp; Pre-School</h1>
+            <p id="hdrSchoolTagline" class="school-sub truncate">"Where Little Minds Grow"</p>
+          </div>
+        </div>
+        <button type="button" id="hdrBellBtn" onclick="openNotificationsDrawer()" class="bell-btn shrink-0" title="Notifications">
           <span>🔔</span><span id="hdrBellBadge" class="bell-count hidden">0</span>
         </button>
       </div>
