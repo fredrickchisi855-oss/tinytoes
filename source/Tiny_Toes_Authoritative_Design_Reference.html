@@ -2047,6 +2047,18 @@
       }
     }
 
+    function deleteNotification(id) {
+      const notification = state.notifications.find(item => String(item.id) === String(id));
+      if (!notification) return;
+      if (!window.confirm('Delete this notification? This only removes the alert from this device; it does not delete the related receipt, request, learner, payment or other school record.')) return;
+      state.notifications = state.notifications.filter(item => String(item.id) !== String(id));
+      persistAll('');
+      updateNotificationBadges();
+      if (!document.getElementById('notificationsModal').classList.contains('hidden')) renderNotificationsModalList();
+      if (currentTab === 'alerts') renderCurrentRoleView();
+      showToast('Notification deleted. Related school records were not changed.');
+    }
+
     function markAllNotificationsRead() {
       getVisibleNotifications().forEach(n => { n.read = true; });
       persistAll('');
@@ -2097,7 +2109,10 @@
             </div>
             <div style="font-weight:800;font-size:13px;color:var(--ink);">${esc(n.title)}</div>
             <div style="font-size:12px;color:#334155;">${esc(n.message)}</div>
-            ${!n.read ? `<button type="button" onclick="markNotificationRead('${n.id}')" class="btn btn-xs btn-plum-soft">Mark as Read</button>` : ''}
+            <div class="flex-between" style="gap:8px;flex-wrap:wrap;">
+              ${!n.read ? `<button type="button" onclick="markNotificationRead('${n.id}')" class="btn btn-xs btn-plum-soft">Mark as Read</button>` : '<span></span>'}
+              <button type="button" onclick="deleteNotification('${n.id}')" class="btn btn-xs btn-soft" style="color:#b91c1c;border-color:#fecaca;">Delete</button>
+            </div>
           </div>
         `;
       }).join('');
