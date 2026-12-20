@@ -3212,6 +3212,18 @@
       window.scrollTo({ top: 0, behavior: 'smooth' });
     }
 
+    // Filter existing result cards in place. Do not re-render the workspace while a
+    // user is typing: replacing the input element dismisses the mobile keyboard.
+    function filterLiveSearch(input, targetId) {
+      const host = document.getElementById(targetId);
+      if (!host || !input) return;
+      const query = String(input.value || '').trim().toLowerCase();
+      Array.from(host.children).forEach(item => {
+        const matches = !query || String(item.textContent || '').toLowerCase().includes(query);
+        item.hidden = !matches;
+      });
+    }
+
     function renderCurrentRoleView() {
       const container = document.getElementById('roleMainContainer');
       if (!container || !currentUser) return;
@@ -3887,10 +3899,10 @@
               <button type="button" class="btn btn-plum w-full" onclick="downloadAdminCashierPDF()">Download Selected Cashier PDF</button>
               <button type="button" class="btn btn-plum-soft w-full" onclick="downloadAdminCashierPDF(true)">Download All Cashiers PDF</button>
             </div>
-            <input type="text" value="${esc(adminReceiptSearch)}" oninput="adminReceiptSearch=this.value.toLowerCase();renderCurrentRoleView();" placeholder="Search receipt #, payer, cashier, or item..." class="input" />
+            <input type="text" value="${esc(adminReceiptSearch)}" oninput="adminReceiptSearch=this.value.toLowerCase();filterLiveSearch(this,'adminReceiptSearchResults');" placeholder="Search receipt #, payer, cashier, or item..." class="input" />
           </div>
 
-          <div class="stack-2">
+          <div class="stack-2" id="adminReceiptSearchResults">
             ${cashierFilteredRecs.map(r => {
               const br = getBranchById(r.branchId);
               return `
@@ -4166,8 +4178,8 @@
               <h2 class="section-title">Learners (${filtered.length})</h2>
               <span class="badge badge-sky">${esc(getBranchLabel(activeBranchId))}</span>
             </div>
-            <input type="text" value="${esc(adminSearchQuery)}" oninput="adminSearchQuery=this.value.toLowerCase();renderCurrentRoleView();" placeholder="Search learner, guardian, or class..." class="input" />
-            <div class="stack-2">
+            <input type="text" value="${esc(adminSearchQuery)}" oninput="adminSearchQuery=this.value.toLowerCase();filterLiveSearch(this,'learnerSearchResults');" placeholder="Search learner, guardian, or class..." class="input" />
+            <div class="stack-2" id="learnerSearchResults">
               ${filtered.map(l => {
                 const expected = getLearnerTermFeeCents(l);
                 const paid = getLearnerPaidCents(l.id);
@@ -5019,9 +5031,9 @@
         return `
           <div class="card stack-3">
             <h2 class="section-title">${esc(opBranch.shortCode)} Receipts (${list.length})</h2>
-            <input type="text" value="${esc(cashierSearchQuery)}" oninput="cashierSearchQuery=this.value.toLowerCase();renderCurrentRoleView();" placeholder="Search receipt no., payer, or item..." class="input" />
+            <input type="text" value="${esc(cashierSearchQuery)}" oninput="cashierSearchQuery=this.value.toLowerCase();filterLiveSearch(this,'cashierReceiptSearchResults');" placeholder="Search receipt no., payer, or item..." class="input" />
           </div>
-          <div class="stack-2">
+          <div class="stack-2" id="cashierReceiptSearchResults">
             ${list.map(r => `
               <div class="card stack-2" style="padding:12px;${r.status === 'Voided' ? 'opacity:0.65;' : ''}">
                 <div class="flex-between">
@@ -5608,9 +5620,9 @@
             <button type="button" onclick="exportExpensesCSV()" class="btn btn-xs btn-rose-soft">Expenses CSV</button>
             <button type="button" onclick="exportIncomeExpenditureCSV()" class="btn btn-xs btn-sky-soft">Income/Exp CSV</button>
           </div>
-          <input type="text" value="${esc(accountantSearchQuery)}" oninput="accountantSearchQuery=this.value.toLowerCase();renderCurrentRoleView();" placeholder="Filter receipts..." class="input" />
+          <input type="text" value="${esc(accountantSearchQuery)}" oninput="accountantSearchQuery=this.value.toLowerCase();filterLiveSearch(this,'accountantReceiptSearchResults');" placeholder="Filter receipts..." class="input" />
         </div>
-        <div class="stack-2">
+        <div class="stack-2" id="accountantReceiptSearchResults">
           ${recs.map(r => `
             <div class="card flex-between" style="padding:11px;">
               <div>
