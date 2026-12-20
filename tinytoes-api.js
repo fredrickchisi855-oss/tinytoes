@@ -472,12 +472,16 @@
   async function users() {
     const r = await request('/api/users');
     const list = Array.isArray(r.users) ? r.users : [];
-    const authEntries = await getPrivateCacheEntriesByPrefix('auth:');
-    for (const entry of authEntries) {
-      if (entry.user && entry.user.role === 'Admin') {
-        await privateCachePut({ ...entry, admin_users: list });
+    // The protected staff list is required for the Admin workspace, but updating
+    // the optional offline account cache must never block dashboard entry.
+    // Cache writes are best-effort and run independently after the API response.
+    getPrivateCacheEntriesByPrefix('auth:').then(entries => {
+      for (const entry of entries) {
+        if (entry.user && entry.user.role === 'Admin') {
+          privateCachePut({ ...entry, admin_users: list }).catch(() => {});
+        }
       }
-    }
+    }).catch(() => {});
     return list;
   }
   async function cachedUsers(user) {
