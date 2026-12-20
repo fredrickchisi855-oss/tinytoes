@@ -59,6 +59,7 @@
     const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
     const timeoutMs = Number(options.timeoutMs) > 0 ? Number(options.timeoutMs) : 15000;
     let timeoutId = null;
+    if (controller) timeoutId = setTimeout(() => controller.abort(), timeoutMs);
     try {
       const response = await fetch(`${API_BASE}${path}`, {
         method: options.method || 'GET', credentials: 'include',
