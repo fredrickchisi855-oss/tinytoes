@@ -502,47 +502,72 @@
       const cached = await cachedWorkspace(user);
       return { ...cached, sync: { ...(cached.sync || {}), online: false, pending: (await pending()).length } };
     }
-    const [branchRows, learnerRows] = await Promise.all([branches(), learners()]);
-    const branchList = branchRows.map(mapBranch);
-    const sync = await syncDown(user.branchId && user.branchId !== 'all' ? user.branchId : null);
-    const records = await cachedRecords(null, user.branchId && user.branchId !== 'all' ? user.branchId : null);
-    const live = records.filter(record => !record.deleted_at);
-    // Fee assignments are kept as versioned learner records, separate from the
-    // core learner table, so existing learner rows and receipts remain untouched.
-    const learnerMetadata = new Map(live
-      .filter(record => record.entity_type === 'learner')
-      .map(record => [String(record.record_id), record.data || {}]));
-    // Parent accounts must never receive another learner's profile in the UI snapshot.
-    const mappedLearners = learnerRows.map(row => mapLearner({
-      ...row, ...(learnerMetadata.get(String(row.id)) || {}),
-      id: row.id, branch_id: row.branch_id
-    }));
-    // Learners enrolled while offline have no row in the core learners table;
-    // their synced learner record remains the durable source until reconciled.
-    const baseLearnerIds = new Set(mappedLearners.map(learner => String(learner.id)));
-    live.filter(record => record.entity_type === 'learner').forEach(record => {
-      const id = String(record.record_id);
-      if (!baseLearnerIds.has(id)) {
-        mappedLearners.push(mapLearner({
-          ...(record.data || {}), id, branch_id: record.branch_id
-        }));
-        baseLearnerIds.add(id);
-      }
-    });
-    const learnerList = user.role === 'Parent'
-      ? mappedLearners.filter(learner => learner.id === user.learnerId)
-      : mappedLearners;
-    const byType = type => live.filter(record => record.entity_type === type).map(record => record.data);
-    const snapshot = {
-      branches: branchList, learners: learnerList,
-      receipts: byType('receipt'), attendance: byType('attendance'),
-      careLogs: byType('care_log'), notices: byType('notice'),
-      expenses: byType('expense'), sync
+
+    // Bound the complete online restore, not just each individual HTTP request.
+    // A slow or interrupted multi-page download must not hold the restoring screen forever.
+    const loadOnlineSnapshot = async () => {
+      const [branchRows, learnerRows] = await Promise.all([branches(), learners()]);
+      const branchList = branchRows.map(mapBranch);
+      const sync = await syncDown(user.branchId && user.branchId !== 'all' ? user.branchId : null);
+      const records = await cachedRecords(null, user.branchId && user.branchId !== 'all' ? user.branchId : null);
+      const live = records.filter(record => !record.deleted_at);
+      const learnerMetadata = new Map(live
+        .filter(record => record.entity_type === 'learner')
+        .map(record => [String(record.record_id), record.data || {}]));
+      const mappedLearners = learnerRows.map(row => mapLearner({
+        ...row, ...(learnerMetadata.get(String(row.id)) || {}),
+        id: row.id, branch_id: row.branch_id
+      }));
+      const baseLearnerIds = new Set(mappedLearners.map(learner => String(learner.id)));
+      live.filter(record => record.entity_type === 'learner').forEach(record => {
+        const id = String(record.record_id);
+        if (!baseLearnerIds.has(id)) {
+          mappedLearners.push(mapLearner({
+            ...(record.data || {}), id, branch_id: record.branch_id
+          }));
+          baseLearnerIds.add(id);
+        }
+      });
+      const learnerList = user.role === 'Parent'
+        ? mappedLearners.filter(learner => learner.id === user.learnerId)
+        : mappedLearners;
+      const byType = type => live.filter(record => record.entity_type === type).map(record => record.data);
+      const snapshot = {
+        branches: branchList, learners: learnerList,
+        receipts: byType('receipt'), attendance: byType('attendance'),
+        careLogs: byType('care_log'), notices: byType('notice'),
+        expenses: byType('expense'), sync
+      };
+      const mergedSnapshot = await mergePendingWorkspace(snapshot);
+      try { await cacheWorkspace(user, mergedSnapshot); }
+      catch (cacheError) { /* Keep the online workspace available; offline cache may be unavailable on this device. */ }
+      return mergedSnapshot;
     };
-    const mergedSnapshot = await mergePendingWorkspace(snapshot);
-    try { await cacheWorkspace(user, mergedSnapshot); }
-    catch (cacheError) { /* Keep the online workspace available; offline cache will be unavailable on this device. */ }
-    return mergedSnapshot;
+
+    let deadlineId;
+    try {
+      return await Promise.race([
+        loadOnlineSnapshot(),
+        new Promise((_, reject) => {
+          deadlineId = setTimeout(() => reject(new Error('Workspace restore timed out while downloading school data.')), 25000);
+        })
+      ]);
+    } catch (onlineError) {
+      // Preserve access when a previously cached workspace is available. Pending local
+      // operations are merged into that cache and are never cleared by this fallback.
+      try {
+        const cached = await cachedWorkspace(user);
+        return {
+          ...cached,
+          sync: { ...(cached.sync || {}), online: false, pending: (await pending()).length },
+          restoreNotice: 'Showing saved school data while the server connection recovers.'
+        };
+      } catch (cacheError) {
+        throw onlineError;
+      }
+    } finally {
+      if (deadlineId) clearTimeout(deadlineId);
+    }
   }
 
   window.TinyToesAPI = Object.freeze({
