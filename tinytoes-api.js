@@ -67,6 +67,18 @@
     return dbPromise;
   }
 
+  // IndexedDB can open successfully yet leave an individual transaction pending forever
+  // on some mobile browsers. Bound each transaction so startup can use the safe local cache.
+  function withLocalTimeout(promise, message, timeoutMs = 8000) {
+    let timer;
+    return Promise.race([
+      Promise.resolve(promise),
+      new Promise((_, reject) => {
+        timer = setTimeout(() => reject(new Error(message)), timeoutMs);
+      })
+    ]).finally(() => { if (timer) clearTimeout(timer); });
+  }
+
   async function connectionTest() {
     const started = performance.now();
     try {
@@ -120,22 +132,27 @@
 
   async function privateCacheGet(key) {
     const db = await openDb();
-    return new Promise((resolve, reject) => {
-      const tx = db.transaction(PRIVATE_STORE, 'readonly');
+    return withLocalTimeout(new Promise((resolve, reject) => {
+      let tx;
+      try { tx = db.transaction(PRIVATE_STORE, 'readonly'); }
+      catch (error) { reject(error); return; }
       const req = tx.objectStore(PRIVATE_STORE).get(key);
       req.onsuccess = () => resolve(req.result || null);
       req.onerror = () => reject(req.error || new Error('Could not read secure offline cache.'));
-    });
+      tx.onabort = () => reject(tx.error || new Error('Secure offline cache read was interrupted.'));
+    }), 'Secure offline storage did not respond. Checking the local backup instead.');
   }
   async function privateCachePut(value) {
     const db = await openDb();
-    return new Promise((resolve, reject) => {
-      const tx = db.transaction(PRIVATE_STORE, 'readwrite');
+    return withLocalTimeout(new Promise((resolve, reject) => {
+      let tx;
+      try { tx = db.transaction(PRIVATE_STORE, 'readwrite'); }
+      catch (error) { reject(error); return; }
       tx.objectStore(PRIVATE_STORE).put(value);
       tx.oncomplete = resolve;
       tx.onerror = () => reject(tx.error || new Error('Could not save secure offline cache.'));
       tx.onabort = () => reject(tx.error || new Error('Secure offline cache save was interrupted.'));
-    });
+    }), 'Secure offline storage did not finish saving. The existing records were not cleared.');
   }
   function localPrivateCachePut(value) {
     try {
@@ -335,24 +352,30 @@
 
   async function pending() {
     const db = await openDb();
-    return new Promise((resolve, reject) => {
-      const tx = db.transaction(STORE, 'readonly');
+    return withLocalTimeout(new Promise((resolve, reject) => {
+      let tx;
+      try { tx = db.transaction(STORE, 'readonly'); }
+      catch (error) { reject(error); return; }
       const req = tx.objectStore(STORE).getAll();
       req.onsuccess = () => resolve((req.result || []).sort((a, b) => a.created_at - b.created_at));
       req.onerror = () => reject(req.error || new Error('Could not read offline queue.'));
-    });
+      tx.onabort = () => reject(tx.error || new Error('Offline queue read was interrupted.'));
+    }), 'The offline queue did not respond. Your queued records have not been changed.'); 
   }
 
   async function acknowledge(opIds) {
     if (!Array.isArray(opIds) || !opIds.length) return;
     const db = await openDb();
-    await new Promise((resolve, reject) => {
-      const tx = db.transaction(STORE, 'readwrite');
+    await withLocalTimeout(new Promise((resolve, reject) => {
+      let tx;
+      try { tx = db.transaction(STORE, 'readwrite'); }
+      catch (error) { reject(error); return; }
       const store = tx.objectStore(STORE);
       opIds.forEach(id => store.delete(id));
       tx.oncomplete = resolve;
       tx.onerror = () => reject(tx.error || new Error('Could not acknowledge synced operations.'));
-    });
+      tx.onabort = () => reject(tx.error || new Error('Sync acknowledgement was interrupted.'));
+    }), 'Sync acknowledgement storage did not respond. Remaining queued records were kept.');
   }
 
   async function flushQueueOnce() {
@@ -407,8 +430,10 @@
       const page = await pull(cursor, branchId, since);
       const records = Array.isArray(page.records) ? page.records : [];
       if (records.length) {
-        await new Promise((resolve, reject) => {
-          const tx = db.transaction(RECORD_STORE, 'readwrite');
+        await withLocalTimeout(new Promise((resolve, reject) => {
+          let tx;
+          try { tx = db.transaction(RECORD_STORE, 'readwrite'); }
+          catch (error) { reject(error); return; }
           const store = tx.objectStore(RECORD_STORE);
           records.forEach(record => store.put({
             key: `${record.entity_type}:${record.record_id}`,
@@ -420,7 +445,7 @@
           tx.oncomplete = resolve;
           tx.onerror = () => reject(tx.error || new Error('Could not save downloaded records.'));
           tx.onabort = () => reject(tx.error || new Error('Record download was interrupted.'));
-        });
+        }), 'Downloaded records could not be committed to local storage. Existing records and pending work were kept.');
         received += records.length;
       }
       pages++;
