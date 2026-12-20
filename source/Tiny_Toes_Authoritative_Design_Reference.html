@@ -3576,7 +3576,7 @@
                 <input type="password" id="admUPassword" class="input" autocomplete="new-password" minlength="8" required />
               </div>
             </div>
-            ${portal ? '' : `
+            ${portal ? '<select id="admUBranch" class="hidden"><option value="all">All Branches</option></select>' : `
               <div>
                 <label class="label">Assigned Branch</label>
                 <select id="admUBranch" class="select">
