@@ -3201,7 +3201,7 @@
       const allowed = ROLE_TABS[currentUser && currentUser.role] || [];
       // Admin report sub-dashboards are intentionally hidden from the main menu,
       // but must remain valid destinations from the Reports & Balances hub.
-      const adminReportTabs = ['finance', 'arrears', 'ledger', 'day_end', 'expenses', 'receipts_rep', 'staff_add', 'staff_manage', 'portal_accounts', 'portal_add', 'portal_manage'];
+      const adminReportTabs = ['finance', 'arrears', 'ledger', 'day_end', 'expenses', 'receipts_rep', 'staff_add', 'staff_manage', 'portal_accounts', 'portal_add', 'portal_manage', 'academic_period', 'term_fees', 'term_balances'];
       const isAllowed = allowed.some(tab => tab.id === tabId) ||
         (currentUser && currentUser.role === 'Admin' && adminReportTabs.includes(tabId));
       if (!isAllowed) return;
@@ -3658,7 +3658,7 @@
       if (tab === 'ledger') return reportsBack + renderAccountantTab('ledger');
       if (tab === 'expenses') return reportsBack + renderAccountantTab('expenses');
 
-      if (tab === 'academic_terms') {
+      if (['academic_terms', 'academic_period', 'term_fees', 'term_balances'].includes(tab)) {
         const learners = state.learners.filter(l => matchesActiveBranch(l.branchId));
         const termRows = learners.map(l => {
           const periods = [1, 2, 3].map(term => {
@@ -3684,16 +3684,28 @@
             <div class="stack-2" style="font-size:11px">${periods.map(p => p.configured ? renderTermPaymentHistory(p, CURRENT_ACADEMIC_YEAR) : '').join('')}</div>
           </div>`;
         }).join('');
-        return `
+        const academicBack = '<div class="flex-between" style="margin-bottom:10px;"><button type="button" class="btn btn-xs btn-soft" onclick="switchRoleTab(\'academic_terms\')">← Back to Academic Terms Dashboard</button></div>';
+        if (tab === 'academic_terms') return `
           <div class="card stack-3">
-            <div><h2 class="section-title">Academic Terms &amp; Fee Schedules</h2>
-              <p style="font-size:12px;color:var(--muted)">Choose the active academic period. New receipts and new learner fee assignments use this period. Existing receipts keep their original term.</p></div>
+            <h2 class="section-title">Academic Terms Dashboard</h2>
+            <p style="font-size:12px;color:var(--muted);margin:0;">Manage the active school period, learner fee schedules, and term balances separately.</p>
+            <div class="grid-2">
+              ${dashboardCard('academic_period','📅','Active Academic Period','Choose the current academic year and term.')}
+              ${dashboardCard('term_fees','💵','Learner Term Fees','Add or update fees and dates for an individual learner.')}
+              ${dashboardCard('term_balances','📊','Term Balances & Arrears','Review fee balances, arrears and payment history.')}
+            </div>
+          </div>`;
+        if (tab === 'academic_period') return academicBack + `
+          <div class="card stack-3">
+            <h2 class="section-title">Active Academic Period</h2>
+            <p style="font-size:12px;color:var(--muted)">New receipts and new learner fee assignments use this period. Existing receipts keep their original term.</p>
             <div class="grid-2">
               <div><label class="label" for="academicYearSelect">Academic year</label><input class="input" id="academicYearSelect" type="number" min="2026" max="2100" value="${CURRENT_ACADEMIC_YEAR}" /></div>
               <div><label class="label" for="academicTermSelect">Active term</label><select class="select" id="academicTermSelect"><option value="1" ${CURRENT_ACADEMIC_TERM===1?'selected':''}>Term 1 (Jan–Apr)</option><option value="2" ${CURRENT_ACADEMIC_TERM===2?'selected':''}>Term 2 (May–Aug)</option><option value="3" ${CURRENT_ACADEMIC_TERM===3?'selected':''}>Term 3 (Sep–Dec)</option></select></div>
             </div>
             <button type="button" class="btn btn-plum w-full" onclick="saveAcademicPeriod()">Save Active Academic Period</button>
-          </div>
+          </div>`;
+        if (tab === 'term_fees') return academicBack + `
           <div class="card stack-3">
             <h2 class="section-title">Set / Update a Learner's Term Fees</h2>
             <form class="stack-2" onsubmit="saveLearnerTermFees(event)">
@@ -3709,9 +3721,9 @@
               <button type="submit" class="btn btn-plum w-full" ${learners.length ? '' : 'disabled'}>Save Learner Fee Schedule</button>
             </form>
             <p style="font-size:11px;color:var(--muted)">Only the selected learner and selected year/term fee schedule are updated. Payments and receipts are not changed. Older terms without a fee schedule are shown as not configured, not assumed to be zero arrears.</p>
-          </div>
-          <div class="card stack-3"><h2 class="section-title">Term Balances &amp; Arrears — ${CURRENT_ACADEMIC_YEAR}</h2>${termRows || '<p style="font-size:12px;color:var(--muted)">No learners in this branch.</p>'}</div>
-        `;
+          </div>`;
+        if (tab === 'term_balances') return academicBack + `
+          <div class="card stack-3"><h2 class="section-title">Term Balances &amp; Arrears — ${CURRENT_ACADEMIC_YEAR}</h2>${termRows || '<p style="font-size:12px;color:var(--muted)">No learners in this branch.</p>'}</div>`;
       }
 
       if (tab === 'void_settings') {
