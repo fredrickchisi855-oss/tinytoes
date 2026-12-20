@@ -9,6 +9,8 @@
   const PRIVATE_STORE = 'private_cache';
   const roleToUi = { owner: 'Admin', administrator: 'Admin', teacher: 'Teacher', receptionist: 'Receptionist', parent: 'Parent', cashier: 'Cashier', accountant: 'Accountant' };
   let dbPromise;
+  let flushInFlight = null;
+  let lastConnectionCheck = null;
 
   function openDb() {
     if (!('indexedDB' in window)) return Promise.reject(new Error('This browser does not support durable offline storage.'));
@@ -38,6 +40,20 @@
     return dbPromise;
   }
 
+  async function connectionTest() {
+    const started = performance.now();
+    try {
+      const response = await fetch(`${API_BASE}/health`, { method: 'GET', cache: 'no-store', credentials: 'omit' });
+      if (!response.ok) throw new Error(`Health check failed (${response.status})`);
+      const payload = await response.json();
+      const latencyMs = Math.max(0, Math.round(performance.now() - started));
+      lastConnectionCheck = { online: true, latencyMs, quality: latencyMs < 250 ? 'fast' : latencyMs < 800 ? 'moderate' : 'slow', database: payload.database || 'unknown', checkedAt: Date.now() };
+      return lastConnectionCheck;
+    } catch (error) {
+      lastConnectionCheck = { online: false, latencyMs: null, quality: 'unreachable', error: error.message, checkedAt: Date.now() };
+      return lastConnectionCheck;
+    }
+  }
   async function request(path, options = {}) {
     const response = await fetch(`${API_BASE}${path}`, {
       method: options.method || 'GET', credentials: 'include',
@@ -294,7 +310,7 @@
     });
   }
 
-  async function flushQueue() {
+  async function flushQueueOnce() {
     if (!navigator.onLine) return { online: false, pending: (await pending()).length };
     const queue = await pending();
     if (!queue.length) return { online: true, pending: 0, accepted: 0 };
@@ -314,6 +330,12 @@
       if (ack.length !== batch.length) throw new Error('Sync incomplete: the server did not confirm every queued record. They remain safely stored.');
     }
     return { online: true, pending: (await pending()).length, accepted };
+  }
+
+  async function flushQueue() {
+    if (flushInFlight) return flushInFlight;
+    flushInFlight = flushQueueOnce().finally(() => { flushInFlight = null; });
+    return flushInFlight;
   }
 
   async function pull(cursor = null, branchId = null, since = null) {
@@ -511,7 +533,7 @@
   }
 
   window.TinyToesAPI = Object.freeze({
-    API_BASE, request, login, me, logout, restoreOfflineSession, clearLastAccount,
+    API_BASE, request, connectionTest, login, me, logout, restoreOfflineSession, clearLastAccount,
     branches, createBranch, updateBranch, mapBranch, learners, createLearner, users, cachedUsers, createUser, updateUser,
     attendance, saveAttendance, voidSettings, updateVoidSettings, submitReceiptVoid, voidRequests, decideVoidRequest, workspaceSnapshot, enqueue, pending, flushQueue, pull, syncDown, cachedRecords,
     isOnline: () => navigator.onLine
