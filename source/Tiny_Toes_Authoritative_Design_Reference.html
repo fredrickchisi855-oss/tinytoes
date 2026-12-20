@@ -2949,7 +2949,10 @@
         activeBranchId = 'all';
         currentTab = '';
         showLogin();
-        showLoginError('Your saved session could not be restored. Please sign in again. Your saved school records remain on this device.');
+        const restoreMessage = restoreError && restoreError.message
+          ? restoreError.message
+          : 'Your saved session could not be restored. Please sign in again.';
+        showLoginError(restoreMessage + ' Your saved school records and pending offline work remain on this device.');
       }
     }
     function renderHeaderBranchSwitcher() {
