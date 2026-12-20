@@ -3604,13 +3604,13 @@
           <h2 class="section-title">Staff Dashboard</h2>
           <p style="font-size:12px;color:var(--muted);margin:0;">Manage staff logins and open the separate parent portal accounts area.</p>
           <div class="grid-2">
+            <div class="kpi-tile"><div class="kpi-label">Parent Portal Accounts</div><div class="kpi-val">${portalUsers.length}</div></div>
+            <div class="kpi-tile"><div class="kpi-label">Staff Accounts</div><div class="kpi-val">${staffUsers.length}</div></div>
+          </div>
+          <div class="grid-2">
             ${dashboardCard('staff_add','➕','Add Staff Login','Create a staff username and password.')}
             ${dashboardCard('staff_manage','👥','Manage Staff','View staff accounts and enable or disable access.')}
             ${dashboardCard('portal_accounts','👨‍👩‍👧','Portal Accounts','Open the separate parent and guardian portal dashboard.')}
-          </div>
-          <div class="grid-2">
-            <div class="kpi-tile"><div class="kpi-label">Staff Accounts</div><div class="kpi-val">${staffUsers.length}</div></div>
-            <div class="kpi-tile"><div class="kpi-label">Parent Portal Accounts</div><div class="kpi-val">${portalUsers.length}</div></div>
           </div>
         </div>`;
       if (tab === 'staff_add') return backButton('staff','Staff Dashboard') + accountForm(false);
