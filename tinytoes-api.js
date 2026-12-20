@@ -14,29 +14,56 @@
 
   function openDb() {
     if (!('indexedDB' in window)) return Promise.reject(new Error('This browser does not support durable offline storage.'));
-    if (!dbPromise) dbPromise = new Promise((resolve, reject) => {
-      const req = indexedDB.open(DB_NAME, DB_VERSION);
-      req.onupgradeneeded = () => {
-        const db = req.result;
-        if (!db.objectStoreNames.contains(STORE)) {
-          const store = db.createObjectStore(STORE, { keyPath: 'op_id' });
-          store.createIndex('created_at', 'created_at');
+    if (!dbPromise) {
+      dbPromise = new Promise((resolve, reject) => {
+        let settled = false;
+        const finish = (callback, value) => {
+          if (settled) return;
+          settled = true;
+          clearTimeout(openTimeout);
+          callback(value);
+        };
+        const openTimeout = setTimeout(() => {
+          dbPromise = null;
+          finish(reject, new Error('Local school storage did not respond. The sign-in screen is available; saved records have not been deleted.'));
+        }, 8000);
+        let req;
+        try {
+          req = indexedDB.open(DB_NAME, DB_VERSION);
+        } catch (error) {
+          dbPromise = null;
+          finish(reject, error);
+          return;
         }
-        if (!db.objectStoreNames.contains(RECORD_STORE)) {
-          const records = db.createObjectStore(RECORD_STORE, { keyPath: 'key' });
-          records.createIndex('branch_id', 'branch_id');
-          records.createIndex('entity_type', 'entity_type');
-        }
-        if (!db.objectStoreNames.contains(PRIVATE_STORE)) db.createObjectStore(PRIVATE_STORE, { keyPath: 'key' });
-      };
-      req.onsuccess = () => {
-        const db = req.result;
-        db.onversionchange = () => { db.close(); dbPromise = null; };
-        resolve(db);
-      };
-      req.onerror = () => { const error = req.error || new Error('Could not open offline database.'); dbPromise = null; reject(error); };
-      req.onblocked = () => { dbPromise = null; reject(new Error('Offline storage is busy in another Tiny Toes tab. Close other Tiny Toes tabs and try again.')); };
-    });
+        req.onupgradeneeded = () => {
+          const db = req.result;
+          if (!db.objectStoreNames.contains(STORE)) {
+            const store = db.createObjectStore(STORE, { keyPath: 'op_id' });
+            store.createIndex('created_at', 'created_at');
+          }
+          if (!db.objectStoreNames.contains(RECORD_STORE)) {
+            const records = db.createObjectStore(RECORD_STORE, { keyPath: 'key' });
+            records.createIndex('branch_id', 'branch_id');
+            records.createIndex('entity_type', 'entity_type');
+          }
+          if (!db.objectStoreNames.contains(PRIVATE_STORE)) db.createObjectStore(PRIVATE_STORE, { keyPath: 'key' });
+        };
+        req.onsuccess = () => {
+          const db = req.result;
+          db.onversionchange = () => { db.close(); dbPromise = null; };
+          finish(resolve, db);
+        };
+        req.onerror = () => {
+          const error = req.error || new Error('Could not open offline database.');
+          dbPromise = null;
+          finish(reject, error);
+        };
+        req.onblocked = () => {
+          dbPromise = null;
+          finish(reject, new Error('Offline storage is busy in another Tiny Toes tab. Close other Tiny Toes tabs and try again.'));
+        };
+      });
+    }
     return dbPromise;
   }
 
@@ -190,11 +217,13 @@
     return cached.user;
   }
   async function cacheWorkspace(user, snapshot) {
-    await privateCachePut({ key: 'workspace:' + user.id, saved_at: Date.now(), snapshot });
+    const entry = { key: 'workspace:' + user.id, saved_at: Date.now(), snapshot };
+    try { await privateCachePut(entry); } catch (storageError) {}
+    try { localStorage.setItem('tinytoesPrivate:' + entry.key, JSON.stringify(entry)); } catch (storageError) {}
   }
   async function cachedWorkspace(user) {
     const cached = await readPrivateCache('workspace:' + user.id);
-    if (!cached || !cached.snapshot) throw new Error('No school data has been saved on this device yet. Connect and open the workspace once before using it offline.');
+    if (!cached || !cached.snapshot) throw new Error('No saved school data was found on this device. Sign in online to reload the workspace. Existing offline operations have not been deleted.');
     return mergePendingWorkspace(cached.snapshot);
   }
 
@@ -213,7 +242,10 @@
       learner: 'learners', receipt: 'receipts', attendance: 'attendance',
       care_log: 'careLogs', notice: 'notices', expense: 'expenses'
     };
-    const queue = await pending();
+    // If IndexedDB is temporarily unavailable, keep the cached snapshot readable.
+    // The operation queue is left untouched and will be retried when storage recovers.
+    let queue = [];
+    try { queue = await pending(); } catch (storageError) {}
     for (const op of queue) {
       const target = targets[op.entity_type];
       if (!target) continue;
