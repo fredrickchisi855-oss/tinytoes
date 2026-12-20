@@ -523,6 +523,24 @@
       box-shadow: var(--shadow-lg);
     }
 
+    #loginSubmit.is-loading { opacity: .88; cursor: wait; }
+    #loginSubmit.is-loading::before {
+      content: "";
+      width: 14px; height: 14px; flex: 0 0 14px;
+      border: 2px solid rgba(255,255,255,.45);
+      border-top-color: #fff; border-radius: 50%;
+      animation: tinyToesSpin .65s linear infinite;
+    }
+    @keyframes tinyToesSpin { to { transform: rotate(360deg); } }
+    #workspaceView.workspace-enter { animation: tinyToesWorkspaceEnter .32s ease-out both; }
+    @keyframes tinyToesWorkspaceEnter {
+      from { opacity: 0; transform: translateY(9px) scale(.995); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      #loginSubmit.is-loading::before, #workspaceView.workspace-enter { animation: none; }
+    }
+
     .role-chip {
       width: 100%;
       text-align: left;
@@ -2861,6 +2879,8 @@
       const password = document.getElementById('loginPassword').value;
       const submit = document.getElementById('loginSubmit');
       submit.disabled = true;
+      submit.classList.add('is-loading');
+      submit.setAttribute('aria-busy', 'true');
       submit.textContent = 'Signing in…';
       try {
         if (!window.TinyToesAPI) throw new Error('Secure sign-in is not available. Refresh and try again.');
@@ -2877,6 +2897,8 @@
         showLoginError(error && error.message ? error.message : 'Sign-in failed. Please try again.');
       } finally {
         submit.disabled = false;
+        submit.classList.remove('is-loading');
+        submit.removeAttribute('aria-busy');
         submit.textContent = 'Sign In to Dashboard';
       }
     }
@@ -2970,18 +2992,27 @@
     async function startSession(user, chosenBranch = '') {
       if (!user || !ROLE_TABS[user.role]) throw new Error('This account role does not have an integrated workspace. Sign-in was stopped.');
       if (!window.TinyToesAPI) throw new Error('The secure school data service is unavailable.');
-      // Do not show the workspace until the authenticated server snapshot has loaded.
-      const snapshot = await TinyToesAPI.workspaceSnapshot(user);
-      try {
-        receiptVoidSettings = await TinyToesAPI.voidSettings();
-        receiptVoidSettings.available = true;
-        SafeStorage.setItem('tinyToesVoidSettingsCache', JSON.stringify(receiptVoidSettings));
-      } catch (settingsError) {
+      // Load independent sign-in data together so dashboard entry is not delayed by serial requests.
+      const adminAccountsPromise = user.role === 'Admin'
+        ? TinyToesAPI.users().catch(async error => {
+            if (navigator.onLine) throw error;
+            return TinyToesAPI.cachedUsers(user);
+          })
+        : Promise.resolve([]);
+      const [snapshot, settingsResult, voidRows, accountRows] = await Promise.all([
+        TinyToesAPI.workspaceSnapshot(user),
+        TinyToesAPI.voidSettings().catch(() => null),
+        TinyToesAPI.voidRequests().catch(() => null),
+        adminAccountsPromise
+      ]);
+      if (settingsResult) {
+        receiptVoidSettings = { ...settingsResult, available: true };
+        try { SafeStorage.setItem('tinyToesVoidSettingsCache', JSON.stringify(receiptVoidSettings)); } catch (cacheError) {}
+      } else {
         try { receiptVoidSettings = { ...JSON.parse(SafeStorage.getItem('tinyToesVoidSettingsCache') || '{}'), available: false }; }
         catch (cacheError) { receiptVoidSettings = { auto_limit_minor: null, unlimited: true, available: false }; }
       }
-      try { state.voidRequests = await TinyToesAPI.voidRequests(); }
-      catch (voidListError) { state.voidRequests = state.voidRequests || []; }
+      state.voidRequests = Array.isArray(voidRows) ? voidRows : (state.voidRequests || []);
       knownVoidStatuses = new Map((state.voidRequests || []).map(v => [v.id, v.status]));
       branches = Array.isArray(snapshot.branches) ? snapshot.branches : [];
       state.learners = Array.isArray(snapshot.learners) ? snapshot.learners : [];
@@ -2999,12 +3030,6 @@
 
       // Only administrators can request the protected staff directory.
       if (user.role === 'Admin') {
-        let accountRows = [];
-        try { accountRows = await TinyToesAPI.users(); }
-        catch (error) {
-          if (navigator.onLine) throw error;
-          accountRows = await TinyToesAPI.cachedUsers(user);
-        }
         const roleMap = { owner: 'Admin', administrator: 'Admin', teacher: 'Teacher', parent: 'Parent', cashier: 'Cashier', accountant: 'Accountant' };
         state.users = accountRows.map(row => ({
           id: row.id, name: row.full_name || '', username: row.username || '',
@@ -3029,7 +3054,11 @@
       if (passwordField) passwordField.value = '';
       document.getElementById('loginView').classList.add('hidden');
       document.getElementById('sessionRestoreView')?.classList.add('hidden');
-      document.getElementById('workspaceView').classList.remove('hidden');
+      const workspaceView = document.getElementById('workspaceView');
+      workspaceView.classList.remove('hidden');
+      workspaceView.classList.remove('workspace-enter');
+      void workspaceView.offsetWidth;
+      workspaceView.classList.add('workspace-enter');
       // Header identity and branch controls now live in the navigation drawer.
       // Keep optional legacy header targets guarded so their removal cannot interrupt sign-in.
       const schoolNameNode = document.getElementById('hdrSchoolName');
