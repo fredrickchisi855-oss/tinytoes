@@ -434,15 +434,24 @@
 
   async function cachedRecords(entityType = null, branchId = null) {
     const db = await openDb();
-    return new Promise((resolve, reject) => {
-      const tx = db.transaction(RECORD_STORE, 'readonly');
-      const req = tx.objectStore(RECORD_STORE).getAll();
-      req.onsuccess = () => resolve((req.result || []).filter(record =>
-        (!entityType || record.entity_type === entityType) &&
-        (!branchId || record.branch_id === branchId)
-      ));
-      req.onerror = () => reject(req.error || new Error('Could not read downloaded records.'));
-    });
+    let timer;
+    try {
+      return await Promise.race([
+        new Promise((resolve, reject) => {
+          let tx;
+          try { tx = db.transaction(RECORD_STORE, 'readonly'); }
+          catch (error) { reject(error); return; }
+          const req = tx.objectStore(RECORD_STORE).getAll();
+          req.onsuccess = () => resolve((req.result || []).filter(record =>
+            (!entityType || record.entity_type === entityType) &&
+            (!branchId || record.branch_id === branchId)
+          ));
+          req.onerror = () => reject(req.error || new Error('Could not read downloaded records.'));
+          tx.onabort = () => reject(tx.error || new Error('Downloaded records read was interrupted.'));
+        }),
+        new Promise((_, reject) => { timer = setTimeout(() => reject(new Error('Saved school records did not respond. Your stored data has not been deleted.')), 8000); })
+      ]);
+    } finally { if (timer) clearTimeout(timer); }
   }
 
   async function voidSettings() { return request('/api/void-settings'); }
@@ -477,12 +486,21 @@
   }
   async function getPrivateCacheEntriesByPrefix(prefix) {
     const db = await openDb();
-    return new Promise((resolve, reject) => {
-      const tx = db.transaction(PRIVATE_STORE, 'readonly');
-      const req = tx.objectStore(PRIVATE_STORE).getAll();
-      req.onsuccess = () => resolve((req.result || []).filter(item => String(item.key || '').startsWith(prefix)));
-      req.onerror = () => reject(req.error || new Error('Could not read secure offline cache.'));
-    });
+    let timer;
+    try {
+      return await Promise.race([
+        new Promise((resolve, reject) => {
+          let tx;
+          try { tx = db.transaction(PRIVATE_STORE, 'readonly'); }
+          catch (error) { reject(error); return; }
+          const req = tx.objectStore(PRIVATE_STORE).getAll();
+          req.onsuccess = () => resolve((req.result || []).filter(item => String(item.key || '').startsWith(prefix)));
+          req.onerror = () => reject(req.error || new Error('Could not read secure offline cache.'));
+          tx.onabort = () => reject(tx.error || new Error('Secure offline cache read was interrupted.'));
+        }),
+        new Promise((_, reject) => { timer = setTimeout(() => reject(new Error('Secure account cache did not respond. You can sign in again; saved school records were not deleted.')), 8000); })
+      ]);
+    } finally { if (timer) clearTimeout(timer); }
   }
   async function createUser(data) { return request('/api/users', { method: 'POST', body: data }); }
   async function updateUser(userId, data) { return request('/api/users/' + encodeURIComponent(userId), { method: 'PATCH', body: data }); }
