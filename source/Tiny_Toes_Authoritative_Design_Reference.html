@@ -1117,7 +1117,154 @@
     #tinyToesSplash .splash-name{font-family:Arial,sans-serif;color:#641820;font-size:clamp(17px,4vw,22px);font-weight:700;letter-spacing:.2px;text-align:center;}
     #tinyToesSplash.is-leaving{opacity:0;visibility:hidden;pointer-events:none;}
     @media(prefers-reduced-motion:reduce){#tinyToesSplash{transition:opacity .7s ease,visibility .7s ease;}}
-</style>
+
+    /* =========================================================================
+       8. DEVICE-WIDE RESPONSIVE LAYOUT
+       Additive layout rules: preserve Tiny Toes branding, screens and workflows.
+       ========================================================================= */
+    :root {
+      --device-gutter: clamp(10px, 2.2vw, 24px);
+      --device-content-max: 1280px;
+    }
+
+    body, #app, .app-shell, main, section, article, aside,
+    .container, #roleMainContainer, .card, .sub-card {
+      min-width: 0;
+    }
+
+    .container,
+    .top-header-inner,
+    .session-strip-inner {
+      width: 100%;
+      max-width: var(--device-content-max);
+      margin-left: auto;
+      margin-right: auto;
+    }
+
+    .container {
+      padding-left: var(--device-gutter);
+      padding-right: var(--device-gutter);
+    }
+
+    .top-header-inner,
+    .session-strip-inner {
+      padding-left: var(--device-gutter);
+      padding-right: var(--device-gutter);
+    }
+
+    .grid-2,
+    .grid-3,
+    .grid-2-1 {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .grid-2 > *,
+    .grid-3 > *,
+    .grid-2-1 > *,
+    .card,
+    .sub-card,
+    .kpi-tile {
+      min-width: 0;
+      overflow-wrap: anywhere;
+    }
+
+    .flex-between,
+    .flex-center,
+    .book-header,
+    .book-meta-row,
+    .book-footer {
+      min-width: 0;
+    }
+
+    input, select, textarea, button, .btn {
+      max-width: 100%;
+    }
+
+    input, select, textarea {
+      min-width: 0;
+    }
+
+    button, .btn, .role-menu-item, .menu-trigger {
+      touch-action: manipulation;
+    }
+
+    img, video, canvas, iframe {
+      height: auto;
+      max-width: 100%;
+    }
+
+    table {
+      max-width: 100%;
+    }
+
+    /* Wide data tables remain readable and scroll within their own area. */
+    .card table,
+    .sub-card table,
+    #roleMainContainer table {
+      display: block;
+      width: 100%;
+      max-width: 100%;
+      overflow-x: auto;
+      overscroll-behavior-x: contain;
+      -webkit-overflow-scrolling: touch;
+    }
+
+    @media (max-width: 360px) {
+      body { font-size: 13px; }
+      .container { padding-left: 9px; padding-right: 9px; }
+      .card { padding: 10px; }
+      .grid-2, .grid-3, .grid-2-1 {
+        grid-template-columns: minmax(0, 1fr);
+      }
+      .grid-3 > :last-child:nth-child(odd) { grid-column: auto; }
+      .school-title { font-size: 12px; }
+      .school-sub { font-size: 9.5px; }
+      .book-body { grid-template-columns: minmax(0, 1fr) 68px; gap: 6px; }
+      .btn { padding: 9px 10px; }
+    }
+
+    @media (min-width: 600px) {
+      .grid-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+      .grid-2-1 { grid-template-columns: minmax(0, 2fr) minmax(180px, 1fr); }
+      .card { padding: clamp(14px, 1.8vw, 22px); }
+    }
+
+    @media (min-width: 900px) {
+      .container { padding-top: 22px; padding-bottom: 22px; }
+      .top-header-inner { padding-top: 12px; padding-bottom: 12px; }
+    }
+
+    @media (max-width: 768px) {
+      .flex-between { flex-wrap: wrap; }
+      .modal-backdrop { align-items: center; }
+      .modal-box { width: 100%; }
+      .role-menu-panel { width: min(88vw, 340px); }
+    }
+
+    @media (max-width: 420px) {
+      .grid-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .grid-3, .grid-2-1 { grid-template-columns: minmax(0, 1fr); }
+      .grid-3 > :last-child:nth-child(odd) { grid-column: auto; }
+      .kpi-val { font-size: clamp(14px, 4.2vw, 17px); }
+      .nav-btn { min-width: 0; }
+    }
+
+    @media (orientation: landscape) and (max-height: 520px) {
+      .login-screen { padding-top: 12px; padding-bottom: 12px; }
+      .login-card { margin-top: 8px; margin-bottom: 8px; }
+      .modal-box { max-height: calc(100dvh - 20px); }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        scroll-behavior: auto !important;
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+      }
+    }
+
+  </style>
 </head>
 <body>
   <div id="tinyToesSplash" role="status" aria-label="Loading Tiny Toes Daycare and Pre-School">
