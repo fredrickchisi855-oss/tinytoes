@@ -3214,7 +3214,7 @@
       const allowed = ROLE_TABS[currentUser && currentUser.role] || [];
       // Admin report sub-dashboards are intentionally hidden from the main menu,
       // but must remain valid destinations from the Reports & Balances hub.
-      const adminReportTabs = ['finance', 'arrears', 'ledger', 'day_end', 'expenses', 'receipts_rep', 'staff_add', 'staff_manage', 'portal_accounts', 'portal_add', 'portal_manage', 'academic_period', 'term_fees', 'term_balances', 'learner_add', 'learner_manage', 'branch_add', 'branch_manage'];
+      const adminReportTabs = ['finance', 'arrears', 'ledger', 'day_end', 'expenses', 'receipts_rep', 'staff_add', 'staff_manage', 'portal_accounts', 'portal_add', 'portal_manage', 'academic_period', 'term_fees', 'term_balances', 'learner_add', 'learner_manage', 'branch_add', 'branch_manage', 'payment_methods', 'payment_balances'];
       const isAllowed = allowed.some(tab => tab.id === tabId) ||
         (currentUser && currentUser.role === 'Admin' && adminReportTabs.includes(tabId));
       if (!isAllowed) return;
@@ -3524,8 +3524,8 @@
       }
     }
 
-    function renderVirtualPaymentBalancesTab() {
-      const back = '<div class="flex-between" style="margin-bottom:10px;"><button type="button" class="btn btn-xs btn-soft" onclick="switchRoleTab(\'overview\')">← Back to Reports &amp; Balances</button></div>';
+    function renderVirtualPaymentBalancesTab(tab = 'virtual_balances') {
+      const back = (target, label) => '<div style="margin-bottom:10px;"><button type="button" class="btn btn-xs btn-soft" onclick="switchRoleTab(\'' + target + '\')">← Back to ' + label + '</button></div>';
       const activeBranches = branches.filter(b => b.active !== false);
       const visibleBranches = activeBranchId === 'all' ? activeBranches : activeBranches.filter(b => b.id === activeBranchId);
       const receipts = (state.receipts || []).filter(r =>
@@ -3547,13 +3547,18 @@
         const branchTotal = branchRows.reduce((sum, r) => sum + Math.max(0, Math.round(Number(r.totalCents) || 0)), 0);
         return '<div class="card stack-3"><div class="flex-between"><div><h3 style="margin:0;color:var(--plum);font-size:14px;">' + esc(branch.name) + '</h3><div style="font-size:10.5px;color:var(--muted);">' + esc(branch.shortCode || '') + ' • ' + branchRows.length + ' valid receipts</div></div><strong style="font-size:16px;color:var(--emerald);">' + centsToUSD(branchTotal) + '</strong></div><div class="grid-2">' + methods.map(m => methodCard(branchRows, m)).join('') + '</div></div>';
       }).join('');
-      return back +
-        '<div class="card stack-3"><div><h2 class="section-title">Payment Method Balances</h2><p style="font-size:12px;color:var(--muted);margin:4px 0 0;">Recorded collections grouped by payment method and branch. EcoCash and Bank/Swipe totals are calculated from valid school receipts.</p></div>' +
-        renderPeriodControlsHTML() +
-        '<div class="grid-2"><div class="kpi-tile"><div class="kpi-label">All recorded collections</div><div class="kpi-val">' + centsToUSD(totalCents) + '</div><div class="kpi-sub">' + receipts.length + ' valid receipts</div></div><div class="kpi-tile"><div class="kpi-label">Non-cash / virtual methods</div><div class="kpi-val">' + centsToUSD(virtualCents) + '</div><div class="kpi-sub">' + (virtualMethods.length ? virtualMethods.map(esc).join(', ') : 'No virtual methods recorded') + '</div></div></div>' +
-        '<div class="sub-card stack-2"><div class="section-title">Overall by payment method</div><div class="grid-2">' + methods.map(m => methodCard(receipts, m)).join('') + '</div></div></div>' +
+      const dashboardCard = (target, icon, title, description) => '<button type="button" class="sub-card stack-2" style="text-align:left;cursor:pointer;min-height:112px;" onclick="switchRoleTab(\'' + target + '\')"><div class="flex-between"><span style="font-size:22px;">' + icon + '</span><span style="color:var(--plum);font-weight:900;">Open →</span></div><strong style="font-size:13px;color:var(--ink);">' + title + '</strong><span style="font-size:11px;color:var(--muted);">' + description + '</span></button>';
+      if (tab === 'payment_methods') return back('virtual_balances', 'Payment Methods Dashboard') +
+        '<div class="card stack-3"><h2 class="section-title">Payment Methods</h2><p style="font-size:12px;color:var(--muted);margin:0;">Recorded collections grouped by payment method for the selected period and branch.</p>' +
+        renderPeriodControlsHTML() + '<div class="grid-2">' + methods.map(m => methodCard(receipts, m)).join('') + '</div></div>';
+      if (tab === 'payment_balances') return back('virtual_balances', 'Payment Methods Dashboard') +
+        '<div class="card stack-3"><h2 class="section-title">Balances by Branch</h2><p style="font-size:12px;color:var(--muted);margin:0;">School-recorded payment totals by branch and method. Voided receipts are excluded.</p>' +
+        renderPeriodControlsHTML() + '<div class="grid-2"><div class="kpi-tile"><div class="kpi-label">All recorded collections</div><div class="kpi-val">' + centsToUSD(totalCents) + '</div><div class="kpi-sub">' + receipts.length + ' valid receipts</div></div><div class="kpi-tile"><div class="kpi-label">Non-cash / virtual methods</div><div class="kpi-val">' + centsToUSD(virtualCents) + '</div><div class="kpi-sub">' + (virtualMethods.length ? virtualMethods.map(esc).join(', ') : 'No virtual methods recorded') + '</div></div></div>' +
         (branchCards || '<div class="card" style="color:var(--muted);">No active branches are available in this scope.</div>') +
-        '<div class="sub-card" style="font-size:10.5px;color:var(--muted);">These are school-recorded receipt totals, not live balances fetched from EcoCash, a bank, or another payment provider. Voided receipts are excluded. Existing receipt and payment records are not changed.</div>';
+        '<div class="sub-card" style="font-size:10.5px;color:var(--muted);">These are school-recorded receipt totals, not live balances fetched from EcoCash, a bank, or another payment provider. Existing receipt and payment records are not changed.</div></div>';
+      return '<div class="card stack-3"><h2 class="section-title">Payment Methods &amp; Balances Dashboard</h2><p style="font-size:12px;color:var(--muted);margin:0;">Review recorded payment channels and their balances without changing any existing receipts or totals.</p>' +
+        '<div class="grid-2"><div class="kpi-tile"><div class="kpi-label">Recorded Collections</div><div class="kpi-val">' + centsToUSD(totalCents) + '</div><div class="kpi-sub">' + receipts.length + ' valid receipts</div></div><div class="kpi-tile"><div class="kpi-label">Payment Methods</div><div class="kpi-val">' + methods.length + '</div><div class="kpi-sub">' + virtualMethods.length + ' non-cash / virtual</div></div></div>' +
+        '<div class="grid-2">' + dashboardCard('payment_methods', '💳', 'Payment Methods', 'View collections for Cash, EcoCash, Bank/Swipe and other recorded methods.') + dashboardCard('payment_balances', '📊', 'Payment Balances', 'View totals by branch and payment method.') + '</div></div>';
     }
 
 
@@ -3685,7 +3690,7 @@
 
 
       const reportsBack = '<div class="flex-between" style="margin-bottom:10px;"><button type="button" class="btn btn-xs btn-soft" onclick="switchRoleTab(\'overview\')">← Back to Reports &amp; Balances</button></div>';
-      if (tab === 'virtual_balances') return renderVirtualPaymentBalancesTab();
+      if (['virtual_balances', 'payment_methods', 'payment_balances'].includes(tab)) return renderVirtualPaymentBalancesTab(tab);
       if (tab === 'day_end') return reportsBack + renderDayEndReportTab();
       if (tab === 'finance') return reportsBack + renderAccountantTab('finance');
       if (tab === 'arrears') return reportsBack + renderAccountantTab('arrears');
