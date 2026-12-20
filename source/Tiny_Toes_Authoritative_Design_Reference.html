@@ -3109,10 +3109,16 @@
       const node = document.getElementById('menuSyncStatus');
       if (!node) return;
       const online = typeof navigator !== 'undefined' && navigator.onLine;
-      node.textContent = online ? 'Online • checking pending records…' : 'Offline • records stay safely queued';
-      if (window.TinyToesAPI) TinyToesAPI.pending().then(items => {
-        if (node.isConnected) node.textContent = (online ? 'Online' : 'Offline') + ' • ' + items.length + ' waiting to sync';
-      }).catch(() => {});
+      node.textContent = online ? 'Online • checking server…' : 'Offline • records stay safely queued';
+      if (window.TinyToesAPI) {
+        Promise.all([TinyToesAPI.pending(), online ? TinyToesAPI.connectionTest() : Promise.resolve(null)]).then(([items, health]) => {
+          if (!node.isConnected) return;
+          const connection = health && health.online
+            ? ' • ' + health.latencyMs + ' ms (' + health.quality + ')'
+            : online ? ' • server unreachable' : '';
+          node.textContent = (online ? 'Online' : 'Offline') + connection + ' • ' + items.length + ' waiting to sync';
+        }).catch(() => {});
+      }
     }
 
     function renderBottomNav() {
@@ -6038,7 +6044,7 @@
     // 12. INITIALIZATION
     // =========================================================================
     let reconnectSyncRunning = false;
-    async function syncWhenConnectionReturns() {
+    async function syncWhenConnectionReturns(silent = false) {
       if (!navigator.onLine || reconnectSyncRunning || !window.TinyToesAPI) return;
       reconnectSyncRunning = true;
       try {
@@ -6061,20 +6067,43 @@
           renderCurrentRoleView();
         }
         updateSyncAndStorageUI();
-        if (pushed.pending === 0) showToast('Connection restored. Server records have been refreshed.');
-        else showToast(pushed.pending + ' item(s) still need attention and remain safely queued.');
+        if (!silent) {
+          if (pushed.pending === 0) showToast('Connection restored. Server records have been refreshed.');
+          else showToast(pushed.pending + ' item(s) still need attention and remain safely queued.');
+        }
       } catch (error) {
         updateSyncAndStorageUI();
         const message = error && error.message ? error.message : 'Sync is incomplete. Your queued records were kept.';
-        showToast(message.slice(0, 180));
+        if (!silent) showToast(message.slice(0, 180));
       } finally { reconnectSyncRunning = false; }
     }
-    window.addEventListener('online', syncWhenConnectionReturns);
+    window.addEventListener('online', () => syncWhenConnectionReturns(false));
     window.addEventListener('offline', updateSyncAndStorageUI);
+
+    // Keep online devices reasonably fresh without requiring a restart or manual refresh.
+    // One shared sync lock prevents overlapping pulls and duplicate queue uploads.
+    let periodicSyncTimer = null;
+    function startPeriodicSync() {
+      if (periodicSyncTimer) return;
+      periodicSyncTimer = window.setInterval(() => {
+        if (document.visibilityState === 'visible' && navigator.onLine && currentUser) {
+          syncWhenConnectionReturns(true);
+        } else {
+          updateSyncAndStorageUI();
+        }
+      }, 45000);
+    }
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible') {
+        updateSyncAndStorageUI();
+        if (navigator.onLine && currentUser) syncWhenConnectionReturns(true);
+      }
+    });
 
     window.addEventListener('DOMContentLoaded', function () {
       restoreAccountSession();
       updateSyncAndStorageUI();
+      startPeriodicSync();
     });
   </script>
   <script>
