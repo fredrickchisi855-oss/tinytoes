@@ -3201,7 +3201,7 @@
       const allowed = ROLE_TABS[currentUser && currentUser.role] || [];
       // Admin report sub-dashboards are intentionally hidden from the main menu,
       // but must remain valid destinations from the Reports & Balances hub.
-      const adminReportTabs = ['finance', 'arrears', 'ledger', 'day_end', 'expenses', 'receipts_rep'];
+      const adminReportTabs = ['finance', 'arrears', 'ledger', 'day_end', 'expenses', 'receipts_rep', 'staff_add', 'staff_manage', 'portal_accounts', 'portal_add', 'portal_manage'];
       const isAllowed = allowed.some(tab => tab.id === tabId) ||
         (currentUser && currentUser.role === 'Admin' && adminReportTabs.includes(tabId));
       if (!isAllowed) return;
@@ -3520,6 +3520,129 @@
         '<div class="sub-card stack-2"><div class="section-title">Overall by payment method</div><div class="grid-2">' + methods.map(m => methodCard(receipts, m)).join('') + '</div></div></div>' +
         (branchCards || '<div class="card" style="color:var(--muted);">No active branches are available in this scope.</div>') +
         '<div class="sub-card" style="font-size:10.5px;color:var(--muted);">These are school-recorded receipt totals, not live balances fetched from EcoCash, a bank, or another payment provider. Voided receipts are excluded. Existing receipt and payment records are not changed.</div>';
+    }
+
+
+    function renderAdminStaffPortalTab(tab) {
+      const staffUsers = (state.users || []).filter(u => u.role !== 'Parent');
+      const portalUsers = (state.users || []).filter(u => u.role === 'Parent');
+      const backButton = (target, label) => `<div style="margin-bottom:10px;"><button type="button" class="btn btn-xs btn-soft" onclick="switchRoleTab('${target}')">← Back to ${label}</button></div>`;
+      const dashboardCard = (target, icon, title, description) => `
+        <button type="button" class="sub-card stack-2" style="text-align:left;cursor:pointer;min-height:112px;" onclick="switchRoleTab('${target}')">
+          <div class="flex-between"><span style="font-size:22px;">${icon}</span><span style="color:var(--plum);font-weight:900;">Open →</span></div>
+          <strong style="font-size:13px;color:var(--ink);">${title}</strong>
+          <span style="font-size:11px;color:var(--muted);">${description}</span>
+        </button>`;
+      const accountRows = (users, emptyText) => users.length ? users.map(u => {
+        const branch = u.branchId === 'all' ? 'ALL' : (getBranchById(u.branchId)?.shortCode || '—');
+        return `
+          <div class="sub-card flex-between">
+            <div class="min-w-0">
+              <div class="flex-center" style="flex-wrap:wrap;">
+                <strong style="font-size:13px;" class="truncate">${esc(u.name)}</strong>
+                <span class="badge badge-plum">${esc(u.role)}</span>
+                <span class="badge badge-sky">${esc(branch)}</span>
+              </div>
+              <div style="font-size:11.5px;color:var(--muted);">${esc(u.title || '')} • Username: <strong>${esc(u.username || '—')}</strong></div>
+            </div>
+            <button type="button" onclick="adminToggleUser('${u.id}')" class="btn btn-xs ${u.active !== false ? 'btn-emerald' : 'btn-rose-soft'} shrink-0">${u.active !== false ? 'Active' : 'Disabled'}</button>
+          </div>`;
+      }).join('') : `<div class="sub-card" style="font-size:12px;color:var(--muted);">${emptyText}</div>`;
+      const accountForm = (portal) => `
+        <div class="card stack-3">
+          <div>
+            <h2 class="section-title">${portal ? 'Add Parent Portal Account' : 'Add Staff Login'}</h2>
+            <p style="font-size:11.5px;color:var(--muted);margin:4px 0 0;">${portal ? 'Create login access for a parent and link it to their learner.' : 'Create a username and password for a staff member.'}</p>
+          </div>
+          <form onsubmit="adminAddUser(event)" class="stack-3">
+            <div>
+              <label class="label">Full Name</label>
+              <input type="text" id="admUName" class="input" placeholder="${portal ? 'Parent or guardian full name' : 'Staff full name'}" required />
+            </div>
+            <div>
+              <label class="label">Role</label>
+              <select id="admURole" class="select" ${portal ? 'disabled' : ''}>
+                ${portal ? '<option value="Parent" selected>Parent Portal</option>' : '<option value="Teacher">Teacher</option><option value="Receptionist">Receptionist</option><option value="Cashier">Cashier</option><option value="Accountant">Accountant</option><option value="Admin">Admin</option>'}
+              </select>
+              ${portal ? '<input type="hidden" id="admURoleValue" value="Parent" />' : ''}
+            </div>
+            <div class="grid-2">
+              <div>
+                <label class="label">Username</label>
+                <input type="text" id="admUUsername" class="input" autocomplete="off" minlength="3" required />
+              </div>
+              <div>
+                <label class="label">Temporary Password</label>
+                <input type="password" id="admUPassword" class="input" autocomplete="new-password" minlength="8" required />
+              </div>
+            </div>
+            ${portal ? '' : `
+              <div>
+                <label class="label">Assigned Branch</label>
+                <select id="admUBranch" class="select">
+                  <option value="all">All Branches (Administrator only)</option>
+                  ${branches.filter(b => b.active !== false).map(b => `<option value="${esc(b.id)}">${esc(b.name)}</option>`).join('')}
+                </select>
+              </div>`}
+            <div>
+              <label class="label">${portal ? 'Link Parent to Learner' : 'Link Parent to Learner (only if creating a Parent account)'}</label>
+              <select id="admULearner" class="select" ${portal ? 'required' : ''}>
+                <option value="">Select learner${portal ? '' : ' (Parent accounts only)'}</option>
+                ${(state.learners || []).filter(l => l.active !== false).map(l => `<option value="${esc(l.id)}">${esc(l.name)} • ${esc(getBranchById(l.branchId)?.name || 'Branch')}</option>`).join('')}
+              </select>
+            </div>
+            <div>
+              <label class="label">Title</label>
+              <input type="text" id="admUTitle" class="input" placeholder="${portal ? 'e.g. Parent / Guardian' : 'e.g. ECD Teacher'}" required />
+            </div>
+            <p class="muted">Accounts use a username and password. Passwords are never displayed in account lists.</p>
+            <button type="submit" class="btn btn-plum w-full">${portal ? 'Create Parent Portal Account' : 'Save Staff Account'}</button>
+          </form>
+        </div>`;
+      if (tab === 'staff') return `
+        <div class="card stack-3">
+          <h2 class="section-title">Staff Dashboard</h2>
+          <p style="font-size:12px;color:var(--muted);margin:0;">Manage staff logins and open the separate parent portal accounts area.</p>
+          <div class="grid-2">
+            ${dashboardCard('staff_add','➕','Add Staff Login','Create a staff username and password.')}
+            ${dashboardCard('staff_manage','👥','Manage Staff','View staff accounts and enable or disable access.')}
+            ${dashboardCard('portal_accounts','👨‍👩‍👧','Portal Accounts','Open the separate parent and guardian portal dashboard.')}
+          </div>
+          <div class="grid-2">
+            <div class="kpi-tile"><div class="kpi-label">Staff Accounts</div><div class="kpi-val">${staffUsers.length}</div></div>
+            <div class="kpi-tile"><div class="kpi-label">Parent Portal Accounts</div><div class="kpi-val">${portalUsers.length}</div></div>
+          </div>
+        </div>`;
+      if (tab === 'staff_add') return backButton('staff','Staff Dashboard') + accountForm(false);
+      if (tab === 'staff_manage') return backButton('staff','Staff Dashboard') + `
+        <div class="card stack-3">
+          <div class="flex-between"><h2 class="section-title">Manage Staff (${staffUsers.length})</h2><button type="button" class="btn btn-xs btn-plum-soft" onclick="switchRoleTab('staff_add')">+ Add Staff</button></div>
+          <div class="stack-2">${accountRows(staffUsers,'No staff accounts have been created yet.')}</div>
+        </div>`;
+      if (tab === 'portal_accounts') return `
+        <div class="card stack-3">
+          <div>${backButton('staff','Staff Dashboard')}<h2 class="section-title">Portal Accounts Dashboard</h2>
+            <p style="font-size:12px;color:var(--muted);margin:4px 0 0;">Parent and guardian access is managed separately from staff logins.</p>
+          </div>
+          <div class="grid-2">
+            ${dashboardCard('portal_add','➕','Add Portal Account','Create a parent or guardian login linked to a learner.')}
+            ${dashboardCard('portal_manage','👨‍👩‍👧','Manage Portal Accounts','View parent accounts and enable or disable access.')}
+          </div>
+          <div class="kpi-tile"><div class="kpi-label">Parent Portal Accounts</div><div class="kpi-val">${portalUsers.length}</div></div>
+        </div>`;
+      if (tab === 'portal_add') return backButton('portal_accounts','Portal Accounts Dashboard') + accountForm(true);
+      if (tab === 'portal_manage') return backButton('portal_accounts','Portal Accounts Dashboard') + `
+        <div class="card stack-3">
+          <div class="flex-between"><h2 class="section-title">Manage Portal Accounts (${portalUsers.length})</h2><button type="button" class="btn btn-xs btn-plum-soft" onclick="switchRoleTab('portal_add')">+ Add Portal Account</button></div>
+          <div class="stack-2">${accountRows(portalUsers,'No parent portal accounts have been created yet.')}</div>
+        </div>`;
+      return `
+        <div class="card stack-3">
+          <h2 class="section-title">Staff &amp; Portal Accounts</h2>
+          <p style="font-size:12px;color:var(--muted);margin:0;">Choose a dashboard to continue.</p>
+          <button type="button" class="btn btn-plum w-full" onclick="switchRoleTab('staff')">Open Staff Dashboard</button>
+          <button type="button" class="btn btn-soft w-full" onclick="switchRoleTab('portal_accounts')">Open Portal Accounts</button>
+        </div>`;
     }
 
     function renderAdminTab(tab) {
@@ -4054,85 +4177,8 @@
         `;
       }
 
-      // Admin Tab 6: Staff & PINs
-      return `
-        <div class="card stack-3">
-          <h2 class="section-title">Add Staff Login</h2>
-          <form onsubmit="adminAddUser(event)" class="stack-3">
-            <div class="grid-2">
-              <div>
-                <label class="label">Full Name</label>
-                <input type="text" id="admUName" class="input" placeholder="Staff full name" required />
-              </div>
-              <div>
-                <label class="label">Role</label>
-                <select id="admURole" class="select">
-                  <option value="Teacher">Teacher</option>
-                  <option value="Receptionist">Receptionist</option>
-                  <option value="Cashier">Cashier</option>
-                  <option value="Accountant">Accountant</option>
-                  <option value="Admin">Admin</option>
-                  <option value="Parent">Parent</option>
-                </select>
-              </div>
-            </div>
-            <div class="grid-2">
-              <div>
-                <label class="label">Username</label>
-                <input type="text" id="admUUsername" class="input" autocomplete="off" minlength="3" required />
-              </div>
-              <div>
-                <label class="label">Temporary Password</label>
-                <input type="password" id="admUPassword" class="input" autocomplete="new-password" minlength="8" required />
-              </div>
-            </div>
-            <div>
-              <label class="label">Assigned Branch</label>
-              <select id="admUBranch" class="select">
-                <option value="all">All Branches (Administrator only)</option>
-                ${branches.filter(b => b.active !== false).map(b => `<option value="${esc(b.id)}">${esc(b.name)}</option>`).join('')}
-              </select>
-            </div>
-            <div>
-              <label class="label">Link Parent to Learner (Parent accounts only)</label>
-              <select id="admULearner" class="select">
-                <option value="">Select learner when creating a Parent account</option>
-                ${(state.learners || []).filter(l => l.active !== false).map(l => `<option value="${esc(l.id)}">${esc(l.name)} • ${esc(getBranchById(l.branchId)?.name || 'Branch')}</option>`).join('')}
-              </select>
-            </div>
-            <p class="muted">Accounts use a username and password. Passwords are never displayed in the staff list.</p>
-            <div>
-              <label class="label">Title</label>
-              <input type="text" id="admUTitle" class="input" placeholder="e.g. ECD Teacher" required />
-            </div>
-            <button type="submit" class="btn btn-plum w-full">Save Staff Account</button>
-          </form>
-        </div>
-
-        <div class="card stack-3">
-          <h2 class="section-title">Staff &amp; Portal Accounts (${state.users.length})</h2>
-          <div class="stack-2">
-            ${state.users.map(u => {
-              const bTag = u.branchId === 'all' ? 'ALL' : getBranchById(u.branchId).shortCode;
-              return `
-                <div class="sub-card flex-between">
-                  <div class="min-w-0">
-                    <div class="flex-center">
-                      <strong style="font-size:13px;" class="truncate">${esc(u.name)}</strong>
-                      <span class="badge badge-plum">${esc(u.role)}</span>
-                      <span class="badge badge-sky">${esc(bTag)}</span>
-                    </div>
-                    <div style="font-size:11.5px;color:var(--muted);">${esc(u.title)} • Username: <strong>${esc(u.username || '—')}</strong></div>
-                  </div>
-                  <button type="button" onclick="adminToggleUser('${u.id}')" class="btn btn-xs ${u.active !== false ? 'btn-emerald' : 'btn-rose-soft'} shrink-0">
-                    ${u.active !== false ? 'Active' : 'Disabled'}
-                  </button>
-                </div>
-              `;
-            }).join('')}
-          </div>
-        </div>
-      `;
+      // Staff and parent portal accounts now have separate dashboard screens.
+      return renderAdminStaffPortalTab(tab);
     }
 
 
