@@ -55,14 +55,26 @@
     }
   }
   async function request(path, options = {}) {
-    const response = await fetch(`${API_BASE}${path}`, {
-      method: options.method || 'GET', credentials: 'include',
-      headers: { ...(options.body ? { 'Content-Type': 'application/json' } : {}), ...(options.headers || {}) },
-      body: options.body ? JSON.stringify(options.body) : undefined, cache: 'no-store'
-    });
-    const data = await response.json().catch(() => ({}));
-    if (!response.ok) { const error = new Error(data.error || data.message || `Request failed (${response.status})`); error.status = response.status; throw error; }
-    return data;
+    // A stalled mobile connection must never leave session restoration waiting forever.
+    const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    const timeoutMs = Number(options.timeoutMs) > 0 ? Number(options.timeoutMs) : 15000;
+    let timeoutId = null;
+    try {
+      const response = await fetch(`${API_BASE}${path}`, {
+        method: options.method || 'GET', credentials: 'include',
+        headers: { ...(options.body ? { 'Content-Type': 'application/json' } : {}), ...(options.headers || {}) },
+        body: options.body ? JSON.stringify(options.body) : undefined, cache: 'no-store',
+        ...(controller ? { signal: controller.signal } : {})
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) { const error = new Error(data.error || data.message || `Request failed (${response.status})`); error.status = response.status; throw error; }
+      return data;
+    } catch (error) {
+      if (error && error.name === 'AbortError') throw new Error('The Tiny Toes server did not respond in time. Check your connection and try again. Your saved school records remain on this device.');
+      throw error;
+    } finally {
+      if (timeoutId) clearTimeout(timeoutId);
+    }
   }
 
   function toUiUser(apiUser) {
