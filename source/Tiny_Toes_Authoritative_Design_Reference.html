@@ -3201,7 +3201,7 @@
       const allowed = ROLE_TABS[currentUser && currentUser.role] || [];
       // Admin report sub-dashboards are intentionally hidden from the main menu,
       // but must remain valid destinations from the Reports & Balances hub.
-      const adminReportTabs = ['finance', 'arrears', 'ledger', 'day_end', 'expenses', 'receipts_rep', 'staff_add', 'staff_manage', 'portal_accounts', 'portal_add', 'portal_manage', 'academic_period', 'term_fees', 'term_balances'];
+      const adminReportTabs = ['finance', 'arrears', 'ledger', 'day_end', 'expenses', 'receipts_rep', 'staff_add', 'staff_manage', 'portal_accounts', 'portal_add', 'portal_manage', 'academic_period', 'term_fees', 'term_balances', 'learner_add', 'learner_manage'];
       const isAllowed = allowed.some(tab => tab.id === tabId) ||
         (currentUser && currentUser.role === 'Admin' && adminReportTabs.includes(tabId));
       if (!isAllowed) return;
@@ -4089,14 +4089,15 @@
         `;
       }
 
-      if (tab === 'learners') {
-        const filtered = state.learners.filter(l => matchesActiveBranch(l.branchId) && (!adminSearchQuery ||
-          l.name.toLowerCase().includes(adminSearchQuery) ||
-          l.guardian.toLowerCase().includes(adminSearchQuery) ||
-          l.group.toLowerCase().includes(adminSearchQuery)
-        ));
+      if (['learners', 'learner_add', 'learner_manage'].includes(tab)) {
+        const learners = (state.learners || []).filter(l => matchesActiveBranch(l.branchId));
+        const filtered = learners.filter(l => !adminSearchQuery ||
+          String(l.name || '').toLowerCase().includes(adminSearchQuery) ||
+          String(l.guardian || '').toLowerCase().includes(adminSearchQuery) ||
+          String(l.group || '').toLowerCase().includes(adminSearchQuery)
+        );
         const defaultBranch = activeBranchId === 'all' ? (branches[0]?.id || 'br-stoneridge') : activeBranchId;
-        return `
+        const learnerForm = `
           <div class="card stack-3">
             <h2 class="section-title">Enroll Learner &amp; Category Fees</h2>
             <form onsubmit="adminAddLearner(event)" class="stack-3">
@@ -4159,9 +4160,8 @@
               </div>
               <button type="submit" class="btn btn-plum w-full">Save Learner</button>
             </form>
-          </div>
-
-          <div class="card stack-3">
+          </div>`;
+        const learnerList = `          <div class="card stack-3">
             <div class="flex-between">
               <h2 class="section-title">Learners (${filtered.length})</h2>
               <span class="badge badge-sky">${esc(getBranchLabel(activeBranchId))}</span>
@@ -4193,6 +4193,30 @@
             </div>
           </div>
         `;
+        const learnerBack = '<div class="flex-between" style="margin-bottom:10px;"><button type="button" class="btn btn-xs btn-soft" onclick="switchRoleTab(\'learners\')">← Back to Learners Dashboard</button></div>';
+        if (tab === 'learners') return `
+          <div class="card stack-3">
+            <h2 class="section-title">Learners Dashboard</h2>
+            <p style="font-size:12px;color:var(--muted);margin:0;">Enroll new learners or manage existing learner records separately.</p>
+            <div class="grid-2">
+              <div class="kpi-tile"><div class="kpi-label">Learners</div><div class="kpi-val">${learners.length}</div></div>
+              <div class="kpi-tile"><div class="kpi-label">Active Learners</div><div class="kpi-val">${learners.filter(l => l.active !== false).length}</div></div>
+            </div>
+            <div class="grid-2">
+              <button type="button" class="sub-card stack-2" style="text-align:left;cursor:pointer;min-height:112px;" onclick="switchRoleTab('learner_add')">
+                <div class="flex-between"><span style="font-size:22px;">🧒</span><span style="color:var(--plum);font-weight:900;">Open →</span></div>
+                <strong style="font-size:13px;color:var(--ink);">Enroll Learner</strong>
+                <span style="font-size:11px;color:var(--muted);">Register a learner and enter their category fees.</span>
+              </button>
+              <button type="button" class="sub-card stack-2" style="text-align:left;cursor:pointer;min-height:112px;" onclick="switchRoleTab('learner_manage')">
+                <div class="flex-between"><span style="font-size:22px;">📋</span><span style="color:var(--plum);font-weight:900;">Open →</span></div>
+                <strong style="font-size:13px;color:var(--ink);">Manage Learners</strong>
+                <span style="font-size:11px;color:var(--muted);">Search learner records and review fee balances.</span>
+              </button>
+            </div>
+          </div>`;
+        if (tab === 'learner_add') return learnerBack + learnerForm;
+        return learnerBack + learnerList;
       }
 
       // Staff and parent portal accounts now have separate dashboard screens.
