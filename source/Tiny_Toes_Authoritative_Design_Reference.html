@@ -3195,6 +3195,16 @@
       if (trigger) { trigger.setAttribute('aria-expanded', 'false'); trigger.setAttribute('aria-label', 'Open navigation menu'); }
     }
 
+    document.addEventListener('focusout', () => {
+      if (!roleViewRenderPending) return;
+      window.setTimeout(() => {
+        const container = document.getElementById('roleMainContainer');
+        const focused = document.activeElement;
+        if (container && (!focused || !container.contains(focused) || !/^(INPUT|TEXTAREA|SELECT)$/.test(focused.tagName))) {
+          renderCurrentRoleView();
+        }
+      }, 0);
+    });
     document.addEventListener('keydown', event => { if (event.key === 'Escape') closeRoleMenu(); });
 
     function switchRoleTab(tabId) {
@@ -3224,9 +3234,18 @@
       });
     }
 
+    let roleViewRenderPending = false;
     function renderCurrentRoleView() {
       const container = document.getElementById('roleMainContainer');
       if (!container || !currentUser) return;
+      // Background sync and notification refreshes must never replace a form
+      // while it is focused; doing so dismisses the on-screen keyboard.
+      const focused = document.activeElement;
+      if (focused && container.contains(focused) && /^(INPUT|TEXTAREA|SELECT)$/.test(focused.tagName)) {
+        roleViewRenderPending = true;
+        return;
+      }
+      roleViewRenderPending = false;
 
       let html = '';
       try {
