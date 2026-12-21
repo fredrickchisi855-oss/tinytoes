@@ -1933,6 +1933,9 @@
 
     let branches = loadBranchesSafe();
     let state = loadStateSafe();
+    state.lessonPlans = Array.isArray(state.lessonPlans) ? state.lessonPlans : [];
+    state.parentMessages = Array.isArray(state.parentMessages) ? state.parentMessages : [];
+    state.transport = Array.isArray(state.transport) ? state.transport : [];
     state.academicPeriod = state.academicPeriod || { year: 2026, term: 3 };
     CURRENT_ACADEMIC_YEAR = Math.max(2026, Number(state.academicPeriod.year) || 2026);
     CURRENT_ACADEMIC_TERM = Math.min(3, Math.max(1, Number(state.academicPeriod.term) || 3));
@@ -2792,6 +2795,9 @@
     const ROLE_TABS = {
       Admin: [
         { id: 'overview', label: 'Reports & Balances', icon: '📊' },
+        { id: 'lesson_plans', label: 'Lesson Planner', icon: '📚' },
+        { id: 'parent_messages', label: 'Parent Messages', icon: '💬' },
+        { id: 'transport', label: 'Transport', icon: '🚌' },
         { id: 'management_overview', label: 'Management Overview', icon: '🏫' },
         { id: 'virtual_balances', label: 'Payment Balances', icon: '💳' },
         { id: 'alerts', label: 'Alerts', icon: '🔔' },
@@ -2805,6 +2811,8 @@
         { id: 'attendance', label: 'Attendance', icon: '✅' },
         { id: 'care', label: 'Care & Meals', icon: '🥣' },
         { id: 'notices', label: 'Notices', icon: '📢' },
+        { id: 'lesson_plans', label: 'Lesson Planner', icon: '📚' },
+        { id: 'parent_messages', label: 'Parent Messages', icon: '💬' },
         { id: 'roster', label: 'My Class', icon: '🧒' }
       ],
       Receptionist: [
@@ -2819,6 +2827,7 @@
       Accountant: [
         { id: 'finance', label: 'Income/Exp', icon: '📈' },
         { id: 'expenses', label: 'Expenses', icon: '💸' },
+        { id: 'transport', label: 'Transport', icon: '🚌' },
         { id: 'arrears', label: 'Fee Arrears', icon: '📋' },
         { id: 'ledger', label: 'Audit & CSV', icon: '📑' }
       ],
@@ -2827,6 +2836,8 @@
         { id: 'attendance', label: 'Attendance', icon: '✅' },
         { id: 'fees', label: 'Fees & Slips', icon: '🧾' },
         { id: 'school_news', label: 'Notices', icon: '📢' },
+        { id: 'parent_messages', label: 'Messages', icon: '💬' },
+        { id: 'transport', label: 'Transport', icon: '🚌' },
         { id: 'contact', label: 'School Info', icon: '🏫' }
       ]
     };
@@ -3028,6 +3039,9 @@
       state.careLogs = Array.isArray(snapshot.careLogs) ? snapshot.careLogs : [];
       state.notices = Array.isArray(snapshot.notices) ? snapshot.notices : [];
       state.expenses = Array.isArray(snapshot.expenses) ? snapshot.expenses : [];
+      state.lessonPlans = Array.isArray(snapshot.lessonPlans) ? snapshot.lessonPlans : [];
+      state.parentMessages = Array.isArray(snapshot.parentMessages) ? snapshot.parentMessages : [];
+      state.transport = Array.isArray(snapshot.transport) ? snapshot.transport : [];
       state.expenseRecoveries = Array.isArray(snapshot.expenseRecoveries) ? snapshot.expenseRecoveries : [];
       try { const rr = await TinyToesAPI.cachedRecords('expense_recovery', null); state.expenseRecoveries = rr.filter(x => !x.deleted_at && x.data).map(x => ({...x.data,id:x.record_id||x.data.id})); } catch (e) {}
       state.isOnline = snapshot.sync ? snapshot.sync.online === true : !!navigator.onLine;
@@ -3215,7 +3229,7 @@
       const allowed = ROLE_TABS[currentUser && currentUser.role] || [];
       // Admin report sub-dashboards are intentionally hidden from the main menu,
       // but must remain valid destinations from the Reports & Balances hub.
-      const adminReportTabs = ['finance', 'arrears', 'ledger', 'day_end', 'expenses', 'receipts_rep', 'staff_add', 'staff_manage', 'portal_accounts', 'portal_add', 'portal_manage', 'academic_period', 'term_fees', 'term_balances', 'learner_add', 'learner_manage', 'branch_add', 'branch_manage', 'payment_methods', 'payment_balances'];
+      const adminReportTabs = ['management_overview', 'lesson_plans', 'parent_messages', 'transport', 'finance', 'arrears', 'ledger', 'day_end', 'expenses', 'receipts_rep', 'staff_add', 'staff_manage', 'portal_accounts', 'portal_add', 'portal_manage', 'academic_period', 'term_fees', 'term_balances', 'learner_add', 'learner_manage', 'branch_add', 'branch_manage', 'payment_methods', 'payment_balances'];
       const isAllowed = allowed.some(tab => tab.id === tabId) ||
         (currentUser && currentUser.role === 'Admin' && adminReportTabs.includes(tabId));
       if (!isAllowed) return;
