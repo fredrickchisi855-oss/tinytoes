@@ -256,12 +256,15 @@
       expenses: [...(snapshot.expenses || [])],
       lessonPlans: [...(snapshot.lessonPlans || [])],
       parentMessages: [...(snapshot.parentMessages || [])],
-      transport: [...(snapshot.transport || [])]
+      transport: [...(snapshot.transport || [])],
+      feeCredits: [...(snapshot.feeCredits || [])],
+      creditAccounts: [...(snapshot.creditAccounts || [])]
     };
     const targets = {
       learner: 'learners', receipt: 'receipts', attendance: 'attendance',
       care_log: 'careLogs', notice: 'notices', expense: 'expenses',
-      lesson_plan: 'lessonPlans', parent_message: 'parentMessages', transport: 'transport'
+      lesson_plan: 'lessonPlans', parent_message: 'parentMessages', transport: 'transport',
+      fee_credit: 'feeCredits', credit_account: 'creditAccounts'
     };
     // If IndexedDB is temporarily unavailable, keep the cached snapshot readable.
     // The operation queue is left untouched and will be retried when storage recovers.
