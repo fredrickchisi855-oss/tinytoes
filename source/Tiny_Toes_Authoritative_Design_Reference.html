@@ -1939,6 +1939,8 @@
     state.lessonPlans = Array.isArray(state.lessonPlans) ? state.lessonPlans : [];
     state.parentMessages = Array.isArray(state.parentMessages) ? state.parentMessages : [];
     state.transport = Array.isArray(state.transport) ? state.transport : [];
+    state.feeCredits = Array.isArray(state.feeCredits) ? state.feeCredits : [];
+    state.creditAccounts = Array.isArray(state.creditAccounts) ? state.creditAccounts : [];
     state.academicPeriod = state.academicPeriod || { year: 2026, term: 3 };
     CURRENT_ACADEMIC_YEAR = Math.max(2026, Number(state.academicPeriod.year) || 2026);
     CURRENT_ACADEMIC_TERM = Math.min(3, Math.max(1, Number(state.academicPeriod.term) || 3));
