@@ -253,7 +253,10 @@
       attendance: [...(snapshot.attendance || [])],
       careLogs: [...(snapshot.careLogs || [])],
       notices: [...(snapshot.notices || [])],
-      expenses: [...(snapshot.expenses || [])]
+      expenses: [...(snapshot.expenses || [])],
+      lessonPlans: [...(snapshot.lessonPlans || [])],
+      parentMessages: [...(snapshot.parentMessages || [])],
+      transport: [...(snapshot.transport || [])]
     };
     const targets = {
       learner: 'learners', receipt: 'receipts', attendance: 'attendance',
