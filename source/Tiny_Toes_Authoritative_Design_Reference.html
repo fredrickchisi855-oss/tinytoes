@@ -3733,7 +3733,8 @@
     function renderParentMessagesTab(role){
       const isParent=role==='parent',childId=isParent?String(currentUser.learnerId||''):'';
       const available=isParent?(state.learners||[]).filter(l=>String(l.id)===childId):getTeacherLearners();
-      const messages=(state.parentMessages||[]).filter(m=>matchesActiveBranch(m.branchId)&&(!isParent||String(m.learnerId)===childId)).sort((a,b)=>String(a.sentAt||a.date||'').localeCompare(String(b.sentAt||b.date||'')));
+      const availableIds=new Set(available.map(l=>String(l.id)));
+      const messages=(state.parentMessages||[]).filter(m=>matchesActiveBranch(m.branchId)&&(isParent?String(m.learnerId)===childId:availableIds.has(String(m.learnerId)))).sort((a,b)=>String(a.sentAt||a.date||'').localeCompare(String(b.sentAt||b.date||'')));
       const back=isParent?featureBackButton('child','Parent Portal'):role==='admin'?featureBackButton('management_overview','Management Overview'):featureBackButton('attendance','Teacher Dashboard');
       const select=isParent?'<input type="hidden" id="messageLearner" value="'+esc(childId)+'">':'<div><label class="label">Learner</label><select class="select" id="messageLearner" required>'+available.map(l=>'<option value="'+esc(l.id)+'">'+esc(l.name)+' • '+esc(l.group||'')+'</option>').join('')+'</select></div>';
       return back+'<div class="card stack-3"><h2 class="section-title">'+(isParent?'Message the School':'Parent–Teacher Messaging')+'</h2><p style="font-size:12px;color:var(--muted);margin:0;">Each conversation is linked to one learner and is visible only to that learner’s parent account and authorised school staff.</p><form class="stack-2" onsubmit="sendParentMessage(event,\''+role+'\')">'+select+'<div><label class="label">Message</label><textarea class="textarea" id="messageBody" rows="3" maxlength="1500" required placeholder="Write your message..."></textarea></div><button class="btn btn-plum w-full" type="submit">Send Message</button></form></div><div class="card stack-2"><h2 class="section-title">Conversation</h2>'+(messages.map(m=>'<div class="sub-card stack-2"><div class="flex-between"><strong>'+esc(m.senderName||m.senderRole||'School')+'</strong><span style="font-size:10px;color:var(--muted);">'+esc(m.sentAt||m.date||'')+'</span></div><div style="font-size:12px;white-space:pre-wrap;">'+esc(m.body||'')+'</div></div>').join('')||'<p style="font-size:12px;color:var(--muted);">No messages yet.</p>')+'</div>';
@@ -3742,7 +3743,7 @@
       e.preventDefault();const learnerId=document.getElementById('messageLearner').value,learner=(state.learners||[]).find(l=>String(l.id)===String(learnerId));
       if(!learner){showToast('The linked learner could not be found');return;}
       const body=document.getElementById('messageBody').value.trim();if(!body){showToast('Enter a message first');return;}
-      const rec={id:'msg-'+(crypto.randomUUID?crypto.randomUUID():Date.now()),branchId:learner.branchId,learnerId:learner.id,body,senderName:currentUser.name,senderRole:role==='parent'?'parent':'teacher',sentAt:new Date().toISOString()};
+      const rec={id:'msg-'+(crypto.randomUUID?crypto.randomUUID():Date.now()),branchId:learner.branchId,learnerId:learner.id,body,senderName:currentUser.name,senderRole:role==='parent'?'parent':role==='admin'?'administrator':'teacher',sentAt:new Date().toISOString()};
       try{const sync=await queueWorkspaceRecord('parent_message',rec);state.parentMessages.push(rec);persistAll('Sent a private parent message');showToast(sync.synced?'Message sent':'Message saved; waiting to sync');e.target.reset();renderCurrentRoleView();}catch(err){showToast('Message was not sent: '+(err.message||''));}
     }
     function renderTransportTab(role){
