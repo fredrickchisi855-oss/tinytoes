@@ -257,7 +257,8 @@
     };
     const targets = {
       learner: 'learners', receipt: 'receipts', attendance: 'attendance',
-      care_log: 'careLogs', notice: 'notices', expense: 'expenses'
+      care_log: 'careLogs', notice: 'notices', expense: 'expenses',
+      lesson_plan: 'lessonPlans', parent_message: 'parentMessages', transport: 'transport'
     };
     // If IndexedDB is temporarily unavailable, keep the cached snapshot readable.
     // The operation queue is left untouched and will be retried when storage recovers.
@@ -615,7 +616,8 @@
         branches: branchList, learners: learnerList,
         receipts: byType('receipt'), attendance: byType('attendance'),
         careLogs: byType('care_log'), notices: byType('notice'),
-        expenses: byType('expense'), sync
+        expenses: byType('expense'), lessonPlans: byType('lesson_plan'),
+        parentMessages: byType('parent_message'), transport: byType('transport'), sync
       };
       const mergedSnapshot = await mergePendingWorkspace(snapshot);
       try { await cacheWorkspace(user, mergedSnapshot); }
