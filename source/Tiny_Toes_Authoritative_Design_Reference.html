@@ -3699,6 +3699,63 @@
         </div>`;
     }
 
+
+    function featureBackButton(target,label){
+      return '<div style="margin-bottom:10px;"><button type="button" class="btn btn-xs btn-soft" onclick="switchRoleTab(\''+target+'\')">← Back to '+label+'</button></div>';
+    }
+    function renderManagementOverview(){
+      const learners=(state.learners||[]).filter(l=>matchesActiveBranch(l.branchId)&&l.active!==false);
+      const staff=(state.users||[]).filter(u=>u.active!==false&&u.role!=='Parent');
+      const receipts=(state.receipts||[]).filter(r=>matchesActiveBranch(r.branchId)&&r.status!=='Voided');
+      const expenses=(state.expenses||[]).filter(e=>matchesActiveBranch(e.branchId));
+      const income=receipts.reduce((n,r)=>n+Math.max(0,Number(r.totalCents||0)),0);
+      const spend=expenses.reduce((n,e)=>n+Math.max(0,Number(e.amountCents||0)),0);
+      const card=(id,icon,title,desc)=>'<button type="button" class="sub-card stack-2" style="text-align:left;cursor:pointer;min-height:105px;" onclick="switchRoleTab(\''+id+'\')"><div class="flex-between"><span style="font-size:22px;">'+icon+'</span><strong style="color:var(--plum);">Open →</strong></div><strong>'+title+'</strong><span style="font-size:11px;color:var(--muted);">'+desc+'</span></button>';
+      return '<div class="card stack-3"><h2 class="section-title">Management Overview</h2><p style="margin:0;color:var(--muted);font-size:12px;">School activity and management tools for '+esc(getBranchLabel(activeBranchId))+'.</p><div class="grid-2"><div class="kpi-tile"><div class="kpi-label">Active Learners</div><div class="kpi-val">'+learners.length+'</div></div><div class="kpi-tile"><div class="kpi-label">Staff Accounts</div><div class="kpi-val">'+staff.length+'</div></div><div class="kpi-tile"><div class="kpi-label">Recorded Income</div><div class="kpi-val">'+centsToUSD(income)+'</div><div class="kpi-sub">'+receipts.length+' receipts</div></div><div class="kpi-tile"><div class="kpi-label">Recorded Expenses</div><div class="kpi-val">'+centsToUSD(spend)+'</div><div class="kpi-sub">'+expenses.length+' entries</div></div></div></div><div class="card stack-3"><h2 class="section-title">Management Tools</h2><div class="grid-2">'+card('lesson_plans','📚','Lesson Planner','Plan class activities and learning objectives.')+card('parent_messages','💬','Parent–Teacher Messages','Private conversations linked to each learner.')+card('expenses','💸','Expense Management','Open the existing expense register and recovery workflow.')+card('transport','🚌','Transport Management','Maintain routes and learner transport assignments.')+'</div></div>';
+    }
+    function renderLessonPlannerTab(role){
+      const isAdmin=role==='admin',learners=isAdmin?(state.learners||[]).filter(l=>matchesActiveBranch(l.branchId)):getTeacherLearners();
+      const rows=(state.lessonPlans||[]).filter(p=>matchesActiveBranch(p.branchId)).sort((a,b)=>String(b.date||'').localeCompare(String(a.date||'')));
+      const back=isAdmin?featureBackButton('management_overview','Management Overview'):featureBackButton('attendance','Teacher Dashboard');
+      const classes=Array.from(new Set(learners.map(l=>l.group||'Class')));
+      return back+'<div class="card stack-3"><h2 class="section-title">Lesson Planner</h2><p style="font-size:12px;color:var(--muted);margin:0;">Create and review class plans. Plans are saved to the sync queue when offline.</p><form class="stack-2" onsubmit="saveLessonPlan(event)"><div class="grid-2"><div><label class="label">Lesson date</label><input class="input" id="lessonDate" type="date" required value="'+getTodayISO()+'"></div><div><label class="label">Class</label><select class="select" id="lessonClass" required>'+classes.map(g=>'<option value="'+esc(g)+'">'+esc(g)+'</option>').join('')+'</select></div></div><div><label class="label">Lesson / Activity Title</label><input class="input" id="lessonTitle" required maxlength="120" placeholder="e.g. Counting and number recognition"></div><div><label class="label">Learning Objectives</label><textarea class="textarea" id="lessonObjectives" rows="2" required placeholder="What should learners understand or practise?"></textarea></div><div><label class="label">Materials & Activities</label><textarea class="textarea" id="lessonMaterials" rows="2" placeholder="Materials, steps and activities"></textarea></div><button class="btn btn-plum w-full" type="submit">Save Lesson Plan</button></form></div><div class="card stack-2"><h2 class="section-title">Saved Lesson Plans</h2>'+(rows.map(p=>'<div class="sub-card stack-2"><div class="flex-between"><strong>'+esc(p.title||'Lesson')+'</strong><span class="badge badge-sky">'+esc(p.date||'')+'</span></div><div style="font-size:11px;color:var(--muted);">'+esc(p.className||'')+' • '+esc(p.teacherName||'')+'</div><div style="font-size:12px;">'+esc(p.objectives||'')+'</div><div style="font-size:11px;color:var(--muted);">'+esc(p.materials||'')+'</div></div>').join('')||'<p style="font-size:12px;color:var(--muted);">No lesson plans saved yet.</p>')+'</div>';
+    }
+    async function saveLessonPlan(e){
+      e.preventDefault();
+      const branchId=currentUser.branchId&&currentUser.branchId!=='all'?currentUser.branchId:(activeBranchId==='all'?(branches[0]&&branches[0].id):activeBranchId);
+      const rec={id:'lp-'+(crypto.randomUUID?crypto.randomUUID():Date.now()),branchId,date:document.getElementById('lessonDate').value,className:document.getElementById('lessonClass').value,title:document.getElementById('lessonTitle').value.trim(),objectives:document.getElementById('lessonObjectives').value.trim(),materials:document.getElementById('lessonMaterials').value.trim(),teacherName:currentUser.name};
+      if(!branchId||!rec.title||!rec.objectives){showToast('Complete the lesson details first');return;}
+      try{const sync=await queueWorkspaceRecord('lesson_plan',rec);state.lessonPlans.unshift(rec);persistAll('Saved lesson plan: '+rec.title);showToast(sync.synced?'Lesson plan synced':'Lesson plan saved; waiting to sync');e.target.reset();renderCurrentRoleView();}catch(err){showToast('Lesson plan was not saved: '+(err.message||''));}
+    }
+    function renderParentMessagesTab(role){
+      const isParent=role==='parent',childId=isParent?String(currentUser.learnerId||''):'';
+      const available=isParent?(state.learners||[]).filter(l=>String(l.id)===childId):getTeacherLearners();
+      const messages=(state.parentMessages||[]).filter(m=>matchesActiveBranch(m.branchId)&&(!isParent||String(m.learnerId)===childId)).sort((a,b)=>String(a.sentAt||a.date||'').localeCompare(String(b.sentAt||b.date||'')));
+      const back=isParent?featureBackButton('child','Parent Portal'):role==='admin'?featureBackButton('management_overview','Management Overview'):featureBackButton('attendance','Teacher Dashboard');
+      const select=isParent?'<input type="hidden" id="messageLearner" value="'+esc(childId)+'">':'<div><label class="label">Learner</label><select class="select" id="messageLearner" required>'+available.map(l=>'<option value="'+esc(l.id)+'">'+esc(l.name)+' • '+esc(l.group||'')+'</option>').join('')+'</select></div>';
+      return back+'<div class="card stack-3"><h2 class="section-title">'+(isParent?'Message the School':'Parent–Teacher Messaging')+'</h2><p style="font-size:12px;color:var(--muted);margin:0;">Each conversation is linked to one learner and is visible only to that learner’s parent account and authorised school staff.</p><form class="stack-2" onsubmit="sendParentMessage(event,\''+role+'\')">'+select+'<div><label class="label">Message</label><textarea class="textarea" id="messageBody" rows="3" maxlength="1500" required placeholder="Write your message..."></textarea></div><button class="btn btn-plum w-full" type="submit">Send Message</button></form></div><div class="card stack-2"><h2 class="section-title">Conversation</h2>'+(messages.map(m=>'<div class="sub-card stack-2"><div class="flex-between"><strong>'+esc(m.senderName||m.senderRole||'School')+'</strong><span style="font-size:10px;color:var(--muted);">'+esc(m.sentAt||m.date||'')+'</span></div><div style="font-size:12px;white-space:pre-wrap;">'+esc(m.body||'')+'</div></div>').join('')||'<p style="font-size:12px;color:var(--muted);">No messages yet.</p>')+'</div>';
+    }
+    async function sendParentMessage(e,role){
+      e.preventDefault();const learnerId=document.getElementById('messageLearner').value,learner=(state.learners||[]).find(l=>String(l.id)===String(learnerId));
+      if(!learner){showToast('The linked learner could not be found');return;}
+      const body=document.getElementById('messageBody').value.trim();if(!body){showToast('Enter a message first');return;}
+      const rec={id:'msg-'+(crypto.randomUUID?crypto.randomUUID():Date.now()),branchId:learner.branchId,learnerId:learner.id,body,senderName:currentUser.name,senderRole:role==='parent'?'parent':'teacher',sentAt:new Date().toISOString()};
+      try{const sync=await queueWorkspaceRecord('parent_message',rec);state.parentMessages.push(rec);persistAll('Sent a private parent message');showToast(sync.synced?'Message sent':'Message saved; waiting to sync');e.target.reset();renderCurrentRoleView();}catch(err){showToast('Message was not sent: '+(err.message||''));}
+    }
+    function renderTransportTab(role){
+      const isParent=role==='parent',isAdmin=role==='admin';
+      const learners=isParent?(state.learners||[]).filter(l=>String(l.id)===String(currentUser.learnerId||'')):(state.learners||[]).filter(l=>matchesActiveBranch(l.branchId));
+      const rows=(state.transport||[]).filter(t=>matchesActiveBranch(t.branchId)&&(!isParent||String(t.learnerId)===String(currentUser.learnerId||'')));
+      const back=isParent?featureBackButton('child','Parent Portal'):isAdmin?featureBackButton('management_overview','Management Overview'):featureBackButton('finance','Finance Dashboard');
+      const form=isParent?'':'<div class="card stack-3"><h2 class="section-title">Add Transport Assignment</h2><form class="stack-2" onsubmit="saveTransportRecord(event)"><div><label class="label">Learner</label><select class="select" id="transportLearner" required>'+learners.map(l=>'<option value="'+esc(l.id)+'">'+esc(l.name)+' • '+esc(l.group||'')+'</option>').join('')+'</select></div><div><label class="label">Route / Service Name</label><input class="input" id="transportRoute" required placeholder="e.g. Avondale North Route"></div><div class="grid-2"><div><label class="label">Vehicle</label><input class="input" id="transportVehicle" placeholder="Vehicle / registration"></div><div><label class="label">Driver</label><input class="input" id="transportDriver" placeholder="Driver name"></div></div><div class="grid-2"><div><label class="label">Driver Phone</label><input class="input" id="transportPhone" type="tel" placeholder="Contact number"></div><div><label class="label">Monthly Fee (USD)</label><input class="input" id="transportFee" type="number" min="0" step="0.01" placeholder="0.00"></div></div><button class="btn btn-plum w-full" type="submit">Save Transport Assignment</button></form></div>';
+      return back+'<div class="card stack-2"><h2 class="section-title">Transport Management</h2><p style="font-size:12px;color:var(--muted);margin:0;">Learner-linked transport details. Parent accounts only receive the assignment attached to their own learner.</p></div>'+form+'<div class="card stack-2"><h2 class="section-title">'+(isParent?'My Child Transport':'Transport Assignments')+'</h2>'+(rows.map(t=>'<div class="sub-card stack-2"><strong>'+esc(t.routeName||'Transport Route')+'</strong><div style="font-size:12px;">'+esc((learners.find(l=>String(l.id)===String(t.learnerId))||{}).name||'Learner')+'</div><div style="font-size:11px;color:var(--muted);">'+esc(t.vehicle||'Vehicle not set')+' • '+esc(t.driver||'Driver not set')+'</div><div style="font-size:11px;color:var(--muted);">'+esc(t.driverPhone||'')+' • '+centsToUSD(Math.round(Number(t.monthlyFee||0)*100))+'/month</div></div>').join('')||'<p style="font-size:12px;color:var(--muted);">No transport assignments recorded.</p>')+'</div>';
+    }
+    async function saveTransportRecord(e){
+      e.preventDefault();const learner=(state.learners||[]).find(l=>String(l.id)===String(document.getElementById('transportLearner').value));if(!learner){showToast('Select a learner');return;}
+      const rec={id:'tr-'+(crypto.randomUUID?crypto.randomUUID():Date.now()),branchId:learner.branchId,learnerId:learner.id,routeName:document.getElementById('transportRoute').value.trim(),vehicle:document.getElementById('transportVehicle').value.trim(),driver:document.getElementById('transportDriver').value.trim(),driverPhone:document.getElementById('transportPhone').value.trim(),monthlyFee:Math.max(0,Number(document.getElementById('transportFee').value)||0),createdAt:new Date().toISOString()};
+      try{const sync=await queueWorkspaceRecord('transport',rec);state.transport.unshift(rec);persistAll('Saved transport assignment for '+learner.name);showToast(sync.synced?'Transport assignment synced':'Transport assignment saved; waiting to sync');e.target.reset();renderCurrentRoleView();}catch(err){showToast('Transport assignment was not saved: '+(err.message||''));}
+    }
+
     function renderAdminTab(tab) {
       const today = getTodayISO();
       const voidReqs = state.receipts.filter(r => r.status === 'Void Requested' && matchesActiveBranch(r.branchId));
@@ -3706,6 +3763,10 @@
 
       const reportsBack = '<div class="flex-between" style="margin-bottom:10px;"><button type="button" class="btn btn-xs btn-soft" onclick="switchRoleTab(\'overview\')">← Back to Reports &amp; Balances</button></div>';
       if (['virtual_balances', 'payment_methods', 'payment_balances'].includes(tab)) return renderVirtualPaymentBalancesTab(tab);
+      if (tab === 'management_overview') return renderManagementOverview();
+      if (tab === 'lesson_plans') return renderLessonPlannerTab('admin');
+      if (tab === 'parent_messages') return renderParentMessagesTab('admin');
+      if (tab === 'transport') return renderTransportTab('admin');
       if (tab === 'day_end') return reportsBack + renderDayEndReportTab();
       if (tab === 'finance') return reportsBack + renderAccountantTab('finance');
       if (tab === 'arrears') return reportsBack + renderAccountantTab('arrears');
@@ -4609,6 +4670,8 @@
     function renderTeacherTab(tab) {
       const today = getTodayISO();
       const learners = getTeacherLearners();
+      if (tab === 'lesson_plans') return renderLessonPlannerTab('teacher');
+      if (tab === 'parent_messages') return renderParentMessagesTab('teacher');
 
       if (tab === 'attendance') {
         const present = learners.filter(l => {
@@ -5510,6 +5573,7 @@
       const rep = getIncomeExpenditureReport(activeBranchId, adminPeriodMode);
       const fin = getSchoolFinancials(activeBranchId);
       const scopedExp = state.expenses.filter(e => matchesActiveBranch(e.branchId) && isDateInPeriod(e.date, adminPeriodMode));
+      if (tab === 'transport') return renderTransportTab('accountant');
 
       if (tab === 'finance') {
         return `
@@ -5757,6 +5821,8 @@
     // =========================================================================
     function renderParentTab(tab) {
       const linkedLearnerId = String(currentUser.learnerId || '');
+      if (tab === 'parent_messages') return renderParentMessagesTab('parent');
+      if (tab === 'transport') return renderTransportTab('parent');
       const parentLearners = state.learners.filter(l => l.active !== false && linkedLearnerId && String(l.id) === linkedLearnerId);
       const child = parentLearners[0] || null;
       if (!child) return '<div class="card stack-2"><strong style="color:var(--plum);">No learner linked to this account</strong><p style="margin:0;color:var(--muted);">Please contact the school administrator to link your parent account to your child.</p></div>';
