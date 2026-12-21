@@ -620,7 +620,8 @@
         receipts: byType('receipt'), attendance: byType('attendance'),
         careLogs: byType('care_log'), notices: byType('notice'),
         expenses: byType('expense'), lessonPlans: byType('lesson_plan'),
-        parentMessages: byType('parent_message'), transport: byType('transport'), sync
+        parentMessages: byType('parent_message'), transport: byType('transport'),
+        feeCredits: byType('fee_credit'), creditAccounts: byType('credit_account'), sync
       };
       const mergedSnapshot = await mergePendingWorkspace(snapshot);
       try { await cacheWorkspace(user, mergedSnapshot); }
