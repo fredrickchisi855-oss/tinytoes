@@ -1946,6 +1946,9 @@
     CURRENT_ACADEMIC_TERM = Math.min(3, Math.max(1, Number(state.academicPeriod.term) || 3));
     CURRENT_TERM_KEY = CURRENT_ACADEMIC_YEAR + '-T' + CURRENT_ACADEMIC_TERM;
     let currentUser = null;
+    let realtimeSocket = null;
+    let realtimeReconnectTimer = null;
+    let realtimeRetryDelay = 2000;
     let receiptVoidSettings = { auto_limit_minor: null, unlimited: true, available: false };
     let voidPollTimer = null;
     let voidPollRunning = false;
@@ -3112,6 +3115,7 @@
       updateNotificationBadges();
       startVoidRequestPolling();
       startAdminReceiptPolling();
+      startRealtimeSync();
       showToast(`Signed in: ${user.name}`);
     }
 
@@ -3134,6 +3138,7 @@
       adminReceiptPollRunning = false;
       knownVoidStatuses = new Map();
       if (window.TinyToesAPI) TinyToesAPI.clearLastAccount();
+      stopRealtimeSync();
       currentUser = null;
       activeBranchId = 'all';
       currentTab = '';
@@ -6372,6 +6377,7 @@ async function saveFeeCredit(e) {
     let reconnectSyncRunning = false;
     async function syncWhenConnectionReturns(silent = false) {
       if (!navigator.onLine || reconnectSyncRunning || !window.TinyToesAPI) return;
+      startRealtimeSync();
       reconnectSyncRunning = true;
       try {
         const pushed = await TinyToesAPI.flushQueue();
@@ -6387,6 +6393,11 @@ async function saveFeeCredit(e) {
           state.careLogs = Array.isArray(snapshot.careLogs) ? snapshot.careLogs : state.careLogs;
           state.notices = Array.isArray(snapshot.notices) ? snapshot.notices : state.notices;
           state.expenses = Array.isArray(snapshot.expenses) ? snapshot.expenses : state.expenses;
+          state.lessonPlans = Array.isArray(snapshot.lessonPlans) ? snapshot.lessonPlans : state.lessonPlans;
+          state.parentMessages = Array.isArray(snapshot.parentMessages) ? snapshot.parentMessages : state.parentMessages;
+          state.transport = Array.isArray(snapshot.transport) ? snapshot.transport : state.transport;
+          state.feeCredits = Array.isArray(snapshot.feeCredits) ? snapshot.feeCredits : state.feeCredits;
+          state.creditAccounts = Array.isArray(snapshot.creditAccounts) ? snapshot.creditAccounts : state.creditAccounts;
           try { state.voidRequests = await TinyToesAPI.voidRequests(); } catch (voidError) { /* Keep existing request cache until the next refresh. */ }
           state.isOnline = snapshot.sync ? snapshot.sync.online === true : true;
           renderHeaderBranchSwitcher();
@@ -6403,8 +6414,63 @@ async function saveFeeCredit(e) {
         if (!silent) showToast(message.slice(0, 180));
       } finally { reconnectSyncRunning = false; }
     }
-    window.addEventListener('online', () => syncWhenConnectionReturns(false));
-    window.addEventListener('offline', updateSyncAndStorageUI);
+    function stopRealtimeSync() {
+      if (realtimeReconnectTimer) { clearTimeout(realtimeReconnectTimer); realtimeReconnectTimer = null; }
+      const socket = realtimeSocket;
+      realtimeSocket = null;
+      if (socket && socket.readyState < WebSocket.CLOSING) {
+        try { socket.close(1000, 'Signed out or offline'); } catch (error) {}
+      }
+    }
+
+    function scheduleRealtimeReconnect() {
+      if (!currentUser || !navigator.onLine || realtimeReconnectTimer) return;
+      realtimeReconnectTimer = window.setTimeout(() => {
+        realtimeReconnectTimer = null;
+        startRealtimeSync();
+      }, realtimeRetryDelay);
+      realtimeRetryDelay = Math.min(20000, Math.round(realtimeRetryDelay * 1.7));
+    }
+
+    function startRealtimeSync() {
+      if (!currentUser || !navigator.onLine || !window.TinyToesAPI || !('WebSocket' in window)) return;
+      if (realtimeSocket && realtimeSocket.readyState < WebSocket.CLOSING) return;
+      if (realtimeReconnectTimer) { clearTimeout(realtimeReconnectTimer); realtimeReconnectTimer = null; }
+      try {
+        const wsUrl = TinyToesAPI.API_BASE.replace(/^https:/, 'wss:').replace(/^http:/, 'ws:') + '/api/realtime';
+        const socket = new WebSocket(wsUrl);
+        realtimeSocket = socket;
+        socket.onopen = () => {
+          realtimeRetryDelay = 2000;
+          updateSyncAndStorageUI();
+        };
+        socket.onmessage = event => {
+          if (!currentUser || !navigator.onLine) return;
+          try {
+            const message = JSON.parse(event.data || '{}');
+            if (message.type === 'refresh') syncWhenConnectionReturns(true);
+          } catch (error) {}
+        };
+        socket.onclose = () => {
+          if (realtimeSocket === socket) realtimeSocket = null;
+          scheduleRealtimeReconnect();
+          updateSyncAndStorageUI();
+        };
+        socket.onerror = () => { try { socket.close(); } catch (error) {} };
+      } catch (error) {
+        realtimeSocket = null;
+        scheduleRealtimeReconnect();
+      }
+    }
+
+    window.addEventListener('online', () => {
+      startRealtimeSync();
+      syncWhenConnectionReturns(false);
+    });
+    window.addEventListener('offline', () => {
+      stopRealtimeSync();
+      updateSyncAndStorageUI();
+    });
 
     // Keep online devices reasonably fresh without requiring a restart or manual refresh.
     // One shared sync lock prevents overlapping pulls and duplicate queue uploads.
@@ -6412,12 +6478,12 @@ async function saveFeeCredit(e) {
     function startPeriodicSync() {
       if (periodicSyncTimer) return;
       periodicSyncTimer = window.setInterval(() => {
-        if (document.visibilityState === 'visible' && navigator.onLine && currentUser) {
+        if (document.visibilityState === 'visible' && navigator.onLine && currentUser && (!realtimeSocket || realtimeSocket.readyState !== WebSocket.OPEN)) {
           syncWhenConnectionReturns(true);
         } else {
           updateSyncAndStorageUI();
         }
-      }, 45000);
+      }, 15000);
     }
     document.addEventListener('visibilitychange', () => {
       if (document.visibilityState === 'visible') {
