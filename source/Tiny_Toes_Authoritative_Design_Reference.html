@@ -3560,6 +3560,10 @@
       try {
         const saved = await saveReceptionistLearner(learner);
         state.learners.push(learner);
+        const receptionAlert = { id: 'ralt-learner-' + learner.id, kind: 'enquiry', branchId, title: 'New learner registered at reception', message: currentUser.name + ' registered ' + name + '.', createdAt: new Date().toISOString(), read: false };
+        await TinyToesAPI.enqueue('reception_alert', receptionAlert.id, 'upsert', branchId, receptionAlert);
+        if (navigator.onLine) await TinyToesAPI.flushQueue();
+        state.receptionAlerts.push(receptionAlert);
         persistAll('Receptionist registered learner ' + name, {
           branchId, type: 'admin_post', title: 'New Learner Registered: ' + name,
           message: currentUser.name + ' registered ' + name + ' at ' + (getBranchById(branchId).shortCode || getBranchById(branchId).name) + '.',
