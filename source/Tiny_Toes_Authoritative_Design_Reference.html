@@ -6485,12 +6485,25 @@ async function saveFeeCredit(e) {
         }
       }, 15000);
     }
+    // Resume like reopening the app: reconnect, safely flush queued work, then refresh the authorised workspace without a disruptive full-page reload.
+    let lastResumeRefreshAt = 0;
+    function refreshWorkspaceOnResume(source) {
+      if (!currentUser || !navigator.onLine || document.visibilityState === 'hidden') return;
+      const now = Date.now();
+      if (now - lastResumeRefreshAt < 2500) return;
+      lastResumeRefreshAt = now;
+      startRealtimeSync();
+      syncWhenConnectionReturns(true);
+    }
     document.addEventListener('visibilitychange', () => {
       if (document.visibilityState === 'visible') {
         updateSyncAndStorageUI();
-        if (navigator.onLine && currentUser) syncWhenConnectionReturns(true);
+        refreshWorkspaceOnResume('visibility');
       }
     });
+    window.addEventListener('pageshow', () => refreshWorkspaceOnResume('pageshow'));
+    window.addEventListener('focus', () => refreshWorkspaceOnResume('focus'));
+    window.addEventListener('resume', () => refreshWorkspaceOnResume('resume'));
 
     window.addEventListener('DOMContentLoaded', function () {
       restoreAccountSession();
