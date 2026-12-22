@@ -4857,12 +4857,13 @@ async function saveFeeCredit(e) {
                       <div style="font-weight:800;font-size:13.5px;">${esc(l.name)}</div>
                       <div style="font-size:11.5px;color:var(--muted);">${esc(l.group)} • ${esc(l.guardian)}</div>
                     </div>
-                    <span class="badge ${bCls}">${esc(att.status)}${att.timeIn ? ' ' + att.timeIn : ''}</span>
+                    <span class="badge ${bCls}">${esc(att.status)}${att.timeIn ? ' · In '+att.timeIn : ''}${att.timeOut ? ' · Out '+att.timeOut : ''}</span>
                   </div>
-                  <div class="grid-3">
+                  <div class="grid-2">
                     <button type="button" onclick="setLearnerAttendance('${l.id}','Present')" class="btn btn-xs ${att.status === 'Present' ? 'btn-emerald' : 'btn-soft'}">Present</button>
                     <button type="button" onclick="setLearnerAttendance('${l.id}','Late')" class="btn btn-xs ${att.status === 'Late' ? 'btn-amber-soft' : 'btn-soft'}">Late</button>
                     <button type="button" onclick="setLearnerAttendance('${l.id}','Absent')" class="btn btn-xs ${att.status === 'Absent' ? 'btn-crimson' : 'btn-soft'}">Absent</button>
+                    <button type="button" onclick="setLearnerTimeOut('${l.id}')" class="btn btn-xs ${att.timeOut ? 'btn-emerald' : 'btn-soft'}" ${att.timeOut ? 'disabled' : ''}>Check Out</button>
                   </div>
                 </div>
               `;
@@ -5005,6 +5006,17 @@ async function saveFeeCredit(e) {
         showToast('Attendance was not saved: ' + (error.message || ''));
         renderCurrentRoleView();
       }
+    }
+
+    async function setLearnerTimeOut(learnerId) {
+      const today=getTodayISO(), lrn=state.learners.find(l=>l.id===learnerId);
+      if(!lrn) return showToast('Learner record is unavailable');
+      const rec=state.attendance.find(a=>a.date===today&&a.learnerId===learnerId);
+      if(!rec||!['Present','Late'].includes(rec.status)) return showToast('Mark the learner Present or Late before checking out.');
+      if(rec.timeOut) return showToast('A check-out time is already recorded for today.');
+      const previous=rec.timeOut; rec.timeOut=new Date().toTimeString().slice(0,5);
+      try { const sync=await queueWorkspaceRecord('attendance',{...rec,status:String(rec.status).toLowerCase()}); persistAll('Checked out '+lrn.name+' at '+rec.timeOut); showToast(sync.synced?'Check-out saved to the server':'Check-out saved; waiting to sync'); renderCurrentRoleView(); }
+      catch(error) { rec.timeOut=previous; showToast('Check-out was not saved: '+(error.message||'')); renderCurrentRoleView(); }
     }
 
     async function markAllTeacherPresent() {
