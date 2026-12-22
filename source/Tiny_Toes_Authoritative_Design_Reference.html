@@ -1941,6 +1941,8 @@
     state.transport = Array.isArray(state.transport) ? state.transport : [];
     state.feeCredits = Array.isArray(state.feeCredits) ? state.feeCredits : [];
     state.creditAccounts = Array.isArray(state.creditAccounts) ? state.creditAccounts : [];
+    state.receptionRecords = Array.isArray(state.receptionRecords) ? state.receptionRecords : [];
+    state.receptionAlerts = Array.isArray(state.receptionAlerts) ? state.receptionAlerts : [];
     state.academicPeriod = state.academicPeriod || { year: 2026, term: 3 };
     CURRENT_ACADEMIC_YEAR = Math.max(2026, Number(state.academicPeriod.year) || 2026);
     CURRENT_ACADEMIC_TERM = Math.min(3, Math.max(1, Number(state.academicPeriod.term) || 3));
@@ -2808,6 +2810,7 @@
         { id: 'credits', label: 'Credits & Pay Later', icon: '💳' },
         { id: 'virtual_balances', label: 'Payment Balances', icon: '💳' },
         { id: 'alerts', label: 'Alerts', icon: '🔔' },
+        { id: 'reception_activity', label: 'Reception Activity', icon: '🛎️' },
         { id: 'void_settings', label: 'Void Rules', icon: '⚙️' },
         { id: 'branches', label: 'Branches', icon: '🏫' },
         { id: 'learners', label: 'Learners', icon: '🧒' },
@@ -2823,7 +2826,15 @@
         { id: 'roster', label: 'My Class', icon: '🧒' }
       ],
       Receptionist: [
-        { id: 'register', label: 'Register Learner', icon: '🧒' }
+        { id: 'reception_home', label: 'Reception Dashboard', icon: '🏫' },
+        { id: 'register', label: 'Register Learner', icon: '🧒' },
+        { id: 'visitors', label: 'Visitor Register', icon: '🪪' },
+        { id: 'enquiries', label: 'Admissions & Enquiries', icon: '📝' },
+        { id: 'appointments', label: 'Appointments', icon: '📅' },
+        { id: 'call_log', label: 'Messages & Call Logs', icon: '☎️' },
+        { id: 'collection_desk', label: 'Arrival & Collection Desk', icon: '🚸' },
+        { id: 'reception_notices', label: 'Announcements', icon: '📢' },
+        { id: 'reception_report', label: 'Daily Reception Report', icon: '📊' }
       ],
       Cashier: [
         { id: 'issue', label: 'New Receipt', icon: '🧾' },
@@ -3241,7 +3252,7 @@
       const allowed = ROLE_TABS[currentUser && currentUser.role] || [];
       // Admin report sub-dashboards are intentionally hidden from the main menu,
       // but must remain valid destinations from the Reports & Balances hub.
-      const adminReportTabs = ['management_overview', 'lesson_plans', 'parent_messages', 'transport', 'finance', 'arrears', 'ledger', 'day_end', 'expenses', 'receipts_rep', 'staff_add', 'staff_manage', 'portal_accounts', 'portal_add', 'portal_manage', 'academic_period', 'term_fees', 'term_balances', 'learner_add', 'learner_manage', 'branch_add', 'branch_manage', 'payment_methods', 'payment_balances'];
+      const adminReportTabs = ['management_overview', 'lesson_plans', 'parent_messages', 'transport', 'finance', 'arrears', 'ledger', 'day_end', 'expenses', 'receipts_rep', 'staff_add', 'staff_manage', 'portal_accounts', 'portal_add', 'portal_manage', 'academic_period', 'term_fees', 'term_balances', 'learner_add', 'learner_manage', 'branch_add', 'branch_manage', 'payment_methods', 'payment_balances', 'reception_activity'];
       const isAllowed = allowed.some(tab => tab.id === tabId) ||
         (currentUser && currentUser.role === 'Admin' && adminReportTabs.includes(tabId));
       if (!isAllowed) return;
@@ -3450,45 +3461,53 @@
     }
 
     function renderReceptionistTab(tab) {
-      if (tab !== 'register') return '<div class="card">Choose Register Learner from the menu.</div>';
       const branchId = currentUser && currentUser.branchId;
       const branch = branchId && branchId !== 'all' ? getBranchById(branchId) : null;
-      if (!branch) return '<div class="card stack-2"><h2 class="section-title">Register a Learner</h2><p>Your Receptionist account must be assigned to one branch before you can register learners. Ask an Administrator to update your account.</p></div>';
-      return `
-        <div class="card stack-3">
-          <div class="flex-between">
-            <h2 class="section-title">Register a Learner</h2>
-            <span class="badge badge-plum">Assigned branch only</span>
-          </div>
-          <div class="sub-card"><strong>Branch:</strong> ${esc(branch.name || branch.shortCode || 'Assigned branch')}<div style="font-size:11px;color:var(--muted);">Learner records will be saved to this branch. Receptionists cannot set or change fees.</div></div>
-          <form class="stack-3" onsubmit="receptionistAddLearner(event)">
-            <div>
-              <label class="label" for="recLearnerName">Learner full name</label>
-              <input id="recLearnerName" class="input" type="text" autocomplete="off" required />
-            </div>
-            <div class="grid-2">
-              <div><label class="label" for="recLearnerDob">Date of birth</label><input id="recLearnerDob" class="input" type="date" /></div>
-              <div><label class="label" for="recLearnerClass">Class / group</label><input id="recLearnerClass" class="input" type="text" placeholder="e.g. Reception" /></div>
-            </div>
-            <div>
-              <label class="label" for="recGuardianName">Parent / guardian name</label>
-              <input id="recGuardianName" class="input" type="text" autocomplete="name" />
-            </div>
-            <div>
-              <label class="label" for="recGuardianPhone">Parent / guardian phone</label>
-              <input id="recGuardianPhone" class="input" type="tel" inputmode="tel" autocomplete="tel" />
-            </div>
-            <div>
-              <label class="label" for="recEnrollmentDate">Enrollment date</label>
-              <input id="recEnrollmentDate" class="input" type="date" />
-            </div>
-            <div>
-              <label class="label" for="recLearnerNotes">Notes (optional)</label>
-              <textarea id="recLearnerNotes" class="textarea" rows="2" placeholder="Additional learner information"></textarea>
-            </div>
-            <button type="submit" class="btn btn-plum">Save Learner</button>
-          </form>
-        </div>`;
+      if (!branch) return '<div class="card stack-2"><h2 class="section-title">Reception</h2><p>Your Receptionist account must be assigned to one branch. Ask an Administrator to update your account.</p></div>';
+      const rows = (state.receptionRecords || []).filter(r => r.branchId === branchId && !r.deleted);
+      const today = getTodayISO();
+      const card = (id, icon, title, desc) => '<button type="button" class="sub-card stack-2" style="text-align:left;cursor:pointer;min-height:104px;" onclick="switchRoleTab(\''+id+'\')"><div class="flex-between"><span style="font-size:22px;">'+icon+'</span><span style="color:var(--plum);font-weight:900;">Open →</span></div><strong>'+title+'</strong><span style="font-size:11px;color:var(--muted);">'+desc+'</span></button>';
+      const formField = (id,label,type='text',required=false) => '<div><label class="label" for="'+id+'">'+label+'</label><input class="input" id="'+id+'" type="'+type+'" '+(required?'required':'')+' /></div>';
+      const back = '<button type="button" class="btn btn-xs btn-soft" onclick="switchRoleTab(\'reception_home\')">← Back to Reception Dashboard</button>';
+      if (tab === 'reception_home') return '<div class="card stack-3"><div><h2 class="section-title">Reception Dashboard</h2><p style="color:var(--muted);font-size:12px;">'+esc(branch.name)+' · Front-office operations</p></div><div class="grid-2">'+[['visitors','🪪','Visitor Register','Visitors today'],['enquiries','📝','Admissions & Enquiries','Prospective families'],['appointments','📅','Parent Appointments','Meetings and follow-ups'],['call_log','☎️','Messages & Call Logs','Calls and staff messages'],['collection_desk','🚸','Arrival & Collection','Reception collection notes'],['reception_notices','📢','Announcements','Approved parent notices'],['reception_report','📊','Daily Reception Report','Reception activity summary']].map(x=>card(x[0],x[1],x[2],x[3])).join('')+'</div><div class="sub-card"><strong>Today at reception</strong><div class="grid-2" style="margin-top:8px;"><div><strong>'+rows.filter(r=>r.kind==='visitor'&&r.date===today).length+'</strong><div class="muted">Visitors</div></div><div><strong>'+rows.filter(r=>r.kind==='enquiry'&&r.date===today).length+'</strong><div class="muted">Enquiries</div></div><div><strong>'+rows.filter(r=>r.kind==='appointment'&&r.date===today).length+'</strong><div class="muted">Appointments</div></div><div><strong>'+rows.filter(r=>r.kind==='call'&&r.date===today).length+'</strong><div class="muted">Calls/messages</div></div></div></div></div>';
+      if (tab === 'register') return '<div class="card stack-3"><div class="flex-between"><h2 class="section-title">Register a Learner</h2>'+back+'</div><div class="sub-card"><strong>Branch:</strong> '+esc(branch.name)+'<div class="muted">Receptionists cannot set or change fees.</div></div><form class="stack-3" onsubmit="receptionistAddLearner(event)">'+formField('recLearnerName','Learner full name','text',true)+'<div class="grid-2">'+formField('recLearnerDob','Date of birth','date')+formField('recLearnerClass','Class / group')+'</div>'+formField('recGuardianName','Parent / guardian name')+formField('recGuardianPhone','Parent / guardian phone','tel')+formField('recEnrollmentDate','Enrollment date','date')+'<div><label class="label" for="recLearnerNotes">Notes (optional)</label><textarea id="recLearnerNotes" class="textarea" rows="2"></textarea></div><button class="btn btn-plum" type="submit">Save Learner</button></form></div>';
+      const configs = {
+        visitors:{title:'Visitor Register',kind:'visitor',fields:[['name','Visitor full name','text',true],['phone','Contact number','tel',false],['purpose','Purpose of visit','text',true],['person','Staff member to see','text',false]],admin:true},
+        enquiries:{title:'Admissions & Enquiries',kind:'enquiry',fields:[['name','Parent / guardian name','text',true],['phone','Contact number','tel',true],['learner','Prospective learner name','text',false],['className','Class interested in','text',false],['details','Enquiry details','text',true]],admin:true},
+        appointments:{title:'Parent Appointments',kind:'appointment',fields:[['name','Parent / guardian name','text',true],['phone','Contact number','tel',false],['person','Meeting with','text',true],['date','Appointment date','date',true],['time','Appointment time','time',true],['details','Reason for meeting','text',false]],admin:true},
+        call_log:{title:'Messages & Call Logs',kind:'call',fields:[['name','Caller / parent name','text',true],['phone','Contact number','tel',false],['person','Message for staff member','text',true],['details','Message / call summary','text',true]],admin:true},
+        collection_desk:{title:'Learner Arrival & Collection Desk',kind:'collection',fields:[['learner','Learner full name','text',true],['name','Parent / collector name','text',true],['phone','Contact number','tel',false],['details','Collection note / concern','text',true]],admin:true},
+        reception_notices:{title:'Announcements',kind:'notice',fields:[['name','Notice title','text',true],['details','Notice message (for approval)','text',true]],admin:true}
+      };
+      const cfg=configs[tab];
+      if(cfg){
+        const list=rows.filter(r=>r.kind===cfg.kind).sort((x,y)=>String(y.createdAt||'').localeCompare(String(x.createdAt||'')));
+        return '<div class="card stack-3"><div class="flex-between"><h2 class="section-title">'+cfg.title+'</h2>'+back+'</div><form class="stack-2" onsubmit="saveReceptionRecord(event,\''+cfg.kind+'\')">'+cfg.fields.map(f=>formField('rec_'+f[0],f[1],f[2],f[3])).join('')+'<button class="btn btn-plum" type="submit">Save '+(cfg.kind==='notice'?'for Admin approval':'Record')+'</button></form><h3 class="section-title">Recent records</h3>'+(list.length?list.slice(0,50).map(r=>'<div class="sub-card stack-1"><div class="flex-between"><strong>'+esc(r.name||r.learner||cfg.title)+'</strong><span class="badge badge-sky">'+esc(r.status||'Recorded')+'</span></div><div style="font-size:11px;color:var(--muted)">'+esc(r.date||'')+' '+esc(r.time||'')+'</div><div style="font-size:12px;">'+esc(r.details||r.purpose||r.person||'')+'</div></div>').join(''):'<p class="muted">No records yet.</p>')+'</div>';
+      }
+      if(tab==='reception_report') return '<div class="card stack-3"><div class="flex-between"><h2 class="section-title">Daily Reception Report</h2>'+back+'</div><div class="sub-card"><strong>'+esc(today)+'</strong><div class="grid-2" style="margin-top:8px;">'+[['Visitors','visitor'],['Admissions enquiries','enquiry'],['Appointments','appointment'],['Calls/messages','call'],['Collection notes','collection'],['Announcements','notice']].map(x=>'<div><strong>'+rows.filter(r=>r.kind===x[1]&&r.date===today).length+'</strong><div class="muted">'+x[0]+'</div></div>').join('')+'</div></div><div class="sub-card">'+rows.filter(r=>r.date===today).map(r=>'<p><strong>'+esc(r.kind)+'</strong> · '+esc(r.name||r.learner||'')+' · '+esc(r.createdAt||'')+'</p>').join('')+'</div></div>';
+      return '<div class="card">'+back+'<p>Choose a reception section from the dashboard.</p></div>';
+    }
+
+    async function saveReceptionRecord(event, kind) {
+      event.preventDefault();
+      if (!currentUser || currentUser.role !== 'Receptionist') return;
+      const branchId=String(currentUser.branchId||'');
+      if(!branchId||branchId==='all') return showToast('Your account needs one assigned branch.');
+      const fields={visitor:['name','phone','purpose','person'],enquiry:['name','phone','learner','className','details'],appointment:['name','phone','person','date','time','details'],call:['name','phone','person','details'],collection:['learner','name','phone','details'],notice:['name','details']}[kind];
+      if(!fields) return;
+      const record={id:'rec-'+(crypto.randomUUID?crypto.randomUUID():Date.now()),kind,branchId,date:getTodayISO(),createdAt:new Date().toISOString(),createdBy:currentUser.id,createdByName:currentUser.name,status:kind==='notice'?'Pending Admin Approval':'Recorded'};
+      fields.forEach(key=>{const el=document.getElementById('rec_'+key);record[key]=el?String(el.value||'').trim():'';});
+      try {
+        await TinyToesAPI.enqueue('reception_record',record.id,'upsert',branchId,record);
+        if(kind==='notice'||kind==='collection'||kind==='enquiry'||kind==='appointment') {
+          const alert={id:'ralt-'+record.id,kind,recordId:record.id,branchId,title:kind==='notice'?'Reception notice approval required':kind==='collection'?'Learner collection desk alert':kind==='enquiry'?'New admissions enquiry':'New parent appointment',message:(record.name||record.learner||'Reception')+' · '+(record.details||record.purpose||record.person||'Please review'),createdAt:record.createdAt,read:false};
+          await TinyToesAPI.enqueue('reception_alert',alert.id,'upsert',branchId,alert);
+        }
+        if(navigator.onLine) await TinyToesAPI.flushQueue();
+        state.receptionRecords.push(record);
+        if(kind==='notice'||kind==='collection'||kind==='enquiry'||kind==='appointment') state.receptionAlerts.push({id:'ralt-'+record.id,...record,title:kind==='notice'?'Reception notice approval required':kind==='collection'?'Learner collection desk alert':kind==='enquiry'?'New admissions enquiry':'New parent appointment',message:record.details||record.purpose||record.person||'Please review',read:false});
+        persistAll('Reception recorded '+kind+' for '+(record.name||record.learner||'')); showToast(navigator.onLine?'Reception record saved and synced':'Saved offline; it will sync when connected.'); renderCurrentRoleView();
+      } catch(error){showToast('Could not save reception record: '+(error.message||'Sync error'));}
     }
 
     async function saveReceptionistLearner(learner) {
@@ -3853,6 +3872,11 @@ async function saveFeeCredit(e) {
       return featureBackButton("fees","Fees & Slips")+'<div class="card stack-3"><h2 class="section-title">Credits & Pay Later</h2><p style="font-size:12px;color:var(--muted);margin:0;">Your learner account balances. Fee credits are separate from cash receipts.</p><div class="grid-2"><div class="kpi-tile"><div class="kpi-label">Available Fee Credit</div><div class="kpi-val" style="color:var(--emerald);">'+centsToUSD(available)+'</div></div><div class="kpi-tile"><div class="kpi-label">Applied to Fees</div><div class="kpi-val">'+centsToUSD(applied)+'</div></div><div class="kpi-tile"><div class="kpi-label">Pay-Later Outstanding</div><div class="kpi-val" style="color:var(--amber);">'+centsToUSD(outstanding)+'</div></div></div><h3 class="section-title">Pay-Later Details</h3>'+(accounts.length?accounts.map(a=>'<div class="sub-card flex-between"><span>'+esc(a.reason||"Fees to be paid later")+'<small style="display:block;color:var(--muted);">Due '+esc(a.dueDate||"Not set")+'</small></span><strong>'+centsToUSD(a.outstandingCents)+'</strong></div>').join(""):'<p style="font-size:12px;color:var(--muted);">No pay-later accounts recorded.</p>')+'</div>';
     }
 
+    function renderAdminReceptionActivity() {
+      const rows=(state.receptionAlerts||[]).filter(r=>matchesActiveBranch(r.branchId)).sort((a,b)=>String(b.createdAt||'').localeCompare(String(a.createdAt||'')));
+      return '<div class="card stack-3"><div class="flex-between"><h2 class="section-title">Reception Activity & Alerts</h2><button class="btn btn-xs btn-soft" onclick="switchRoleTab(\'overview\')">← Back</button></div><p class="muted">Important receptionist updates from shared school records.</p>'+(rows.length?rows.map(r=>'<div class="sub-card stack-1"><div class="flex-between"><strong>'+esc(r.title||'Reception update')+'</strong><span class="badge badge-sky">'+esc(r.kind||'Update')+'</span></div><div style="font-size:12px;">'+esc(r.message||'')+'</div><div class="muted">'+esc(getBranchLabel(r.branchId))+' · '+esc(r.createdAt||'')+'</div></div>').join(''):'<p class="muted">No reception alerts have arrived.</p>')+'</div>';
+    }
+
     function renderAdminTab(tab) {
       const today = getTodayISO();
       const voidReqs = state.receipts.filter(r => r.status === 'Void Requested' && matchesActiveBranch(r.branchId));
@@ -3861,6 +3885,7 @@ async function saveFeeCredit(e) {
       const reportsBack = '<div class="flex-between" style="margin-bottom:10px;"><button type="button" class="btn btn-xs btn-soft" onclick="switchRoleTab(\'overview\')">← Back to Reports &amp; Balances</button></div>';
       if (['virtual_balances', 'payment_methods', 'payment_balances'].includes(tab)) return renderVirtualPaymentBalancesTab(tab);
       if (tab === 'management_overview') return renderManagementOverview();
+      if (tab === 'reception_activity') return renderAdminReceptionActivity();
       if (tab === 'credits') return renderCreditsTab('admin');
       if (tab === 'lesson_plans') return renderLessonPlannerTab('admin');
       if (tab === 'parent_messages') return renderParentMessagesTab('admin');
@@ -6398,6 +6423,8 @@ async function saveFeeCredit(e) {
           state.transport = Array.isArray(snapshot.transport) ? snapshot.transport : state.transport;
           state.feeCredits = Array.isArray(snapshot.feeCredits) ? snapshot.feeCredits : state.feeCredits;
           state.creditAccounts = Array.isArray(snapshot.creditAccounts) ? snapshot.creditAccounts : state.creditAccounts;
+          state.receptionRecords = Array.isArray(snapshot.receptionRecords) ? snapshot.receptionRecords : state.receptionRecords;
+          state.receptionAlerts = Array.isArray(snapshot.receptionAlerts) ? snapshot.receptionAlerts : state.receptionAlerts;
           try { state.voidRequests = await TinyToesAPI.voidRequests(); } catch (voidError) { /* Keep existing request cache until the next refresh. */ }
           state.isOnline = snapshot.sync ? snapshot.sync.online === true : true;
           renderHeaderBranchSwitcher();
