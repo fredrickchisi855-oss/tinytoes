@@ -3053,6 +3053,8 @@
       branches = Array.isArray(snapshot.branches) ? snapshot.branches : [];
       state.learners = Array.isArray(snapshot.learners) ? snapshot.learners : [];
       state.receipts = Array.isArray(snapshot.receipts) ? snapshot.receipts : [];
+      state.receptionRecords = Array.isArray(snapshot.receptionRecords) ? snapshot.receptionRecords : state.receptionRecords;
+      state.receptionAlerts = Array.isArray(snapshot.receptionAlerts) ? snapshot.receptionAlerts : state.receptionAlerts;
       state.attendance = (snapshot.attendance || []).map(row => ({
         ...row,
         status: ({ present: 'Present', absent: 'Absent', late: 'Late', excused: 'Absent' })[String(row.status || '').toLowerCase()] || row.status || 'Unmarked'
