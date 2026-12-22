@@ -3770,7 +3770,7 @@
       const accounts=(state.creditAccounts||[]).filter(c=>matchesActiveBranch(c.branchId));
       const available=credits.reduce((n,c)=>n+Math.max(0,Number(c.remainingCents)||0),0);
       const outstanding=accounts.reduce((n,c)=>n+Math.max(0,Number(c.outstandingCents)||0),0);
-      const back=role==="admin"?featureBackButton("management_overview","Management Overview"):featureBackButton("finance","Income/Exp");
+      const back="";
       const view=window.tinyToesCreditsView||"dashboard";
       const go=(v)=>"window.tinyToesCreditsView='"+v+"';renderCurrentRoleView()";
       const home='<div class="flex-between" style="margin-bottom:10px;"><button type="button" class="btn btn-xs btn-soft" onclick="'+go("dashboard")+'">← Back to Credits Dashboard</button></div>';
