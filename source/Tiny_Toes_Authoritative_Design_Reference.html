@@ -2526,19 +2526,19 @@
 
     function getLearnerPaidCategories(learnerId, academicYear = CURRENT_ACADEMIC_YEAR, academicTerm = CURRENT_ACADEMIC_TERM) {
       const paid = emptyCategoryMap();
-      state.receipts
-        .filter(r => r.status !== 'Voided' && r.learnerId === learnerId && isReceiptForTerm(r, academicYear, academicTerm))
-        .forEach(r => {
-          const split = inferReceiptCategorySplit(r);
-          Object.keys(paid).forEach(k => { paid[k] += split[k] || 0; });
-        });
+      state.receipts.filter(r => r.status !== 'Voided' && r.learnerId === learnerId && isReceiptForTerm(r, academicYear, academicTerm)).forEach(r => {
+        const split = inferReceiptCategorySplit(r); Object.keys(paid).forEach(k => { paid[k] += split[k] || 0; });
+      });
+      (state.feeCredits || []).filter(c => c.learnerId === learnerId && Number(c.academicYear) === Number(academicYear) && Number(c.academicTerm) === Number(academicTerm)).forEach(c => {
+        const key = paid[c.categoryKey] !== undefined ? c.categoryKey : 'schoolFees'; paid[key] += Math.max(0, Math.round(Number(c.appliedCents) || 0));
+      });
       return paid;
     }
 
     function getLearnerPaidCents(learnerId, academicYear = CURRENT_ACADEMIC_YEAR, academicTerm = CURRENT_ACADEMIC_TERM) {
-      return state.receipts
-        .filter(r => r.status !== 'Voided' && r.learnerId === learnerId && isReceiptForTerm(r, academicYear, academicTerm))
-        .reduce((sum, r) => sum + Math.round(Number(r.totalCents) || 0), 0);
+      const received = state.receipts.filter(r => r.status !== 'Voided' && r.learnerId === learnerId && isReceiptForTerm(r, academicYear, academicTerm)).reduce((sum, r) => sum + Math.round(Number(r.totalCents) || 0), 0);
+      const appliedCredits = (state.feeCredits || []).filter(c => c.learnerId === learnerId && Number(c.academicYear) === Number(academicYear) && Number(c.academicTerm) === Number(academicTerm)).reduce((sum, c) => sum + Math.max(0, Math.round(Number(c.appliedCents) || 0)), 0);
+      return received + appliedCredits;
     }
 
     function getUnassignedLearnerReceiptCount(learnerId) {
@@ -2802,6 +2802,7 @@
         { id: 'overview', label: 'Reports & Balances', icon: '📊' },
         { id: 'management_overview', label: 'Management Overview', icon: '🏫' },
         { id: 'expenses', label: 'Expenses', icon: '💸' },
+        { id: 'credits', label: 'Credits & Pay Later', icon: '💳' },
         { id: 'virtual_balances', label: 'Payment Balances', icon: '💳' },
         { id: 'alerts', label: 'Alerts', icon: '🔔' },
         { id: 'void_settings', label: 'Void Rules', icon: '⚙️' },
@@ -2825,19 +2826,22 @@
         { id: 'issue', label: 'New Receipt', icon: '🧾' },
         { id: 'history', label: 'Receipts', icon: '📒' },
         { id: 'cashup', label: 'Cash-Up', icon: '💵' },
-        { id: 'balances', label: 'Balances', icon: '🧒' }
+        { id: 'balances', label: 'Balances', icon: '🧒' },
+        { id: 'credit_repayments', label: 'Credit Repayments', icon: '💵' }
       ],
       Accountant: [
         { id: 'finance', label: 'Income/Exp', icon: '📈' },
         { id: 'expenses', label: 'Expenses', icon: '💸' },
         { id: 'transport', label: 'Transport', icon: '🚌' },
         { id: 'arrears', label: 'Fee Arrears', icon: '📋' },
+        { id: 'credits', label: 'Credits & Pay Later', icon: '💳' },
         { id: 'ledger', label: 'Audit & CSV', icon: '📑' }
       ],
       Parent: [
         { id: 'child', label: 'My Child', icon: '💛' },
         { id: 'attendance', label: 'Attendance', icon: '✅' },
         { id: 'fees', label: 'Fees & Slips', icon: '🧾' },
+        { id: 'credits', label: 'Credits & Pay Later', icon: '💳' },
         { id: 'school_news', label: 'Notices', icon: '📢' },
         { id: 'parent_messages', label: 'Messages', icon: '💬' },
         { id: 'transport', label: 'Transport', icon: '🚌' },
@@ -3760,6 +3764,84 @@
       try{const sync=await queueWorkspaceRecord('transport',rec);state.transport.unshift(rec);persistAll('Saved transport assignment for '+learner.name);showToast(sync.synced?'Transport assignment synced':'Transport assignment saved; waiting to sync');e.target.reset();renderCurrentRoleView();}catch(err){showToast('Transport assignment was not saved: '+(err.message||''));}
     }
 
+    function renderCreditsTab(role) {
+      const learners=(state.learners||[]).filter(l=>l.active!==false&&matchesActiveBranch(l.branchId));
+      const credits=(state.feeCredits||[]).filter(c=>matchesActiveBranch(c.branchId));
+      const accounts=(state.creditAccounts||[]).filter(c=>matchesActiveBranch(c.branchId));
+      const available=credits.reduce((n,c)=>n+Math.max(0,Number(c.remainingCents)||0),0);
+      const outstanding=accounts.reduce((n,c)=>n+Math.max(0,Number(c.outstandingCents)||0),0);
+      const back=role==="admin"?featureBackButton("management_overview","Management Overview"):featureBackButton("finance","Income/Exp");
+      const learnerOptions=learners.map(l=>'<option value="'+esc(l.id)+'">'+esc(l.name)+' • '+esc(l.group||"Learner")+' • '+esc(getBranchById(l.branchId)?.shortCode||"Branch")+'</option>').join("");
+      const creditOptions=credits.filter(c=>Number(c.remainingCents)>0).map(c=>{const l=state.learners.find(x=>x.id===c.learnerId);return '<option value="'+esc(c.id)+'">'+esc(l?.name||c.learnerId)+' • '+c.academicYear+' T'+c.academicTerm+' • '+centsToUSD(c.remainingCents)+'</option>'}).join("");
+      const categories=FEE_CATEGORIES.map(c=>'<option value="'+esc(c.key)+'">'+esc(c.label)+'</option>').join("");
+      let html=back+'<div class="card stack-3"><h2 class="section-title">Credits & Pay Later</h2><p style="margin:0;color:var(--muted);font-size:12px;">Fee credits reduce a learner’s amount due only when applied. Pay-later accounts track unpaid amounts. Neither is recorded as cash income.</p><div class="grid-2"><div class="kpi-tile"><div class="kpi-label">Available Fee Credits</div><div class="kpi-val" style="color:var(--emerald);">'+centsToUSD(available)+'</div><div class="kpi-sub">'+credits.filter(c=>Number(c.remainingCents)>0).length+' available records</div></div><div class="kpi-tile"><div class="kpi-label">Outstanding Pay Later</div><div class="kpi-val" style="color:var(--amber);">'+centsToUSD(outstanding)+'</div><div class="kpi-sub">'+accounts.filter(c=>Number(c.outstandingCents)>0).length+' open accounts</div></div></div></div>';
+      html+='<div class="card stack-3"><h3 class="section-title">Create / Carry Forward Fee Credit</h3><form onsubmit="saveFeeCredit(event)" class="stack-2"><label class="field-label">Learner</label><select id="feeCreditLearner" class="input" required><option value="">Select learner</option>'+learnerOptions+'</select><div class="grid-2"><div><label class="field-label">Credit amount (USD)</label><input id="feeCreditAmount" class="input" type="number" min="0.01" step="0.01" required placeholder="0.00"></div><div><label class="field-label">Fee category</label><select id="feeCreditCategory" class="input">'+categories+'</select></div></div><div class="grid-2"><div><label class="field-label">Apply to academic year</label><input id="feeCreditYear" class="input" type="number" min="2020" max="2100" value="'+CURRENT_ACADEMIC_YEAR+'" required></div><div><label class="field-label">Apply to term</label><select id="feeCreditTerm" class="input"><option value="1">Term 1</option><option value="2">Term 2</option><option value="3" selected>Term 3</option></select></div></div><label class="field-label">Reason / source of credit</label><input id="feeCreditReason" class="input" maxlength="240" required placeholder="e.g. Previous term overpayment"><button class="btn btn-plum w-full" type="submit">Save Fee Credit</button></form></div>';
+      html+='<div class="card stack-3"><h3 class="section-title">Apply Available Fee Credit</h3><form onsubmit="applyFeeCredit(event)" class="stack-2"><label class="field-label">Available credit</label><select id="applyFeeCreditId" class="input" required><option value="">Select credit</option>'+creditOptions+'</select><label class="field-label">Amount to apply (USD)</label><input id="applyFeeCreditAmount" class="input" type="number" min="0.01" step="0.01" required placeholder="0.00"><button class="btn btn-soft w-full" type="submit" '+(creditOptions?"":"disabled")+'>Apply Credit to Learner Fees</button></form></div>';
+      html+='<div class="card stack-3"><h3 class="section-title">Create Pay-Later Account</h3><form onsubmit="saveCreditAccount(event)" class="stack-2"><label class="field-label">Learner</label><select id="creditAccountLearner" class="input" required><option value="">Select learner</option>'+learnerOptions+'</select><div class="grid-2"><div><label class="field-label">Amount owed (USD)</label><input id="creditAccountAmount" class="input" type="number" min="0.01" step="0.01" required placeholder="0.00"></div><div><label class="field-label">Due date</label><input id="creditAccountDue" class="input" type="date" required></div></div><div class="grid-2"><div><label class="field-label">Academic year</label><input id="creditAccountYear" class="input" type="number" min="2020" max="2100" value="'+CURRENT_ACADEMIC_YEAR+'" required></div><div><label class="field-label">Term</label><select id="creditAccountTerm" class="input"><option value="1">Term 1</option><option value="2">Term 2</option><option value="3" selected>Term 3</option></select></div></div><label class="field-label">Reason / fee description</label><input id="creditAccountReason" class="input" maxlength="240" required placeholder="e.g. Approved fees to be paid later"><button class="btn btn-plum w-full" type="submit">Create Pay-Later Account</button></form></div>';
+      html+='<div class="card stack-2"><h3 class="section-title">Fee Credit Register</h3>'+(credits.length?credits.slice().sort((a,b)=>String(b.createdAt||"").localeCompare(String(a.createdAt||""))).map(c=>{const l=state.learners.find(x=>x.id===c.learnerId);return '<div class="sub-card stack-1"><div class="flex-between"><strong>'+esc(l?.name||c.learnerId)+'</strong><strong>'+centsToUSD(c.remainingCents)+' available</strong></div><div style="font-size:11px;color:var(--muted);">'+esc(c.reason||"Fee credit")+' • Applied to '+c.academicYear+' Term '+c.academicTerm+' • Applied '+centsToUSD(c.appliedCents||0)+'</div></div>'}).join(""):'<p style="font-size:12px;color:var(--muted);">No fee credits recorded yet.</p>')+'</div>';
+      html+='<div class="card stack-2"><h3 class="section-title">Pay-Later Accounts</h3>'+(accounts.length?accounts.slice().sort((a,b)=>String(b.createdAt||"").localeCompare(String(a.createdAt||""))).map(c=>{const l=state.learners.find(x=>x.id===c.learnerId);return '<div class="sub-card stack-1"><div class="flex-between"><strong>'+esc(l?.name||c.learnerId)+'</strong><strong>'+centsToUSD(c.outstandingCents)+' outstanding</strong></div><div style="font-size:11px;color:var(--muted);">'+esc(c.reason||"Pay-later fees")+' • Due '+esc(c.dueDate||"Not set")+' • Original '+centsToUSD(c.originalAmountCents)+'</div></div>'}).join(""):'<p style="font-size:12px;color:var(--muted);">No pay-later accounts recorded yet.</p>')+'</div>';
+      return html;
+    }
+
+    async function saveFeeCredit(e) {
+      e.preventDefault();
+      const learner=state.learners.find(l=>l.id===document.getElementById("feeCreditLearner").value);
+      const amount=Math.round(Number(document.getElementById("feeCreditAmount").value)*100),year=Number(document.getElementById("feeCreditYear").value),term=Number(document.getElementById("feeCreditTerm").value);
+      if(!learner||!Number.isSafeInteger(amount)||amount<=0||!Number.isInteger(year)||term<1||term>3){showToast("Enter a valid learner, amount and academic period.");return}
+      const record={id:"fc-"+(crypto.randomUUID?crypto.randomUUID():Date.now()),branchId:learner.branchId,learnerId:learner.id,amountCents:amount,remainingCents:amount,appliedCents:0,academicYear:year,academicTerm:term,categoryKey:document.getElementById("feeCreditCategory").value,reason:document.getElementById("feeCreditReason").value.trim(),createdAt:new Date().toISOString(),createdBy:currentUser.id,status:"available"};
+      try{const sync=await queueWorkspaceRecord("fee_credit",record);state.feeCredits.unshift(record);persistAll("Recorded fee credit for "+learner.name);showToast(sync.synced?"Fee credit saved to the server":"Fee credit saved; waiting to sync");e.target.reset();renderCurrentRoleView()}catch(err){showToast("Fee credit was not saved: "+(err.message||""))}
+    }
+
+    async function applyFeeCredit(e) {
+      e.preventDefault();
+      const id=document.getElementById("applyFeeCreditId").value,record=(state.feeCredits||[]).find(c=>c.id===id),amount=Math.round(Number(document.getElementById("applyFeeCreditAmount").value)*100);
+      if(!record||!Number.isSafeInteger(amount)||amount<=0||amount>Number(record.remainingCents||0)){showToast("The amount exceeds the available fee credit.");return}
+      const updated={...record,remainingCents:Number(record.remainingCents)-amount,appliedCents:Number(record.appliedCents||0)+amount,lastAppliedAt:new Date().toISOString(),lastAppliedBy:currentUser.id};
+      try{const sync=await queueWorkspaceRecord("fee_credit",updated);state.feeCredits=state.feeCredits.map(c=>c.id===id?updated:c);persistAll("Applied fee credit to "+(state.learners.find(l=>l.id===record.learnerId)?.name||"learner"));showToast(sync.synced?"Fee credit applied":"Credit application saved; waiting to sync");e.target.reset();renderCurrentRoleView()}catch(err){showToast("Credit could not be applied: "+(err.message||""))}
+    }
+
+    async function saveCreditAccount(e) {
+      e.preventDefault();
+      const learner=state.learners.find(l=>l.id===document.getElementById("creditAccountLearner").value),amount=Math.round(Number(document.getElementById("creditAccountAmount").value)*100),dueDate=document.getElementById("creditAccountDue").value,year=Number(document.getElementById("creditAccountYear").value),term=Number(document.getElementById("creditAccountTerm").value);
+      if(!learner||!Number.isSafeInteger(amount)||amount<=0||!dueDate||!Number.isInteger(year)||term<1||term>3){showToast("Enter a valid learner, amount, due date and academic period.");return}
+      const record={id:"ca-"+(crypto.randomUUID?crypto.randomUUID():Date.now()),branchId:learner.branchId,learnerId:learner.id,originalAmountCents:amount,outstandingCents:amount,dueDate,academicYear:year,academicTerm:term,reason:document.getElementById("creditAccountReason").value.trim(),createdAt:new Date().toISOString(),createdBy:currentUser.id,status:"open",repaymentHistory:[]};
+      try{const sync=await queueWorkspaceRecord("credit_account",record);state.creditAccounts.unshift(record);persistAll("Created pay-later account for "+learner.name);showToast(sync.synced?"Pay-later account saved":"Pay-later account saved; waiting to sync");e.target.reset();renderCurrentRoleView()}catch(err){showToast("Pay-later account was not saved: "+(err.message||""))}
+    }
+
+    function renderCreditRepaymentsTab() {
+      const branch=getOperationalBranch(),accounts=(state.creditAccounts||[]).filter(c=>c.branchId===branch.id&&Number(c.outstandingCents)>0);
+      const options=accounts.map(c=>{const l=state.learners.find(x=>x.id===c.learnerId);return '<option value="'+esc(c.id)+'">'+esc(l?.name||c.learnerId)+' • Due '+centsToUSD(c.outstandingCents)+'</option>'}).join("");
+      return '<div class="card stack-3"><h2 class="section-title">Credit Repayments</h2><p style="font-size:12px;color:var(--muted);margin:0;">A repayment creates a normal official receipt and reduces the approved pay-later balance. The receipt is the cash record.</p><form onsubmit="saveCreditRepayment(event)" class="stack-2"><label class="field-label">Pay-later account</label><select id="repayCreditAccount" class="input" required><option value="">Select account</option>'+options+'</select><label class="field-label">Received from</label><input id="repayCreditPayer" class="input" required placeholder="Parent / guardian name"><div class="grid-2"><div><label class="field-label">Amount received (USD)</label><input id="repayCreditAmount" class="input" type="number" min="0.01" step="0.01" required placeholder="0.00"></div><div><label class="field-label">Payment method</label><select id="repayCreditMethod" class="input"><option>Cash</option><option>EcoCash</option><option>Bank</option><option>Swipe</option></select></div></div><button class="btn btn-plum w-full" type="submit" '+(options?"":"disabled")+'>Record Repayment & Issue Receipt</button></form></div><div class="card stack-2"><h3 class="section-title">Open Pay-Later Balances</h3>'+(accounts.length?accounts.map(c=>{const l=state.learners.find(x=>x.id===c.learnerId);return '<div class="sub-card flex-between"><span><strong>'+esc(l?.name||c.learnerId)+'</strong><small style="display:block;color:var(--muted);">Due '+esc(c.dueDate||"Not set")+'</small></span><strong>'+centsToUSD(c.outstandingCents)+'</strong></div>'}).join(""):'<p style="font-size:12px;color:var(--muted);">No outstanding pay-later accounts at this branch.</p>')+'</div>';
+    }
+
+    async function saveCreditRepayment(e) {
+      e.preventDefault();
+      const account=(state.creditAccounts||[]).find(c=>c.id===document.getElementById("repayCreditAccount").value),amount=Math.round(Number(document.getElementById("repayCreditAmount").value)*100),payer=document.getElementById("repayCreditPayer").value.trim(),method=document.getElementById("repayCreditMethod").value;
+      if(!account||!Number.isSafeInteger(amount)||amount<=0||amount>Number(account.outstandingCents||0)||!payer){showToast("Enter a valid repayment not exceeding the outstanding balance.");return}
+      const branch=getOperationalBranch(),receiptNo=formatReceiptNo(branch.nextReceiptNo),learner=state.learners.find(l=>l.id===account.learnerId);
+      if(state.receipts.some(r=>r.branchId===branch.id&&formatReceiptNo(r.receiptNo)===receiptNo)){showToast("Receipt No. "+receiptNo+" is already in use.");return}
+      if(!learner){showToast("The learner linked to this account could not be found.");return}
+      const receiptId="rec-"+(crypto.randomUUID?crypto.randomUUID():Date.now()),d=Math.floor(amount/100),c=amount%100,split=emptyCategoryMap();if(split.schoolFees!==undefined)split.schoolFees=amount;
+      const receipt={id:receiptId,branchId:branch.id,receiptNo,date:getTodayISO(),academicYear:Number(account.academicYear||CURRENT_ACADEMIC_YEAR),academicTerm:Number(account.academicTerm||CURRENT_ACADEMIC_TERM),academicTermLabel:ACADEMIC_TERM_LABELS[Number(account.academicTerm||CURRENT_ACADEMIC_TERM)],learnerId:learner.id,receivedFrom:payer,dollars:d,cents:c,totalCents:amount,categorySplitCents:split,forText:"School Fees — Pay-later repayment",paymentMethod:method,signature:"",issuedBy:currentUser.name,issuedById:currentUser.id,sumWords:buildAmountWords(d,c),status:"Valid",voidReason:"",creditAccountId:account.id,creditRepayment:true};
+      try{
+       const receiptSync=await queueWorkspaceRecord("receipt",receipt);
+       state.receipts.push(receipt);branch.nextReceiptNo=formatReceiptNo(Math.max(parseReceiptNum(branch.nextReceiptNo),parseReceiptNum(receiptNo)+1));
+       const nextOutstanding=Number(account.outstandingCents)-amount,history=[...(account.repaymentHistory||[]),{receiptId,amountCents:amount,date:receipt.date,method,receiptNo,recordedBy:currentUser.id}];
+       const updated={...account,outstandingCents:nextOutstanding,status:nextOutstanding===0?"settled":"open",repaymentHistory:history,lastRepaymentReceiptId:receiptId,lastRepaymentAmountCents:amount,lastRepaymentAt:new Date().toISOString()};
+       const accountSync=await queueWorkspaceRecord("credit_account",updated);
+       state.creditAccounts=state.creditAccounts.map(c=>c.id===account.id?updated:c);
+       persistAll("Recorded pay-later repayment "+receiptNo+" for "+learner.name,{branchId:branch.id,type:"receipt",title:"Pay-later repayment receipt "+receiptNo,message:currentUser.name+" received "+centsToUSD(amount)+" from "+payer+" for "+learner.name+".",targetRoles:["Admin","Accountant"],receiptId,actorRole:"Cashier"});
+       showToast(receiptSync.synced&&accountSync.synced?"Repayment recorded and receipt synced":"Receipt and repayment saved; waiting to sync");
+       e.target.reset();openSlipModal(receiptId);renderCurrentRoleView();
+      }catch(err){persistAll("Pay-later repayment sync needs attention");showToast("Repayment receipt was created or queued, but account update needs attention: "+(err.message||""));renderCurrentRoleView()}
+    }
+
+    function renderParentCreditsTab(child) {
+      const credits=(state.feeCredits||[]).filter(c=>c.learnerId===child.id&&c.branchId===child.branchId),accounts=(state.creditAccounts||[]).filter(c=>c.learnerId===child.id&&c.branchId===child.branchId);
+      const available=credits.reduce((n,c)=>n+Math.max(0,Number(c.remainingCents)||0),0),applied=credits.reduce((n,c)=>n+Math.max(0,Number(c.appliedCents)||0),0),outstanding=accounts.reduce((n,c)=>n+Math.max(0,Number(c.outstandingCents)||0),0);
+      return '<div class="card stack-3"><h2 class="section-title">Credits & Pay Later</h2><p style="font-size:12px;color:var(--muted);margin:0;">Your learner account balances. Fee credits are separate from cash receipts.</p><div class="grid-2"><div class="kpi-tile"><div class="kpi-label">Available Fee Credit</div><div class="kpi-val" style="color:var(--emerald);">'+centsToUSD(available)+'</div></div><div class="kpi-tile"><div class="kpi-label">Applied to Fees</div><div class="kpi-val">'+centsToUSD(applied)+'</div></div><div class="kpi-tile"><div class="kpi-label">Pay-Later Outstanding</div><div class="kpi-val" style="color:var(--amber);">'+centsToUSD(outstanding)+'</div></div></div><h3 class="section-title">Pay-Later Details</h3>'+(accounts.length?accounts.map(a=>'<div class="sub-card flex-between"><span>'+esc(a.reason||"Fees to be paid later")+'<small style="display:block;color:var(--muted);">Due '+esc(a.dueDate||"Not set")+'</small></span><strong>'+centsToUSD(a.outstandingCents)+'</strong></div>').join(""):'<p style="font-size:12px;color:var(--muted);">No pay-later accounts recorded.</p>')+'</div>';
+    }
+
     function renderAdminTab(tab) {
       const today = getTodayISO();
       const voidReqs = state.receipts.filter(r => r.status === 'Void Requested' && matchesActiveBranch(r.branchId));
@@ -3768,6 +3850,7 @@
       const reportsBack = '<div class="flex-between" style="margin-bottom:10px;"><button type="button" class="btn btn-xs btn-soft" onclick="switchRoleTab(\'overview\')">← Back to Reports &amp; Balances</button></div>';
       if (['virtual_balances', 'payment_methods', 'payment_balances'].includes(tab)) return renderVirtualPaymentBalancesTab(tab);
       if (tab === 'management_overview') return renderManagementOverview();
+      if (tab === 'credits') return renderCreditsTab('admin');
       if (tab === 'lesson_plans') return renderLessonPlannerTab('admin');
       if (tab === 'parent_messages') return renderParentMessagesTab('admin');
       if (tab === 'transport') return renderTransportTab('admin');
@@ -4941,6 +5024,7 @@
 
     function renderCashierTab(tab) {
       const opBranch = getOperationalBranch();
+      if (tab === 'credit_repayments') return renderCreditRepaymentsTab();
 
       if (tab === 'issue') {
         const branchLearners = state.learners.filter(l => l.active !== false && (l.branchId || 'br-stoneridge') === opBranch.id);
@@ -5578,6 +5662,7 @@
       const fin = getSchoolFinancials(activeBranchId);
       const scopedExp = state.expenses.filter(e => matchesActiveBranch(e.branchId) && isDateInPeriod(e.date, adminPeriodMode));
       if (tab === 'transport') return renderTransportTab('accountant');
+      if (tab === 'credits') return renderCreditsTab('accountant');
 
       if (tab === 'finance') {
         return `
@@ -5827,6 +5912,7 @@
       const linkedLearnerId = String(currentUser.learnerId || '');
       if (tab === 'parent_messages') return renderParentMessagesTab('parent');
       if (tab === 'transport') return renderTransportTab('parent');
+      if (tab === 'credits') { const linked=(state.learners||[]).find(l=>String(l.id)===linkedLearnerId); return linked ? renderParentCreditsTab(linked) : '<div class="card">No learner linked to this account.</div>'; }
       const parentLearners = state.learners.filter(l => l.active !== false && linkedLearnerId && String(l.id) === linkedLearnerId);
       const child = parentLearners[0] || null;
       if (!child) return '<div class="card stack-2"><strong style="color:var(--plum);">No learner linked to this account</strong><p style="margin:0;color:var(--muted);">Please contact the school administrator to link your parent account to your child.</p></div>';
