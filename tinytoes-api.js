@@ -258,13 +258,15 @@
       parentMessages: [...(snapshot.parentMessages || [])],
       transport: [...(snapshot.transport || [])],
       feeCredits: [...(snapshot.feeCredits || [])],
-      creditAccounts: [...(snapshot.creditAccounts || [])]
+      creditAccounts: [...(snapshot.creditAccounts || [])],
+      receptionRecords: [...(snapshot.receptionRecords || [])],
+      receptionAlerts: [...(snapshot.receptionAlerts || [])]
     };
     const targets = {
       learner: 'learners', receipt: 'receipts', attendance: 'attendance',
       care_log: 'careLogs', notice: 'notices', expense: 'expenses',
       lesson_plan: 'lessonPlans', parent_message: 'parentMessages', transport: 'transport',
-      fee_credit: 'feeCredits', credit_account: 'creditAccounts'
+      fee_credit: 'feeCredits', credit_account: 'creditAccounts', reception_record: 'receptionRecords', reception_alert: 'receptionAlerts'
     };
     // If IndexedDB is temporarily unavailable, keep the cached snapshot readable.
     // The operation queue is left untouched and will be retried when storage recovers.
@@ -624,7 +626,7 @@
         careLogs: byType('care_log'), notices: byType('notice'),
         expenses: byType('expense'), lessonPlans: byType('lesson_plan'),
         parentMessages: byType('parent_message'), transport: byType('transport'),
-        feeCredits: byType('fee_credit'), creditAccounts: byType('credit_account'), sync
+        feeCredits: byType('fee_credit'), creditAccounts: byType('credit_account'), receptionRecords: byType('reception_record'), receptionAlerts: byType('reception_alert'), sync
       };
       const mergedSnapshot = await mergePendingWorkspace(snapshot);
       try { await cacheWorkspace(user, mergedSnapshot); }
