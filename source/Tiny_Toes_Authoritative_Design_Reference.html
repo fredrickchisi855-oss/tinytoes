@@ -3494,8 +3494,11 @@
       if(!fields) return;
       const record={id:'rec-'+(crypto.randomUUID?crypto.randomUUID():Date.now()),kind,branchId,date:getTodayISO(),createdAt:new Date().toISOString(),createdBy:currentUser.id,createdByName:currentUser.name,status:(kind==='notice'||kind==='admission_application'||kind==='authorized_pickup')?'Pending Admin Review':'Recorded'};
       fields.forEach(key=>{const el=document.getElementById('rec_'+key);record[key]=el?String(el.value||'').trim():'';});
+      try {
+      if(kind==='collection') record.pin=String((document.getElementById('rec_pin')||{}).value||'').trim();
       if(kind==='authorized_pickup') { if(!/^\\d{6}$/.test(record.pin||'')) return showToast('Set a 6-digit pickup PIN.'); const salt=Array.from(crypto.getRandomValues(new Uint8Array(16))).map(x=>x.toString(16).padStart(2,'0')).join(''); record.pickupPinSalt=salt; record.pickupPinHash=await hashPickupPin(record.pin,salt); delete record.pin; }
       if(kind==='collection') { const enteredPin=record.pin||''; delete record.pin; const candidates=(state.receptionRecords||[]).filter(r=>r.kind==='authorized_pickup'&&r.status==='Approved'&&r.branchId===branchId&&String(r.learner||'').trim().toLowerCase()===String(record.learner||'').trim().toLowerCase()&&String(r.name||'').trim().toLowerCase()===String(record.name||'').trim().toLowerCase()&&String(r.phone||'').replace(/\\D/g,'')===String(record.phone||'').replace(/\\D/g,'')); let match=false; for(const auth of candidates){ if(auth.pickupPinHash&&auth.pickupPinSalt&&/^\\d{6}$/.test(enteredPin)){ const digest=await hashPickupPin(enteredPin,auth.pickupPinSalt); if(digest===auth.pickupPinHash){match=true;break;} } } record.status=match?'PIN VERIFIED — Staff Confirmation Required':'UNVERIFIED — DO NOT RELEASE'; record.verificationMatched=match; record.pinVerifiedAt=match?new Date().toISOString():''; }
+      } catch(pinError) { return showToast('Pickup PIN could not be checked: '+(pinError.message||'Secure verification unavailable')); }
       try {
         await TinyToesAPI.enqueue('reception_record',record.id,'upsert',branchId,record);
         if(kind==='notice'||kind==='collection'||kind==='enquiry'||kind==='appointment'||kind==='admission_application'||kind==='authorized_pickup') {
