@@ -3873,7 +3873,23 @@ async function saveFeeCredit(e) {
 
     function renderAdminReceptionActivity() {
       const rows=(state.receptionAlerts||[]).filter(r=>matchesActiveBranch(r.branchId)).sort((a,b)=>String(b.createdAt||'').localeCompare(String(a.createdAt||'')));
-      return '<div class="card stack-3"><div class="flex-between"><h2 class="section-title">Reception Activity & Alerts</h2><button class="btn btn-xs btn-soft" onclick="switchRoleTab(\'overview\')">← Back</button></div><p class="muted">Important receptionist updates from shared school records.</p>'+(rows.length?rows.map(r=>'<div class="sub-card stack-1"><div class="flex-between"><strong>'+esc(r.title||'Reception update')+'</strong><span class="badge badge-sky">'+esc(r.kind||'Update')+'</span></div><div style="font-size:12px;">'+esc(r.message||'')+'</div><div class="muted">'+esc(getBranchLabel(r.branchId))+' · '+esc(r.createdAt||'')+'</div></div>').join(''):'<p class="muted">No reception alerts have arrived.</p>')+'</div>';
+      const applications=(state.receptionRecords||[]).filter(r=>r.kind==='admission_application'&&matchesActiveBranch(r.branchId)&&!r.deleted).sort((a,b)=>String(b.createdAt||'').localeCompare(String(a.createdAt||'')));
+      const applicationCards=applications.length?applications.map(r=>'<div class="sub-card stack-2"><div class="flex-between"><strong>'+esc(r.name||'Enrollment application')+'</strong><span class="badge badge-sky">'+esc(r.status||'Pending Admin Review')+'</span></div><div class="muted">'+esc(getBranchLabel(r.branchId))+' · '+esc(r.className||'Class not selected')+' · DOB '+esc(r.dateOfBirth||'Not supplied')+'</div><div style="font-size:12px;">Parent: '+esc(r.guardian||'')+' · '+esc(r.phone||'')+'</div><div style="font-size:12px;">Emergency: '+esc(r.emergencyName||'')+' · '+esc(r.emergencyPhone||'')+'</div><div style="font-size:12px;">Allergies / alerts: '+esc(r.allergies||'Not supplied')+'</div><div style="font-size:12px;">Immunization: '+esc(r.immunization||'Not supplied')+'</div><div class="flex-wrap"><button class="btn btn-xs btn-emerald" onclick="adminSetAdmissionStatus(\''+r.id+'\',\'Approved for Enrollment\')">Approve for Enrollment</button><button class="btn btn-xs btn-soft" onclick="adminSetAdmissionStatus(\''+r.id+'\',\'Waitlisted\')">Add to Waitlist</button><button class="btn btn-xs btn-soft" onclick="adminSetAdmissionStatus(\''+r.id+'\',\'Contact Parent\')">Contact Parent</button></div></div>').join(''):'<p class="muted">No enrollment applications have been submitted.</p>';
+      return '<div class="card stack-3"><div class="flex-between"><h2 class="section-title">Reception Activity & Alerts</h2><button class="btn btn-xs btn-soft" onclick="switchRoleTab(\'overview\')">← Back</button></div><h3 class="section-title">Enrollment Applications & Waitlist</h3>'+applicationCards+'<h3 class="section-title">Reception Alerts</h3><p class="muted">Important receptionist updates from shared school records.</p>'+(rows.length?rows.map(r=>'<div class="sub-card stack-1"><div class="flex-between"><strong>'+esc(r.title||'Reception update')+'</strong><span class="badge badge-sky">'+esc(r.kind||'Update')+'</span></div><div style="font-size:12px;">'+esc(r.message||'')+'</div><div class="muted">'+esc(getBranchLabel(r.branchId))+' · '+esc(r.createdAt||'')+'</div></div>').join(''):'<p class="muted">No reception alerts have arrived.</p>')+'</div>';
+    }
+
+    async function adminSetAdmissionStatus(recordId,status) {
+      if(!currentUser||currentUser.role!=='Admin') return;
+      const record=(state.receptionRecords||[]).find(r=>r.id===recordId&&r.kind==='admission_application');
+      if(!record) return showToast('Enrollment application was not found. Refresh and try again.');
+      const updated={...record,status,reviewedAt:new Date().toISOString(),reviewedBy:currentUser.name};
+      try {
+        await queueWorkspaceRecord('reception_record',updated);
+        Object.assign(record,updated);
+        persistAll('Updated enrollment application '+record.name+' to '+status);
+        renderCurrentRoleView();
+        showToast('Application status saved: '+status);
+      } catch(error) { showToast('Could not update application: '+(error.message||'Sync error')); }
     }
 
     function renderAdminTab(tab) {
