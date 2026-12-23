@@ -4194,7 +4194,7 @@ async function saveFeeCredit(e) {
         periodLabel:getPeriodLabel(adminPeriodMode),
         filename:'TinyToes_Admin_Accounting_'+String(adminPeriodMode).replace(/[^a-z0-9_-]/gi,'-')+'_'+getTodayISO()+'.pdf',
         reportTitle:'ADMIN ACCOUNTING & FINANCIAL REPORT',expenseRows,
-        financialSummary:{incomeCents:d.totalIncome,expenseCents:d.totalExpenses,netCents:d.net,voidedCount:0,pendingVoidCount:0}
+        financialSummary:{incomeCents:d.totalIncome,expenseCents:d.totalExpenses,recoveryCents:d.totalRecoveries,netCents:d.net,voidedCount:0,pendingVoidCount:0}
       });
       if(totalDebits!==totalCredits)showToast('PDF generated. Please review the journal balance warning on screen.');
     }
@@ -5801,7 +5801,7 @@ async function saveFeeCredit(e) {
       y -= 78;
       if (financialSummary) {
         txt('FINANCIAL SUMMARY', 38, y, 9, true, plum); y -= 18;
-        const summaryItems = [['Collections', money(financialSummary.incomeCents)], ['Expenses', money(financialSummary.expenseCents)], ['Net cashflow', money(financialSummary.netCents)], ['Voided receipts', String(financialSummary.voidedCount || 0)], ['Pending voids', String(financialSummary.pendingVoidCount || 0)]];
+        const summaryItems = [['Total income', money(financialSummary.incomeCents)], ['Total expenses', money(financialSummary.expenseCents)], ['Expense recoveries', money(financialSummary.recoveryCents || 0)], ['Net operating surplus', money(financialSummary.netCents)], ['Voided receipts', String(financialSummary.voidedCount || 0)], ['Pending voids', String(financialSummary.pendingVoidCount || 0)]];
         summaryItems.forEach((item, i) => { const col = i % 3, row = Math.floor(i / 3), x = 38 + col * 176, top = y - row * 48; rect(x, top + 12, 164, 38, pale); txt(item[0].toUpperCase(), x + 8, top, 6.5, true, '0.48 0.38 0.39'); txt(item[1], x + 8, top - 17, 11, true, plum); });
         y -= Math.ceil(summaryItems.length / 3) * 48 + 8;
       }
@@ -5850,7 +5850,7 @@ async function saveFeeCredit(e) {
       if (expenseRows.length || financialSummary) {
         ensure(55);
         y -= 8;
-        txt('EXPENSE DETAILS', 38, y, 9, true, plum); y -= 18;
+        txt('EXPENSE & RECOVERY DETAILS', 38, y, 9, true, plum); y -= 18;
         const drawExpenseHeader = () => { rect(38, y + 10, 519, 20, plum); txt('DATE', 47, y - 3, 7, true, '1 1 1'); txt('BRANCH', 105, y - 3, 7, true, '1 1 1'); txt('CATEGORY / DESCRIPTION', 190, y - 3, 7, true, '1 1 1'); txt('METHOD', 420, y - 3, 7, true, '1 1 1'); txt('AMOUNT', 493, y - 3, 7, true, '1 1 1'); y -= 25; };
         drawExpenseHeader();
         if (!expenseRows.length) { txt('No expenses were recorded for this selection.', 48, y, 8, false); y -= 18; }
