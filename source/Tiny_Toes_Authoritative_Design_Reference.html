@@ -1297,14 +1297,18 @@
           error.classList.remove('hidden');
         }
       }
-      window.addEventListener('error', function () {
+      window.addEventListener('error', function (event) {
+        var detail = event && event.message ? String(event.message) : 'Unknown JavaScript error';
+        if (event && event.lineno) detail += ' (line ' + event.lineno + ')';
         window.setTimeout(function () {
-          revealSignIn('A startup script failed. Please sign in again. Your saved school records and pending offline work have not been deleted.');
+          revealSignIn('Startup error: ' + detail + '. Please share this exact message with support. Your saved school records and pending offline work have not been deleted.');
         }, 0);
       });
-      window.addEventListener('unhandledrejection', function () {
+      window.addEventListener('unhandledrejection', function (event) {
+        var reason = event && event.reason;
+        var detail = reason && reason.message ? String(reason.message) : String(reason || 'Unknown rejected startup operation');
         window.setTimeout(function () {
-          revealSignIn('A startup operation failed. Please sign in again. Your saved school records and pending offline work have not been deleted.');
+          revealSignIn('Startup operation error: ' + detail + '. Please share this exact message with support. Your saved school records and pending offline work have not been deleted.');
         }, 0);
       });
       window.setTimeout(function () {
