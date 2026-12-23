@@ -4183,34 +4183,67 @@ async function saveFeeCredit(e) {
       return {accounts,entries,trial,totalIncome,totalExpenses,totalRecoveries,cashBalance,feeArrears,net:totalIncome-totalExpenses+totalRecoveries,receipts,expenses,recoveries};
     }
 
+    async function downloadAdminAccountingPDF() {
+      if(!currentUser||currentUser.role!=='Admin'){showToast('Administrator access is required.');return;}
+      const d=getAdminAccountingData();
+      const recoveryRows=d.recoveries.map(x=>({...x,category:'Expense recovery (inflow)',description:x.description||'Expense recovery'}));
+      const expenseRows=[...d.expenses,...recoveryRows].map(e=>({...e,branchName:getBranchById(e.branchId)?.name||getBranchLabel(e.branchId)}));
+      const totalDebits=d.entries.reduce((n,e)=>n+e.debit,0), totalCredits=d.entries.reduce((n,e)=>n+e.credit,0);
+      await createProfessionalCashierPDF({
+        rows:d.receipts,branchLabel:getBranchLabel(activeBranchId),cashierLabel:'Admin Accounting Report',
+        periodLabel:getPeriodLabel(adminPeriodMode),
+        filename:'TinyToes_Admin_Accounting_'+String(adminPeriodMode).replace(/[^a-z0-9_-]/gi,'-')+'_'+getTodayISO()+'.pdf',
+        reportTitle:'ADMIN ACCOUNTING & FINANCIAL REPORT',expenseRows,
+        financialSummary:{incomeCents:d.totalIncome,expenseCents:d.totalExpenses,netCents:d.net,voidedCount:0,pendingVoidCount:0}
+      });
+      if(totalDebits!==totalCredits)showToast('PDF generated. Please review the journal balance warning on screen.');
+    }
+
     function renderAdminAccountingTab(tab) {
       if(!currentUser||currentUser.role!=='Admin')return '<div class="card">Administrator access is required.</div>';
       const d=getAdminAccountingData(), money=v=>centsToUSD(v||0);
-      const links=[['accounting_chart','📚','Chart of Accounts','Account codes and account classifications'],['accounting_journal','🧾','Journal Register','Double-entry record of receipts, expenses and recoveries'],['accounting_ledger','📖','General Ledger','Account-level debit and credit movements'],['accounting_trial_balance','⚖️','Trial Balance','Check that debit and credit balances agree'],['accounting_income_statement','📈','Income Statement','Income, expenditure and operating surplus'],['accounting_balance_sheet','🏦','Financial Position','Cash and fee-arrears snapshot']];
+      const links=[
+        ['accounting_income_statement','📈','Income Statement','Total income, expenses, recoveries and surplus'],
+        ['accounting_balance_sheet','🏦','Financial Position','Cash, fee arrears and indicative net assets'],
+        ['accounting_journal','🧾','Journal Register','All recorded double-entry transactions'],
+        ['accounting_ledger','📖','General Ledger','Account-by-account movements and totals'],
+        ['accounting_trial_balance','⚖️','Trial Balance','Debit and credit balances must agree'],
+        ['accounting_chart','📚','Chart of Accounts','Account codes and classifications']
+      ];
+      const totalDebits=d.entries.reduce((n,e)=>n+e.debit,0),totalCredits=d.entries.reduce((n,e)=>n+e.credit,0);
+      const summary='<div class="grid-2"><div class="kpi-tile"><div class="kpi-label">Total Income</div><div class="kpi-val">'+money(d.totalIncome)+'</div></div><div class="kpi-tile"><div class="kpi-label">Total Expenses</div><div class="kpi-val">'+money(d.totalExpenses)+'</div></div><div class="kpi-tile"><div class="kpi-label">Expense Recoveries</div><div class="kpi-val">'+money(d.totalRecoveries)+'</div></div><div class="kpi-tile"><div class="kpi-label">Net Operating Surplus</div><div class="kpi-val">'+money(d.net)+'</div></div></div>';
+      const pdfButton='<button type="button" class="btn btn-plum" onclick="downloadAdminAccountingPDF()">Download Full Accounting PDF</button>';
       if(tab==='accounting'){
-        return '<div class="card stack-3"><div><div class="flex-between"><h2 class="section-title">Admin Accounting System</h2><span class="badge badge-plum">Cash basis</span></div><p class="muted">Accounting reports are generated from existing receipts, expense entries and recoveries. Select a branch and reporting period using the controls below.</p></div>'+renderPeriodControlsHTML()+'<div class="grid-2"><div class="kpi-tile"><div class="kpi-label">Income</div><div class="kpi-val">'+money(d.totalIncome)+'</div></div><div class="kpi-tile"><div class="kpi-label">Expenses</div><div class="kpi-val">'+money(d.totalExpenses)+'</div></div><div class="kpi-tile"><div class="kpi-label">Recoveries</div><div class="kpi-val">'+money(d.totalRecoveries)+'</div></div><div class="kpi-tile"><div class="kpi-label">Operating Surplus</div><div class="kpi-val">'+money(d.net)+'</div></div></div><div class="grid-2">'+links.map(x=>'<button type="button" class="sub-card stack-2" style="text-align:left;cursor:pointer;min-height:105px;" onclick="switchRoleTab(\''+x[0]+'\')"><div class="flex-between"><span style="font-size:20px;">'+x[1]+'</span><span style="color:var(--plum);font-weight:900;">Open →</span></div><strong>'+x[2]+'</strong><span class="muted">'+x[3]+'</span></button>').join('')+'</div><p class="muted">Existing Accountant and Admin financial records remain the source data. These views do not create duplicate transactions.</p></div>';
+        return '<div class="card stack-3"><div><div class="flex-between"><h2 class="section-title">Admin Accounting System</h2><span class="badge badge-plum">Cash basis</span></div><p class="muted">Financial totals are calculated from recorded receipts, expenses and recoveries. Choose the branch and reporting period before reviewing or downloading.</p></div>'+renderPeriodControlsHTML()+'<div class="sub-card stack-2"><strong>Financial Summary</strong>'+summary+'<div class="muted">Recorded cash position: <strong>'+money(d.cashBalance)+'</strong> · Fee arrears: <strong>'+money(d.feeArrears)+'</strong></div>'+pdfButton+'</div><h3 class="section-title">Accounting Reports — in recommended order</h3><div class="grid-2">'+links.map(x=>'<button type="button" class="sub-card stack-2" style="text-align:left;cursor:pointer;min-height:105px;" onclick="switchRoleTab(\''+x[0]+'\')"><div class="flex-between"><span style="font-size:20px;">'+x[1]+'</span><span style="color:var(--plum);font-weight:900;">Open →</span></div><strong>'+x[2]+'</strong><span class="muted">'+x[3]+'</span></button>').join('')+'</div><p class="muted">These reports use existing financial records and do not create duplicate transactions.</p></div>';
       }
       const back='<div class="flex-between"><h2 class="section-title">'+(links.find(x=>x[0]===tab)?.[2]||'Accounting')+'</h2><button type="button" class="btn btn-xs btn-soft" onclick="switchRoleTab(\'accounting\')">← Back to Accounting</button></div>';
       const controls=renderPeriodControlsHTML();
       const table=(headers,rows)=>'<div style="overflow-x:auto;"><table class="data-table" style="width:100%;font-size:12px;"><thead><tr>'+headers.map(x=>'<th>'+x+'</th>').join('')+'</tr></thead><tbody>'+rows+'</tbody></table></div>';
-      let body='';
+      let body='',sectionTotal='';
       if(tab==='accounting_chart'){
-        body=table(['Code','Account name','Classification'],d.accounts.map(a=>'<tr><td>'+a.code+'</td><td>'+a.name+'</td><td>'+a.type+'</td></tr>').join(''))+'<p class="muted">Fee arrears are shown as a memorandum receivable based on learner fee balances; they are not posted as cash receipts.</p>';
+        body=table(['Code','Account name','Classification'],d.accounts.map(a=>'<tr><td>'+a.code+'</td><td>'+a.name+'</td><td>'+a.type+'</td></tr>').join(''))+'<p class="muted">Fee arrears are shown as a memorandum receivable and are not posted as cash receipts.</p>';
+        sectionTotal='<div class="sub-card"><strong>Accounts listed: '+d.accounts.length+'</strong><div class="muted">Transactions in selected period: '+d.entries.length+' · Total journal movement: '+money(totalDebits)+'</div></div>';
       }else if(tab==='accounting_journal'){
-        body=table(['Date','Reference / Description','Debit account','Credit account','Amount'],d.entries.slice().reverse().map(e=>'<tr><td>'+esc(e.date)+'</td><td>'+esc(e.ref+' · '+e.description)+'</td><td>'+esc(e.debitAccount)+'</td><td>'+esc(e.creditAccount)+'</td><td>'+money(e.debit)+'</td></tr>').join(''))||'<p class="muted">No journal entries for this period.</p>';
+        body=table(['Date','Reference / Description','Debit account','Credit account','Amount'],d.entries.slice().reverse().map(e=>'<tr><td>'+esc(e.date)+'</td><td>'+esc(e.ref+' · '+e.description)+'</td><td>'+esc(e.debitAccount)+'</td><td>'+esc(e.creditAccount)+'</td><td>'+money(e.debit)+'</td></tr>').join('')+'<tr><th colspan="4">TOTAL JOURNAL DEBITS / CREDITS</th><th>'+money(totalDebits)+'</th></tr>');
         if(!d.entries.length)body='<p class="muted">No journal entries for this period.</p>';
+        sectionTotal='<div class="grid-2"><div class="kpi-tile"><div class="kpi-label">Total Debits</div><div class="kpi-val">'+money(totalDebits)+'</div></div><div class="kpi-tile"><div class="kpi-label">Total Credits</div><div class="kpi-val">'+money(totalCredits)+'</div></div></div>';
       }else if(tab==='accounting_ledger'){
         const rows=[];d.entries.slice().reverse().forEach(e=>{rows.push('<tr><td>'+esc(e.date)+'</td><td>'+esc(e.ref)+'</td><td>'+esc(e.debitAccount)+'</td><td>'+money(e.debit)+'</td><td>—</td></tr>');rows.push('<tr><td>'+esc(e.date)+'</td><td>'+esc(e.ref)+'</td><td>'+esc(e.creditAccount)+'</td><td>—</td><td>'+money(e.credit)+'</td></tr>');});
-        body=table(['Date','Reference','Account','Debit','Credit'],rows.join(''));if(!rows.length)body='<p class="muted">No ledger movements for this period.</p>';
+        body=table(['Date','Reference','Account','Debit','Credit'],rows.join('')+'<tr><th colspan="3">TOTAL MOVEMENTS</th><th>'+money(totalDebits)+'</th><th>'+money(totalCredits)+'</th></tr>');if(!rows.length)body='<p class="muted">No ledger movements for this period.</p>';
+        sectionTotal='<div class="sub-card"><strong>Total ledger debits: '+money(totalDebits)+'</strong><br><strong>Total ledger credits: '+money(totalCredits)+'</strong></div>';
       }else if(tab==='accounting_trial_balance'){
-        body=table(['Code','Account','Debit balance','Credit balance'],d.trial.map(a=>'<tr><td>'+a.code+'</td><td>'+a.name+'</td><td>'+money(a.debitBalance)+'</td><td>'+money(a.creditBalance)+'</td></tr>').join('')+'<tr><th colspan="2">Totals</th><th>'+money(d.trial.reduce((n,a)=>n+a.debitBalance,0))+'</th><th>'+money(d.trial.reduce((n,a)=>n+a.creditBalance,0))+'</th></tr>')+'<p class="muted">This trial balance is generated from the cash-basis journal entries displayed above.</p>';
+        const td=d.trial.reduce((n,a)=>n+a.debitBalance,0),tc=d.trial.reduce((n,a)=>n+a.creditBalance,0);
+        body=table(['Code','Account','Debit balance','Credit balance'],d.trial.map(a=>'<tr><td>'+a.code+'</td><td>'+a.name+'</td><td>'+money(a.debitBalance)+'</td><td>'+money(a.creditBalance)+'</td></tr>').join('')+'<tr><th colspan="2">TOTALS</th><th>'+money(td)+'</th><th>'+money(tc)+'</th></tr>')+'<p class="muted">Generated from the cash-basis journal entries displayed above.</p>';
+        sectionTotal='<div class="sub-card"><strong>Trial balance total debits: '+money(td)+'</strong><br><strong>Trial balance total credits: '+money(tc)+'</strong><br><span class="muted">'+(Math.abs(td-tc)<1?'Debits and credits agree.':'Warning: investigate the difference of '+money(Math.abs(td-tc))+'.')+'</span></div>';
       }else if(tab==='accounting_income_statement'){
-        body='<div class="grid-2"><div class="kpi-tile"><div class="kpi-label">Total income</div><div class="kpi-val">'+money(d.totalIncome)+'</div></div><div class="kpi-tile"><div class="kpi-label">Total expenditure</div><div class="kpi-val">'+money(d.totalExpenses)+'</div></div><div class="kpi-tile"><div class="kpi-label">Expense recoveries</div><div class="kpi-val">'+money(d.totalRecoveries)+'</div></div><div class="kpi-tile"><div class="kpi-label">Net operating surplus</div><div class="kpi-val">'+money(d.net)+'</div></div></div>'+table(['Statement item','Amount'],[['School fees and other income',money(d.totalIncome)],['Operating expenses',money(d.totalExpenses)],['Expense recoveries',money(d.totalRecoveries)],['Net operating surplus',money(d.net)]].map(x=>'<tr><td>'+x[0]+'</td><td>'+x[1]+'</td></tr>').join(''));
+        body=table(['Statement item','Amount'],[['School fees and other income',money(d.totalIncome)],['Operating expenses',money(d.totalExpenses)],['Expense recoveries',money(d.totalRecoveries)],['NET OPERATING SURPLUS',money(d.net)]].map(x=>'<tr><td>'+x[0]+'</td><td>'+x[1]+'</td></tr>').join(''));
+        sectionTotal='<div class="sub-card"><strong>Net operating surplus / (deficit): '+money(d.net)+'</strong></div>';
       }else if(tab==='accounting_balance_sheet'){
         const assets=d.cashBalance+d.feeArrears;
-        body='<div class="grid-2"><div class="kpi-tile"><div class="kpi-label">Cash position</div><div class="kpi-val">'+money(d.cashBalance)+'</div></div><div class="kpi-tile"><div class="kpi-label">Outstanding fee balances</div><div class="kpi-val">'+money(d.feeArrears)+'</div></div><div class="kpi-tile"><div class="kpi-label">Indicative assets</div><div class="kpi-val">'+money(assets)+'</div></div></div>'+table(['Financial position item','Amount'],[['Cash (net recorded collections less payments)',money(d.cashBalance)],['Fee arrears (memorandum receivable)',money(d.feeArrears)],['Indicative assets',money(assets)],['Liabilities',money(0)],['Net assets (indicative)',money(assets)]].map(x=>'<tr><td>'+x[0]+'</td><td>'+x[1]+'</td></tr>').join(''))+'<p class="muted">This is an indicative cash-basis snapshot. Supplier payables, loans, fixed assets, depreciation and opening balances are not yet included.</p>';
+        body=table(['Financial position item','Amount'],[['Cash (net recorded collections less payments)',money(d.cashBalance)],['Fee arrears (memorandum receivable)',money(d.feeArrears)],['Indicative assets',money(assets)],['Liabilities recorded in this cash-basis view',money(0)],['Net assets (indicative)',money(assets)]].map(x=>'<tr><td>'+x[0]+'</td><td>'+x[1]+'</td></tr>').join(''));
+        sectionTotal='<div class="sub-card"><strong>Indicative net assets: '+money(assets)+'</strong></div><p class="muted">Supplier payables, loans, fixed assets, depreciation and opening balances are not yet included.</p>';
       }
-      return '<div class="card stack-3">'+back+controls+body+'</div>';
+      return '<div class="card stack-3">'+back+controls+'<div class="sub-card stack-2"><strong>Financial totals for this section</strong>'+summary+sectionTotal+pdfButton+'</div>'+body+'</div>';
     }
 
     function renderAdminTab(tab) {
