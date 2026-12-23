@@ -4129,7 +4129,7 @@ async function saveFeeCredit(e) {
         ['reception_qr_settings','🔐','Pickup QR Settings','Configure pickup token validity for branches']
       ];
       const cards=dashboardLinks.map(x=>'<button type="button" class="sub-card stack-2" style="text-align:left;cursor:pointer;min-height:112px;" onclick="switchRoleTab(\''+x[0]+'\')"><div class="flex-between"><strong>'+x[1]+' '+x[2]+'</strong><span style="color:var(--plum);font-weight:900;">Open →</span></div><span class="muted">'+x[3]+'</span></button>').join('');
-      return '<div class="card stack-3"><div class="flex-between"><div><h2 class="section-title">Reception Activity</h2><p class="muted">Choose a dashboard below to view records, review approvals, manage alerts and configure pickup QR settings. Each section opens separately to avoid duplicate information.</p></div><button class="btn btn-xs btn-soft" onclick="switchRoleTab(\'overview\')">← Back</button></div><div class="grid-2">'+cards+'</div></div>';
+      return '<div class="card stack-3"><div><h2 class="section-title">Reception Activity</h2><p class="muted">Choose a dashboard below to view records, review approvals, manage alerts and configure pickup QR settings. Each section opens separately to avoid duplicate information.</p></div><div class="grid-2">'+cards+'</div></div>';
     }
 
     async function adminSetAdmissionStatus(recordId,status) {
