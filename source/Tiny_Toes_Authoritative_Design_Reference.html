@@ -6644,6 +6644,33 @@ async function saveFeeCredit(e) {
       startPeriodicSync();
     });
   </script>
+  <script id="tinyToesRestoreWatchdog">
+    (function () {
+      function armRestoreGuard() {
+        window.setTimeout(function () {
+          var restore = document.getElementById('sessionRestoreView');
+          var login = document.getElementById('loginView');
+          if (!restore || restore.classList.contains('hidden')) return;
+          restore.classList.add('hidden');
+          if (login) login.classList.remove('hidden');
+          try {
+            if (typeof renderLoginScreen === 'function') renderLoginScreen();
+            if (typeof showLoginError === 'function') {
+              showLoginError('Session restoration took too long. Please sign in again. Your saved school records and pending offline work have not been deleted.');
+            } else {
+              var message = document.getElementById('loginError');
+              if (message) {
+                message.textContent = 'Session restoration took too long. Please sign in again. Your saved school records and pending offline work have not been deleted.';
+                message.classList.remove('hidden');
+              }
+            }
+          } catch (guardError) {}
+        }, 20000);
+      }
+      if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', armRestoreGuard, { once: true });
+      else armRestoreGuard();
+    })();
+  </script>
   <script>
     if ("serviceWorker" in navigator && location.protocol === "https:") {
       window.addEventListener("load", () => navigator.serviceWorker.register("./sw.js").catch(() => {}));
