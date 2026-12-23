@@ -3471,19 +3471,54 @@
         enquiries:{title:'Admissions & Enquiries',kind:'enquiry',fields:[['name','Parent / guardian name','text',true],['phone','Contact number','tel',true],['learner','Prospective learner name','text',false],['className','Class interested in','text',false],['details','Enquiry details','text',true]],admin:true},
         appointments:{title:'Parent Appointments',kind:'appointment',fields:[['name','Parent / guardian name','text',true],['phone','Contact number','tel',false],['person','Meeting with','text',true],['date','Appointment date','date',true],['time','Appointment time','time',true],['details','Reason for meeting','text',false]],admin:true},
         call_log:{title:'Messages & Call Logs',kind:'call',fields:[['name','Caller / parent name','text',true],['phone','Contact number','tel',false],['person','Message for staff member','text',true],['details','Message / call summary','text',true]],admin:true},
-        authorized_pickup:{title:'Authorized Pickup Registration',kind:'authorized_pickup',fields:[['learner','Learner full name','text',true],['name','Authorized collector full name','text',true],['relationship','Relationship to learner','text',true],['phone','Collector phone number','tel',true],['pin','Parent-approved 6-digit pickup PIN','password',true],['notes','Restrictions / notes','text',false]],admin:true},collection_desk:{title:'Learner Arrival & Collection Desk',kind:'Learner Arrival & Collection Desk',fields:[['learner','Learner full name','text',true],['name','Collector full name','text',true],['phone','Collector phone number','tel',true],['pin','Collector pickup PIN','password',true],['details','Collection note / concern','text',false]],admin:true},
+        authorized_pickup:{title:'Authorized Pickup Registration',kind:'authorized_pickup',fields:[['learner','Learner full name','text',true],['name','Authorized collector full name','text',true],['relationship','Relationship to learner','text',true],['phone','Collector phone number','tel',true],['pin','Parent-approved 6-digit pickup PIN','password',true],['notes','Restrictions / notes','text',false]],admin:true},collection_desk:{title:'Learner Arrival & Collection Desk',kind:'collection',fields:[['learner','Learner full name','text',true],['name','Collector full name','text',true],['phone','Collector phone number','tel',true],['pin','Collector pickup PIN','password',true],['details','Collection note / concern','text',false]],admin:true},
         reception_notices:{title:'Announcements',kind:'notice',fields:[['name','Notice title','text',true],['details','Notice message (for approval)','text',true]],admin:true}
       };
       const cfg=configs[tab];
       if(cfg){
         const list=rows.filter(r=>r.kind===cfg.kind).sort((x,y)=>String(y.createdAt||'').localeCompare(String(x.createdAt||'')));
-        return '<div class="card stack-3"><div class="flex-between"><h2 class="section-title">'+cfg.title+'</h2>'+back+'</div><form class="stack-2" onsubmit="saveReceptionRecord(event,\''+cfg.kind+'\')">'+cfg.fields.map(f=>formField('rec_'+f[0],f[1],f[2],f[3])).join('')+'<button class="btn btn-plum" type="submit">Save '+(cfg.kind==='notice'?'for Admin approval':'Record')+'</button></form><h3 class="section-title">Recent records</h3>'+(list.length?list.slice(0,50).map(r=>'<div class="sub-card stack-1"><div class="flex-between"><strong>'+esc(r.name||r.learner||cfg.title)+'</strong><span class="badge badge-sky">'+esc(r.status||'Recorded')+'</span></div><div style="font-size:11px;color:var(--muted)">'+esc(r.date||'')+' '+esc(r.time||'')+'</div><div style="font-size:12px;">'+esc(r.details||r.purpose||r.person||'')+'</div></div>').join(''):'<p class="muted">No records yet.</p>')+'</div>';
+        return '<div class="card stack-3"><div class="flex-between"><h2 class="section-title">'+cfg.title+'</h2>'+back+'</div><form class="stack-2" onsubmit="saveReceptionRecord(event,\''+cfg.kind+'\')">'+cfg.fields.map(f=>formField('rec_'+f[0],f[1],f[2],f[3])).join('')+'<button class="btn btn-plum" type="submit">Save '+(cfg.kind==='notice'?'for Admin approval':'Record')+'</button></form><h3 class="section-title">Recent records</h3>+(tab==='collection_desk'?'<div class="sub-card stack-2"><h3 class="section-title">Verify Pickup QR</h3><label class="label" for="pickupQrToken">QR token</label><textarea id="pickupQrToken" class="textarea" rows="2" placeholder="Scan or paste the pickup token"></textarea><label class="label" for="pickupQrPin">Six-digit pickup PIN</label><input id="pickupQrPin" class="input" type="password" inputmode="numeric" maxlength="6" autocomplete="off" placeholder="6-digit PIN"><button type="button" class="btn btn-plum" onclick="verifyPickupQrAtDesk()">Verify QR & PIN</button><div id="pickupQrVerifyResult" aria-live="polite"></div></div>':'')'+(list.length?list.slice(0,50).map(r=>'<div class="sub-card stack-1"><div class="flex-between"><strong>'+esc(r.name||r.learner||cfg.title)+'</strong><span class="badge badge-sky">'+esc(r.status||'Recorded')+'</span></div><div style="font-size:11px;color:var(--muted)">'+esc(r.date||'')+' '+esc(r.time||'')+'</div><div style="font-size:12px;">'+esc(r.details||r.purpose||r.person||'')+'</div></div>').join(''):'<p class="muted">No records yet.</p>')+'</div>';
       }
       if(tab==='reception_report') return '<div class="card stack-3"><div class="flex-between"><h2 class="section-title">Daily Reception Report</h2>'+back+'</div><div class="sub-card"><strong>'+esc(today)+'</strong><div class="grid-2" style="margin-top:8px;">'+[['Visitors','visitor'],['Admissions enquiries','enquiry'],['Appointments','appointment'],['Calls/messages','call'],['Collection notes','collection'],['Announcements','notice']].map(x=>'<div><strong>'+rows.filter(r=>r.kind===x[1]&&r.date===today).length+'</strong><div class="muted">'+x[0]+'</div></div>').join('')+'</div></div><div class="sub-card">'+rows.filter(r=>r.date===today).map(r=>'<p><strong>'+esc(r.kind)+'</strong> · '+esc(r.name||r.learner||'')+' · '+esc(r.createdAt||'')+'</p>').join('')+'</div></div>';
       return '<div class="card">'+back+'<p>Choose a reception section from the dashboard.</p></div>';
     }
 
     async function hashPickupPin(pin,salt) { if(!window.crypto||!crypto.subtle) throw new Error('Secure PIN hashing is unavailable on this device.'); const bytes=new TextEncoder().encode(String(salt)+':'+String(pin)); const digest=await crypto.subtle.digest('SHA-256',bytes); return Array.from(new Uint8Array(digest)).map(x=>x.toString(16).padStart(2,'0')).join(''); }
+
+    async function generatePickupQr(recordId) {
+      const record=(state.receptionRecords||[]).find(r=>r.id===recordId&&r.kind==='authorized_pickup');
+      if(!record||record.status!=='Approved') return showToast('Only an approved pickup can receive a QR token.');
+      try {
+        const result=await TinyToesAPI.issuePickupQr(recordId,24);
+        const token=String(result.token||result.qr_token||'');
+        if(!token) throw new Error('The server did not return a QR token.');
+        const panel=document.getElementById('pickupQrResult');
+        if(panel) {
+          panel.innerHTML='<strong>Private pickup QR token — '+esc(record.learner)+'</strong><p class="muted">Show this token only to the authorized collector. It is displayed once and expires in 24 hours.</p><textarea class="textarea" readonly rows="3">'+esc(token)+'</textarea><button type="button" class="btn btn-xs btn-soft" onclick="navigator.clipboard&&navigator.clipboard.writeText('+JSON.stringify(token)+').then(()=>showToast(\'Token copied\')).catch(()=>showToast(\'Select and copy the token manually\'))">Copy token</button>';
+          panel.scrollIntoView({behavior:'smooth',block:'nearest'});
+        } else showToast('QR token issued. Open Collection Desk to view the token.');
+      } catch(error) { showToast('Could not issue pickup QR: '+(error.message||'Server error')); }
+    }
+    async function revokePickupQr(recordId) {
+      try { await TinyToesAPI.revokePickupQr(recordId); showToast('Pickup QR token revoked.'); }
+      catch(error) { showToast('Could not revoke QR token: '+(error.message||'Server error')); }
+    }
+    async function verifyPickupQrAtDesk() {
+      const tokenEl=document.getElementById('pickupQrToken');
+      const pinEl=document.getElementById('pickupQrPin');
+      const resultEl=document.getElementById('pickupQrVerifyResult');
+      const token=String(tokenEl&&tokenEl.value||'').trim();
+      const pin=String(pinEl&&pinEl.value||'').trim();
+      if(!token||!/^\\d{6}$/.test(pin)) return showToast('Enter the QR token and six-digit pickup PIN.');
+      try {
+        const result=await TinyToesAPI.verifyPickupQr(token,pin);
+        if(resultEl) resultEl.innerHTML='<div class="sub-card"><strong>PIN VERIFIED — STAFF CONFIRMATION REQUIRED</strong><p class="muted">'+esc(result.learner_name||result.learner||'Learner identity verified')+' · '+esc(result.collector_name||result.collector||'Authorized collector')+'</p><p class="muted">Check the collector’s identity and confirm the release in person. The QR scan alone does not authorize release.</p></div>';
+        if(pinEl) pinEl.value='';
+      } catch(error) {
+        if(resultEl) resultEl.innerHTML='<div class="sub-card"><strong>UNVERIFIED — DO NOT RELEASE</strong><p class="muted">'+esc(error.message||'QR verification failed')+'</p></div>';
+        if(pinEl) pinEl.value='';
+      }
+    }
 
     async function saveReceptionRecord(event, kind) {
       event.preventDefault();
