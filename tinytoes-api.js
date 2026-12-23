@@ -660,6 +660,19 @@
     }
   }
 
+  async function issuePickupQr(pickupRecordId, expiresInHours = 24) {
+    if (!pickupRecordId) throw new Error('Select an approved pickup record first.');
+    return request('/api/pickup-qr/issue', { method: 'POST', body: { pickup_record_id: String(pickupRecordId), expires_in_hours: expiresInHours } });
+  }
+  async function verifyPickupQr(token, pin) {
+    if (!token || !/^\\d{6}$/.test(String(pin || ''))) throw new Error('Enter the QR token and the six-digit pickup PIN.');
+    return request('/api/pickup-qr/verify', { method: 'POST', body: { token: String(token).trim(), pin: String(pin) } });
+  }
+  async function revokePickupQr(pickupRecordId) {
+    if (!pickupRecordId) throw new Error('Select a pickup record first.');
+    return request('/api/pickup-qr/revoke', { method: 'POST', body: { pickup_record_id: String(pickupRecordId) } });
+  }
+
   window.TinyToesAPI = Object.freeze({
     API_BASE, request, connectionTest, login, me, logout, restoreOfflineSession, clearLastAccount,
     branches, createBranch, updateBranch, mapBranch, learners, createLearner, users, cachedUsers, createUser, updateUser,
