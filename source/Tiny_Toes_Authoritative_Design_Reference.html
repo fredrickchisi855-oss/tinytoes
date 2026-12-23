@@ -1283,6 +1283,38 @@
     }
 
   </style>
+  <script id="tinyToesEarlyBootGuard">
+    (function () {
+      function revealSignIn(message) {
+        var restore = document.getElementById('sessionRestoreView');
+        var login = document.getElementById('loginView');
+        if (!restore || !login) return;
+        restore.classList.add('hidden');
+        login.classList.remove('hidden');
+        var error = document.getElementById('loginError');
+        if (error) {
+          error.textContent = message || 'The workspace could not finish starting. Please sign in again. Your saved school records and pending offline work have not been deleted.';
+          error.classList.remove('hidden');
+        }
+      }
+      window.addEventListener('error', function () {
+        window.setTimeout(function () {
+          revealSignIn('A startup script failed. Please sign in again. Your saved school records and pending offline work have not been deleted.');
+        }, 0);
+      });
+      window.addEventListener('unhandledrejection', function () {
+        window.setTimeout(function () {
+          revealSignIn('A startup operation failed. Please sign in again. Your saved school records and pending offline work have not been deleted.');
+        }, 0);
+      });
+      window.setTimeout(function () {
+        var restore = document.getElementById('sessionRestoreView');
+        if (restore && !restore.classList.contains('hidden')) {
+          revealSignIn('Workspace startup took too long. Please sign in again. Your saved school records and pending offline work have not been deleted.');
+        }
+      }, 12000);
+    })();
+  </script>
 </head>
 <body>
   <div id="tinyToesSplash" role="status" aria-label="Loading Tiny Toes Daycare and Pre-School">
