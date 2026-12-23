@@ -2955,8 +2955,6 @@
         try { localStorage.removeItem('tinytoesSignedOutLocally'); } catch (storageError) {}
         document.getElementById('loginPassword').value = '';
         await startSession(user);
-        if (user.offlineVerificationSaved === true) showToast('This device is verified for offline sign-in.');
-        else if (user.offlineVerificationSaved === false) showToast('Online sign-in worked, but offline verification was not saved: ' + user.offlineVerificationError);
       } catch (error) {
         showLoginError(error && error.message ? error.message : 'Sign-in failed. Please try again.');
       } finally {
@@ -3053,7 +3051,6 @@
       cashierDraft.receiptNo = formatReceiptNo(opBranch.nextReceiptNo);
       renderBottomNav();
       renderCurrentRoleView();
-      showToast(`Scope: ${getBranchLabel(activeBranchId)}`);
     }
 
     async function startSession(user, chosenBranch = '') {
@@ -3160,7 +3157,6 @@
       startVoidRequestPolling();
       startAdminReceiptPolling();
       startRealtimeSync();
-      showToast(`Signed in: ${user.name}`);
     }
 
     async function logoutUser() {
