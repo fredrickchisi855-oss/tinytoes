@@ -3283,8 +3283,10 @@
       // Admin report sub-dashboards are intentionally hidden from the main menu,
       // but must remain valid destinations from the Reports & Balances hub.
       const adminReportTabs = ['management_overview', 'lesson_plans', 'parent_messages', 'transport', 'finance', 'arrears', 'ledger', 'day_end', 'expenses', 'receipts_rep', 'staff_add', 'staff_manage', 'portal_accounts', 'portal_add', 'portal_manage', 'academic_period', 'term_fees', 'term_balances', 'learner_add', 'learner_manage', 'branch_add', 'branch_manage', 'payment_methods', 'payment_balances', 'reception_activity'];
+      const receptionistSubTabs = ['register', 'admission_application', 'visitors', 'enquiries', 'appointments', 'call_log', 'authorized_pickup', 'collection_desk', 'reception_notices', 'reception_report'];
       const isAllowed = allowed.some(tab => tab.id === tabId) ||
-        (currentUser && currentUser.role === 'Admin' && adminReportTabs.includes(tabId));
+        (currentUser && currentUser.role === 'Admin' && adminReportTabs.includes(tabId)) ||
+        (currentUser && currentUser.role === 'Receptionist' && receptionistSubTabs.includes(tabId));
       if (!isAllowed) return;
       currentTab = tabId;
       closeRoleMenu();
