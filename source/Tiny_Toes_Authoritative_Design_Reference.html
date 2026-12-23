@@ -4026,6 +4026,13 @@ async function saveFeeCredit(e) {
     let adminReceptionDateTo = '';
     let adminReceptionKind = 'all';
 
+    function clearAdminReceptionFilters() {
+      adminReceptionDateFrom = '';
+      adminReceptionDateTo = '';
+      adminReceptionKind = 'all';
+      renderCurrentRoleView();
+    }
+
     function setAdminReceptionFilters() {
       const from=document.getElementById('adminReceptionDateFrom');
       const to=document.getElementById('adminReceptionDateTo');
@@ -4075,7 +4082,7 @@ async function saveFeeCredit(e) {
         '<section class="stack-2"><h3 class="section-title">Authorized Pickup Approvals</h3>'+pickupCards+'</section>'+
         '<section class="stack-2"><h3 class="section-title">Upcoming Appointments & Enquiry Follow-ups</h3>'+followupCards+'</section>'+
         '<section class="stack-2"><h3 class="section-title">Staff Accountability</h3><p class="muted">Activity is attributed to the staff account that submitted each record.</p>'+accountability+'</section>'+
-        '<section class="stack-2"><h3 class="section-title">Complete Reception Register</h3><div class="grid-2"><div><label class="label" for="adminReceptionDateFrom">From date</label><input class="input" id="adminReceptionDateFrom" type="date" value="'+esc(adminReceptionDateFrom)+'" onchange="setAdminReceptionFilters()"></div><div><label class="label" for="adminReceptionDateTo">To date</label><input class="input" id="adminReceptionDateTo" type="date" value="'+esc(adminReceptionDateTo)+'" onchange="setAdminReceptionFilters()"></div></div><label class="label" for="adminReceptionKind">Activity type</label><select class="input" id="adminReceptionKind" onchange="setAdminReceptionFilters()"><option value="all" '+(adminReceptionKind==='all'?'selected':'')+'>All activity types</option>'+Object.keys(kindLabels).map(k=>'<option value="'+k+'" '+(adminReceptionKind===k?'selected':'')+'>'+kindLabels[k]+'</option>').join('')+'</select><button class="btn btn-xs btn-soft" type="button" onclick="adminReceptionDateFrom='';adminReceptionDateTo='';adminReceptionKind='all';renderCurrentRoleView()">Clear filters</button>'+register+'</section>'+
+        '<section class="stack-2"><h3 class="section-title">Complete Reception Register</h3><div class="grid-2"><div><label class="label" for="adminReceptionDateFrom">From date</label><input class="input" id="adminReceptionDateFrom" type="date" value="'+esc(adminReceptionDateFrom)+'" onchange="setAdminReceptionFilters()"></div><div><label class="label" for="adminReceptionDateTo">To date</label><input class="input" id="adminReceptionDateTo" type="date" value="'+esc(adminReceptionDateTo)+'" onchange="setAdminReceptionFilters()"></div></div><label class="label" for="adminReceptionKind">Activity type</label><select class="input" id="adminReceptionKind" onchange="setAdminReceptionFilters()"><option value="all" '+(adminReceptionKind==='all'?'selected':'')+'>All activity types</option>'+Object.keys(kindLabels).map(k=>'<option value="'+k+'" '+(adminReceptionKind===k?'selected':'')+'>'+kindLabels[k]+'</option>').join('')+'</select><button class="btn btn-xs btn-soft" type="button" onclick="clearAdminReceptionFilters()">Clear filters</button>'+register+'</section>'+
         '<section class="stack-2"><h3 class="section-title">Important Reception Alerts</h3>'+alertCards+'</section>'+qrSettingsCard+'</div>';
     }
 
