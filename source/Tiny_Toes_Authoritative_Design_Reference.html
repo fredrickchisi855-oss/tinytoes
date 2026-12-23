@@ -3281,7 +3281,7 @@
       const allowed = ROLE_TABS[currentUser && currentUser.role] || [];
       // Admin report sub-dashboards are intentionally hidden from the main menu,
       // but must remain valid destinations from the Reports & Balances hub.
-      const adminReportTabs = ['management_overview', 'lesson_plans', 'parent_messages', 'transport', 'finance', 'arrears', 'ledger', 'day_end', 'expenses', 'receipts_rep', 'staff_add', 'staff_manage', 'portal_accounts', 'portal_add', 'portal_manage', 'academic_period', 'term_fees', 'term_balances', 'learner_add', 'learner_manage', 'branch_add', 'branch_manage', 'payment_methods', 'payment_balances', 'reception_activity', 'reception_summary', 'reception_pending', 'reception_applications', 'reception_pickups', 'reception_followups', 'reception_staff', 'reception_register', 'reception_alerts', 'reception_qr_settings'];
+      const adminReportTabs = ['accounting', 'accounting_chart', 'accounting_journal', 'accounting_ledger', 'accounting_trial_balance', 'accounting_income_statement', 'accounting_balance_sheet', 'management_overview', 'lesson_plans', 'parent_messages', 'transport', 'finance', 'arrears', 'ledger', 'day_end', 'expenses', 'receipts_rep', 'staff_add', 'staff_manage', 'portal_accounts', 'portal_add', 'portal_manage', 'academic_period', 'term_fees', 'term_balances', 'learner_add', 'learner_manage', 'branch_add', 'branch_manage', 'payment_methods', 'payment_balances', 'reception_activity', 'reception_summary', 'reception_pending', 'reception_applications', 'reception_pickups', 'reception_followups', 'reception_staff', 'reception_register', 'reception_alerts', 'reception_qr_settings'];
       const receptionistSubTabs = ['register', 'admission_application', 'visitors', 'enquiries', 'appointments', 'call_log', 'authorized_pickup', 'collection_desk', 'reception_notices', 'reception_report'];
       const isAllowed = allowed.some(tab => tab.id === tabId) ||
         (currentUser && currentUser.role === 'Admin' && adminReportTabs.includes(tabId)) ||
@@ -4150,6 +4150,69 @@ async function saveFeeCredit(e) {
       } catch(error) { showToast('Could not update application: '+(error.message||'Sync error')); }
     }
 
+    // ADMIN ACCOUNTING WORKSPACE — cash-basis views built from the existing school records.
+    function getAdminAccountingData() {
+      const receipts=(state.receipts||[]).filter(r=>r.status!=='Voided'&&!['Void Requested','Void Pending Sync'].includes(r.status)&&matchesBranch(r.branchId,activeBranchId)&&isDateInPeriod(r.date,adminPeriodMode));
+      const expenses=(state.expenses||[]).filter(e=>matchesBranch(e.branchId,activeBranchId)&&isDateInPeriod(e.date,adminPeriodMode));
+      const recoveries=(state.expenseRecoveries||[]).filter(x=>matchesBranch(x.branchId,activeBranchId)&&isDateInPeriod(x.date,adminPeriodMode));
+      const accounts=[
+        {code:'1000',name:'Cash on Hand',type:'Asset'},
+        {code:'1010',name:'EcoCash Wallet',type:'Asset'},
+        {code:'1020',name:'Bank / Swipe',type:'Asset'},
+        {code:'1200',name:'Fee Arrears (memorandum)',type:'Receivable'},
+        {code:'4000',name:'School Fees & Other Income',type:'Income'},
+        {code:'5000',name:'Operating Expenses',type:'Expense'},
+        {code:'4100',name:'Expense Recoveries',type:'Other Income'}
+      ];
+      const cashCode=m=>m==='EcoCash'?'1010':m==='Bank/Swipe'?'1020':'1000';
+      const cashName=c=>c==='1010'?'EcoCash Wallet':c==='1020'?'Bank / Swipe':'Cash on Hand';
+      const entries=[];
+      receipts.forEach(r=>{const amount=Math.max(0,Math.round(Number(r.totalCents)||0));if(!amount)return;const code=cashCode(r.paymentMethod);entries.push({date:r.date||'',ref:'Receipt '+formatReceiptNo(r.receiptNo),description:'Fee collection — '+(r.receivedFrom||'Parent / guardian'),branch:getBranchLabel(r.branchId),debitAccount:cashName(code),creditAccount:'School Fees & Other Income',debit:amount,credit:amount,kind:'Receipt'});});
+      expenses.forEach(e=>{const amount=Math.max(0,Math.round(Number(e.amountCents)||0));if(!amount)return;const code=cashCode(e.paymentMethod);entries.push({date:e.date||'',ref:e.reference||'Expense',description:(e.category||'Operating expense')+' — '+(e.description||''),branch:getBranchLabel(e.branchId),debitAccount:'Operating Expenses',creditAccount:cashName(code),debit:amount,credit:amount,kind:'Expense'});});
+      recoveries.forEach(x=>{const amount=Math.max(0,Math.round(Number(x.amountCents)||0));if(!amount)return;const code=cashCode(x.paymentMethod);entries.push({date:x.date||'',ref:'Recovery',description:'Expense recovery — '+(x.description||''),branch:getBranchLabel(x.branchId),debitAccount:cashName(code),creditAccount:'Expense Recoveries',debit:amount,credit:amount,kind:'Recovery'});});
+      entries.sort((a,b)=>String(a.date).localeCompare(String(b.date))||a.ref.localeCompare(b.ref));
+      const balances={};
+      accounts.filter(a=>a.code!=='1200').forEach(a=>balances[a.name]={debit:0,credit:0});
+      entries.forEach(e=>{balances[e.debitAccount].debit+=e.debit;balances[e.creditAccount].credit+=e.credit;});
+      const cashBalance=['Cash on Hand','EcoCash Wallet','Bank / Swipe'].reduce((n,k)=>n+(balances[k].debit-balances[k].credit),0);
+      const feeArrears=getSchoolFinancials(activeBranchId).arrearsCents||0;
+      const totalIncome=receipts.reduce((n,r)=>n+Math.max(0,Math.round(Number(r.totalCents)||0)),0);
+      const totalExpenses=expenses.reduce((n,e)=>n+Math.max(0,Math.round(Number(e.amountCents)||0)),0);
+      const totalRecoveries=recoveries.reduce((n,x)=>n+Math.max(0,Math.round(Number(x.amountCents)||0)),0);
+      const trial=accounts.filter(a=>a.code!=='1200').map(a=>{const b=balances[a.name];const net=b.debit-b.credit;return {...a,debitBalance:Math.max(0,net),creditBalance:Math.max(0,-net)};});
+      return {accounts,entries,trial,totalIncome,totalExpenses,totalRecoveries,cashBalance,feeArrears,net:totalIncome-totalExpenses+totalRecoveries,receipts,expenses,recoveries};
+    }
+
+    function renderAdminAccountingTab(tab) {
+      if(!currentUser||currentUser.role!=='Admin')return '<div class="card">Administrator access is required.</div>';
+      const d=getAdminAccountingData(), money=v=>centsToUSD(v||0);
+      const links=[['accounting_chart','📚','Chart of Accounts','Account codes and account classifications'],['accounting_journal','🧾','Journal Register','Double-entry record of receipts, expenses and recoveries'],['accounting_ledger','📖','General Ledger','Account-level debit and credit movements'],['accounting_trial_balance','⚖️','Trial Balance','Check that debit and credit balances agree'],['accounting_income_statement','📈','Income Statement','Income, expenditure and operating surplus'],['accounting_balance_sheet','🏦','Financial Position','Cash and fee-arrears snapshot']];
+      if(tab==='accounting'){
+        return '<div class="card stack-3"><div><div class="flex-between"><h2 class="section-title">Admin Accounting System</h2><span class="badge badge-plum">Cash basis</span></div><p class="muted">Accounting reports are generated from existing receipts, expense entries and recoveries. Select a branch and reporting period using the controls below.</p></div>'+renderPeriodControlsHTML()+'<div class="grid-2"><div class="kpi-tile"><div class="kpi-label">Income</div><div class="kpi-val">'+money(d.totalIncome)+'</div></div><div class="kpi-tile"><div class="kpi-label">Expenses</div><div class="kpi-val">'+money(d.totalExpenses)+'</div></div><div class="kpi-tile"><div class="kpi-label">Recoveries</div><div class="kpi-val">'+money(d.totalRecoveries)+'</div></div><div class="kpi-tile"><div class="kpi-label">Operating Surplus</div><div class="kpi-val">'+money(d.net)+'</div></div></div><div class="grid-2">'+links.map(x=>'<button type="button" class="sub-card stack-2" style="text-align:left;cursor:pointer;min-height:105px;" onclick="switchRoleTab(\''+x[0]+'\')"><div class="flex-between"><span style="font-size:20px;">'+x[1]+'</span><span style="color:var(--plum);font-weight:900;">Open →</span></div><strong>'+x[2]+'</strong><span class="muted">'+x[3]+'</span></button>').join('')+'</div><p class="muted">Existing Accountant and Admin financial records remain the source data. These views do not create duplicate transactions.</p></div>';
+      }
+      const back='<div class="flex-between"><h2 class="section-title">'+(links.find(x=>x[0]===tab)?.[2]||'Accounting')+'</h2><button type="button" class="btn btn-xs btn-soft" onclick="switchRoleTab(\'accounting\')">← Back to Accounting</button></div>';
+      const controls=renderPeriodControlsHTML();
+      const table=(headers,rows)=>'<div style="overflow-x:auto;"><table class="data-table" style="width:100%;font-size:12px;"><thead><tr>'+headers.map(x=>'<th>'+x+'</th>').join('')+'</tr></thead><tbody>'+rows+'</tbody></table></div>';
+      let body='';
+      if(tab==='accounting_chart'){
+        body=table(['Code','Account name','Classification'],d.accounts.map(a=>'<tr><td>'+a.code+'</td><td>'+a.name+'</td><td>'+a.type+'</td></tr>').join(''))+'<p class="muted">Fee arrears are shown as a memorandum receivable based on learner fee balances; they are not posted as cash receipts.</p>';
+      }else if(tab==='accounting_journal'){
+        body=table(['Date','Reference / Description','Debit account','Credit account','Amount'],d.entries.slice().reverse().map(e=>'<tr><td>'+esc(e.date)+'</td><td>'+esc(e.ref+' · '+e.description)+'</td><td>'+esc(e.debitAccount)+'</td><td>'+esc(e.creditAccount)+'</td><td>'+money(e.debit)+'</td></tr>').join(''))||'<p class="muted">No journal entries for this period.</p>';
+        if(!d.entries.length)body='<p class="muted">No journal entries for this period.</p>';
+      }else if(tab==='accounting_ledger'){
+        const rows=[];d.entries.slice().reverse().forEach(e=>{rows.push('<tr><td>'+esc(e.date)+'</td><td>'+esc(e.ref)+'</td><td>'+esc(e.debitAccount)+'</td><td>'+money(e.debit)+'</td><td>—</td></tr>');rows.push('<tr><td>'+esc(e.date)+'</td><td>'+esc(e.ref)+'</td><td>'+esc(e.creditAccount)+'</td><td>—</td><td>'+money(e.credit)+'</td></tr>');});
+        body=table(['Date','Reference','Account','Debit','Credit'],rows.join(''));if(!rows.length)body='<p class="muted">No ledger movements for this period.</p>';
+      }else if(tab==='accounting_trial_balance'){
+        body=table(['Code','Account','Debit balance','Credit balance'],d.trial.map(a=>'<tr><td>'+a.code+'</td><td>'+a.name+'</td><td>'+money(a.debitBalance)+'</td><td>'+money(a.creditBalance)+'</td></tr>').join('')+'<tr><th colspan="2">Totals</th><th>'+money(d.trial.reduce((n,a)=>n+a.debitBalance,0))+'</th><th>'+money(d.trial.reduce((n,a)=>n+a.creditBalance,0))+'</th></tr>')+'<p class="muted">This trial balance is generated from the cash-basis journal entries displayed above.</p>';
+      }else if(tab==='accounting_income_statement'){
+        body='<div class="grid-2"><div class="kpi-tile"><div class="kpi-label">Total income</div><div class="kpi-val">'+money(d.totalIncome)+'</div></div><div class="kpi-tile"><div class="kpi-label">Total expenditure</div><div class="kpi-val">'+money(d.totalExpenses)+'</div></div><div class="kpi-tile"><div class="kpi-label">Expense recoveries</div><div class="kpi-val">'+money(d.totalRecoveries)+'</div></div><div class="kpi-tile"><div class="kpi-label">Net operating surplus</div><div class="kpi-val">'+money(d.net)+'</div></div></div>'+table(['Statement item','Amount'],[['School fees and other income',money(d.totalIncome)],['Operating expenses',money(d.totalExpenses)],['Expense recoveries',money(d.totalRecoveries)],['Net operating surplus',money(d.net)]].map(x=>'<tr><td>'+x[0]+'</td><td>'+x[1]+'</td></tr>').join(''));
+      }else if(tab==='accounting_balance_sheet'){
+        const assets=d.cashBalance+d.feeArrears;
+        body='<div class="grid-2"><div class="kpi-tile"><div class="kpi-label">Cash position</div><div class="kpi-val">'+money(d.cashBalance)+'</div></div><div class="kpi-tile"><div class="kpi-label">Outstanding fee balances</div><div class="kpi-val">'+money(d.feeArrears)+'</div></div><div class="kpi-tile"><div class="kpi-label">Indicative assets</div><div class="kpi-val">'+money(assets)+'</div></div></div>'+table(['Financial position item','Amount'],[['Cash (net recorded collections less payments)',money(d.cashBalance)],['Fee arrears (memorandum receivable)',money(d.feeArrears)],['Indicative assets',money(assets)],['Liabilities',money(0)],['Net assets (indicative)',money(assets)]].map(x=>'<tr><td>'+x[0]+'</td><td>'+x[1]+'</td></tr>').join(''))+'<p class="muted">This is an indicative cash-basis snapshot. Supplier payables, loans, fixed assets, depreciation and opening balances are not yet included.</p>';
+      }
+      return '<div class="card stack-3">'+back+controls+body+'</div>';
+    }
+
     function renderAdminTab(tab) {
       const today = getTodayISO();
       const voidReqs = state.receipts.filter(r => r.status === 'Void Requested' && matchesActiveBranch(r.branchId));
@@ -4157,6 +4220,7 @@ async function saveFeeCredit(e) {
 
       const reportsBack = '<div class="flex-between" style="margin-bottom:10px;"><button type="button" class="btn btn-xs btn-soft" onclick="switchRoleTab(\'overview\')">← Back to Reports &amp; Balances</button></div>';
       if (['virtual_balances', 'payment_methods', 'payment_balances'].includes(tab)) return renderVirtualPaymentBalancesTab(tab);
+      if (String(tab).startsWith('accounting')) return renderAdminAccountingTab(tab);
       if (tab === 'management_overview') return renderManagementOverview();
       if (tab === 'reception_activity') return renderAdminReceptionActivity();
       if (String(tab).startsWith('reception_') && tab !== 'reception_activity') return renderAdminReceptionSubDashboard(tab);
@@ -4293,6 +4357,7 @@ async function saveFeeCredit(e) {
 
       if (tab === 'overview') {
         const areas = [
+          ['accounting','Accounting System','Chart of accounts, journals, ledgers and financial statements','📚'],
           ['finance','Financial Overview','Income, expenditure and net cashflow','📈'],
           ['arrears','Fee Arrears','Outstanding learner balances and term arrears','📋'],
           ['ledger','Audit & CSV','Audit history, exports and backup tools','📑'],
