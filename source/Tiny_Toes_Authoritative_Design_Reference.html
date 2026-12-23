@@ -4049,6 +4049,12 @@ async function saveFeeCredit(e) {
 
     let adminReceptionSubFrom = '';
     let adminReceptionSubTo = '';
+    let adminReceptionSummaryDate = getTodayISO();
+    function setAdminReceptionSummaryDate() {
+      const input=document.getElementById('adminReceptionSummaryDate');
+      if(input&&/^\\d{4}-\\d{2}-\\d{2}$/.test(input.value)) adminReceptionSummaryDate=input.value;
+      renderCurrentRoleView();
+    }
     function setAdminReceptionSubDates() {
       const a=document.getElementById('adminReceptionSubFrom');
       const b=document.getElementById('adminReceptionSubTo');
@@ -4087,8 +4093,10 @@ async function saveFeeCredit(e) {
       const card=r=>'<div class="sub-card stack-2"><div class="flex-between"><strong>'+esc(r.name||r.learner||r.title||labels[r.kind]||'Reception record')+'</strong><span class="badge badge-sky">'+esc(r.status||labels[r.kind]||'Recorded')+'</span></div><div class="muted">Date: '+esc(r.date||'Not recorded')+(r.time?' · '+esc(r.time):'')+' · Branch: '+esc(getBranchLabel(r.branchId))+'</div><div class="muted">Submitted: '+esc(r.createdAt||'Not recorded')+' · Staff: '+esc(r.createdByName||r.createdBy||'Not recorded')+'</div><div class="muted">Contact: '+esc(r.phone||'Not supplied')+'</div><div style="font-size:12px;">'+['learner','guardian','relationship','purpose','details','followUpDate','expiryDate','className','notes','allergies','emergencyName','emergencyPhone'].filter(k=>r[k]).map(k=>'<div><strong>'+esc(k.replace(/([A-Z])/g,' $1'))+':</strong> '+esc(r[k])+'</div>').join('')+'</div><div class="flex-wrap">'+(r.kind==='admission_application'?'<button class="btn btn-xs btn-emerald" onclick="adminSetAdmissionStatus(\''+r.id+'\',\'Approved for Enrollment\')">Approve</button><button class="btn btn-xs btn-soft" onclick="adminSetAdmissionStatus(\''+r.id+'\',\'Waitlisted\')">Waitlist</button>':'')+(r.kind==='authorized_pickup'?'<button class="btn btn-xs btn-emerald" onclick="adminSetPickupStatus(\''+r.id+'\',\'Approved\')">Approve</button><button class="btn btn-xs btn-soft" onclick="adminSetPickupStatus(\''+r.id+'\',\'Rejected\')">Reject</button>':'')+'<button class="btn btn-xs btn-danger" onclick="adminDeleteReceptionRecord(\''+r.id+'\')">Delete</button></div></div>';
       let body='';
       if(tab==='reception_summary'){
+        const selectedDate=adminReceptionSummaryDate||today;
+        const daily=all.filter(r=>String(r.date||r.createdAt||'').slice(0,10)===selectedDate);
         const kinds=[['Visitors','visitor'],['Enquiries','enquiry'],['Appointments','appointment'],['Calls / messages','call'],['Collections','collection'],['Applications','admission_application'],['Pickup requests','authorized_pickup']];
-        body='<div class="grid-2">'+kinds.map(x=>'<div class="kpi-tile"><div class="kpi-label">'+x[0]+'</div><div class="kpi-val">'+all.filter(r=>r.kind===x[1]&&String(r.date||r.createdAt||'').slice(0,10)===today).length+'</div></div>').join('')+'</div><p class="muted">Daily totals for '+esc(today)+'.</p>';
+        body='<div><label class="label" for="adminReceptionSummaryDate">Summary date</label><input class="input" id="adminReceptionSummaryDate" type="date" value="'+esc(selectedDate)+'" onchange="setAdminReceptionSummaryDate()"></div><div class="grid-2"><div class="kpi-tile"><div class="kpi-label">Total reception activities</div><div class="kpi-val">'+daily.length+'</div></div>'+kinds.map(x=>'<div class="kpi-tile"><div class="kpi-label">'+x[0]+'</div><div class="kpi-val">'+daily.filter(r=>r.kind===x[1]).length+'</div></div>').join('')+'</div><p class="muted">Daily totals for '+esc(selectedDate)+'. Change the date above to view another day. Counts update from the selected branch records.</p>';
       } else if(tab==='reception_pending'){
         const rows=all.filter(r=>['admission_application','authorized_pickup','notice'].includes(r.kind)&&(!r.status||/pending|review|await/i.test(r.status))).filter(inDateRange);
         body=rows.length?rows.map(card).join(''):'<p class="muted">No pending actions in this date range.</p>';
