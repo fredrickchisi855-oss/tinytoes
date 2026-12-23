@@ -5753,9 +5753,10 @@ async function saveFeeCredit(e) {
         const logoResponse = await fetch('./tinytoes-official-logo.jpg', { cache: 'force-cache' });
         if (logoResponse.ok) {
           const logoBytes = new Uint8Array(await logoResponse.arrayBuffer());
-          let logoBinary = '';
-          for (let i = 0; i < logoBytes.length; i += 8192) logoBinary += String.fromCharCode(...logoBytes.subarray(i, i + 8192));
-          logoObject = addObj('<< /Type /XObject /Subtype /Image /Width 1024 /Height 1024 /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ' + logoBytes.length + ' >>\\nstream\\n' + logoBinary + '\\nendstream');
+          let logoHex = '';
+          for (let i = 0; i < logoBytes.length; i++) logoHex += logoBytes[i].toString(16).padStart(2, '0');
+          const logoStream = logoHex + '>';
+          logoObject = addObj('<< /Type /XObject /Subtype /Image /Width 1024 /Height 1024 /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter [/ASCIIHexDecode /DCTDecode] /Length ' + logoStream.length + ' >>\\nstream\\n' + logoStream + '\\nendstream');
         }
       } catch (logoError) { console.warn('Tiny Toes PDF logo could not be loaded', logoError); }
       const regular = addObj('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>');
