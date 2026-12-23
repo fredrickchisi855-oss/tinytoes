@@ -3477,7 +3477,7 @@
       const cfg=configs[tab];
       if(cfg){
         const list=rows.filter(r=>r.kind===cfg.kind).sort((x,y)=>String(y.createdAt||'').localeCompare(String(x.createdAt||'')));
-        return '<div class="card stack-3"><div class="flex-between"><h2 class="section-title">'+cfg.title+'</h2>'+back+'</div><form class="stack-2" onsubmit="saveReceptionRecord(event,\''+cfg.kind+'\')">'+cfg.fields.map(f=>formField('rec_'+f[0],f[1],f[2],f[3])).join('')+'<button class="btn btn-plum" type="submit">Save '+(cfg.kind==='notice'?'for Admin approval':'Record')+'</button></form><h3 class="section-title">Recent records</h3>'+(tab==='collection_desk'?'<div class="sub-card stack-2"><h3 class="section-title">Verify Pickup QR</h3><label class="label" for="pickupQrToken">QR token</label><textarea id="pickupQrToken" class="textarea" rows="2" placeholder="Scan or paste the pickup token"></textarea><label class="label" for="pickupQrPin">Six-digit pickup PIN</label><input id="pickupQrPin" class="input" type="password" inputmode="numeric" maxlength="6" autocomplete="off" placeholder="6-digit PIN"><button type="button" class="btn btn-plum" onclick="verifyPickupQrAtDesk()">Verify QR & PIN</button><div id="pickupQrVerifyResult" aria-live="polite"></div></div>':'')+(list.length?list.slice(0,50).map(r=>'<div class="sub-card stack-1"><div class="flex-between"><strong>'+esc(r.name||r.learner||cfg.title)+'</strong><span class="badge badge-sky">'+esc(r.status||'Recorded')+'</span></div><div style="font-size:11px;color:var(--muted)">'+esc(r.date||'')+' '+esc(r.time||'')+'</div><div style="font-size:12px;">'+esc(r.details||r.purpose||r.person||'')+'</div>'+(tab==='authorized_pickup'&&r.status==='Approved'?'<button type="button" class="btn btn-xs btn-plum" onclick="generatePickupQr(\\''+r.id+'\\')">Generate QR Token</button> <button type="button" class="btn btn-xs btn-soft" onclick="revokePickupQr(\\''+r.id+'\\')">Revoke QR</button>':'')+'</div>').join(''):'<p class="muted">No records yet.</p>')+'</div>';
+        return '<div class="card stack-3"><div class="flex-between"><h2 class="section-title">'+cfg.title+'</h2>'+back+'</div><form class="stack-2" onsubmit="saveReceptionRecord(event,\''+cfg.kind+'\')">'+cfg.fields.map(f=>formField('rec_'+f[0],f[1],f[2],f[3])).join('')+'<button class="btn btn-plum" type="submit">Save '+(cfg.kind==='notice'?'for Admin approval':'Record')+'</button></form><h3 class="section-title">Recent records</h3>'+(tab==='collection_desk'?'<div class="sub-card stack-2"><h3 class="section-title">Verify Pickup QR</h3><label class="label" for="pickupQrToken">QR token</label><textarea id="pickupQrToken" class="textarea" rows="2" placeholder="Scan or paste the pickup token"></textarea><div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="btn btn-soft" onclick="startPickupQrCamera()">Open Camera Scanner</button><button type="button" class="btn btn-soft" onclick="stopPickupQrCamera()">Stop Camera</button></div><video id="pickupQrCamera" playsinline muted style="display:none;width:100%;max-height:260px;object-fit:cover;border-radius:12px;background:#111"></video><p id="pickupQrCameraStatus" class="muted" aria-live="polite">Camera scanning works on browsers with built-in QR detection. You can also paste the token above.</p><label class="label" for="pickupQrPin">Six-digit pickup PIN</label><input id="pickupQrPin" class="input" type="password" inputmode="numeric" maxlength="6" autocomplete="off" placeholder="6-digit PIN"><button type="button" class="btn btn-plum" onclick="verifyPickupQrAtDesk()">Verify QR & PIN</button><div id="pickupQrVerifyResult" aria-live="polite"></div></div>':'')+(list.length?list.slice(0,50).map(r=>'<div class="sub-card stack-1"><div class="flex-between"><strong>'+esc(r.name||r.learner||cfg.title)+'</strong><span class="badge badge-sky">'+esc(r.status||'Recorded')+'</span></div><div style="font-size:11px;color:var(--muted)">'+esc(r.date||'')+' '+esc(r.time||'')+'</div><div style="font-size:12px;">'+esc(r.details||r.purpose||r.person||'')+'</div>'+(tab==='authorized_pickup'&&r.status==='Approved'?'<button type="button" class="btn btn-xs btn-plum" onclick="generatePickupQr(\\''+r.id+'\\')">Generate QR Token</button> <button type="button" class="btn btn-xs btn-soft" onclick="revokePickupQr(\\''+r.id+'\\')">Revoke QR</button>':'')+'</div>').join(''):'<p class="muted">No records yet.</p>')+'</div>';
       }
       if(tab==='reception_report') return '<div class="card stack-3"><div class="flex-between"><h2 class="section-title">Daily Reception Report</h2>'+back+'</div><div class="sub-card"><strong>'+esc(today)+'</strong><div class="grid-2" style="margin-top:8px;">'+[['Visitors','visitor'],['Admissions enquiries','enquiry'],['Appointments','appointment'],['Calls/messages','call'],['Collection notes','collection'],['Announcements','notice']].map(x=>'<div><strong>'+rows.filter(r=>r.kind===x[1]&&r.date===today).length+'</strong><div class="muted">'+x[0]+'</div></div>').join('')+'</div></div><div class="sub-card">'+rows.filter(r=>r.date===today).map(r=>'<p><strong>'+esc(r.kind)+'</strong> · '+esc(r.name||r.learner||'')+' · '+esc(r.createdAt||'')+'</p>').join('')+'</div></div>';
       return '<div class="card">'+back+'<p>Choose a reception section from the dashboard.</p></div>';
@@ -3503,6 +3503,33 @@
       try { await TinyToesAPI.revokePickupQr(recordId); showToast('Pickup QR token revoked.'); }
       catch(error) { showToast('Could not revoke QR token: '+(error.message||'Server error')); }
     }
+    let pickupQrStream=null, pickupQrScanTimer=null;
+    async function startPickupQrCamera() {
+      const video=document.getElementById('pickupQrCamera'), status=document.getElementById('pickupQrCameraStatus');
+      if(!video||!status) return;
+      if(!('BarcodeDetector' in window)) { status.textContent='This browser does not support built-in QR detection. Paste the token manually; the six-digit PIN is still required.'; return; }
+      if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia) { status.textContent='Camera access is unavailable. Paste the QR token manually.'; return; }
+      try {
+        stopPickupQrCamera();
+        const detector=new BarcodeDetector({formats:['qr_code']});
+        pickupQrStream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'}},audio:false});
+        video.srcObject=pickupQrStream; video.style.display='block'; await video.play();
+        status.textContent='Camera active. Hold the QR code steady in view.';
+        const scan=async()=>{ if(!pickupQrStream||video.readyState<2) return;
+          try { const codes=await detector.detect(video); if(codes&&codes.length&&codes[0].rawValue) {
+            const field=document.getElementById('pickupQrToken'); if(field) field.value=String(codes[0].rawValue).trim();
+            status.textContent='QR detected. Enter the six-digit pickup PIN, then verify.'; stopPickupQrCamera(); return;
+          }} catch(e) {}
+          if(pickupQrStream) pickupQrScanTimer=window.setTimeout(scan,350);
+        }; scan();
+      } catch(error) { stopPickupQrCamera(); status.textContent='Could not open camera: '+(error.message||'permission denied')+'. Paste the token manually.'; }
+    }
+    function stopPickupQrCamera() {
+      if(pickupQrScanTimer) clearTimeout(pickupQrScanTimer); pickupQrScanTimer=null;
+      if(pickupQrStream) pickupQrStream.getTracks().forEach(track=>track.stop()); pickupQrStream=null;
+      const video=document.getElementById('pickupQrCamera'); if(video) { video.pause(); video.srcObject=null; video.style.display='none'; }
+    }
+    document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden') stopPickupQrCamera();});
     async function verifyPickupQrAtDesk() {
       const tokenEl=document.getElementById('pickupQrToken');
       const pinEl=document.getElementById('pickupQrPin');
