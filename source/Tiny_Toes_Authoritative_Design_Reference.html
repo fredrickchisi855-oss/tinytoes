@@ -3282,7 +3282,7 @@
       const allowed = ROLE_TABS[currentUser && currentUser.role] || [];
       // Admin report sub-dashboards are intentionally hidden from the main menu,
       // but must remain valid destinations from the Reports & Balances hub.
-      const adminReportTabs = ['management_overview', 'lesson_plans', 'parent_messages', 'transport', 'finance', 'arrears', 'ledger', 'day_end', 'expenses', 'receipts_rep', 'staff_add', 'staff_manage', 'portal_accounts', 'portal_add', 'portal_manage', 'academic_period', 'term_fees', 'term_balances', 'learner_add', 'learner_manage', 'branch_add', 'branch_manage', 'payment_methods', 'payment_balances', 'reception_activity'];
+      const adminReportTabs = ['management_overview', 'lesson_plans', 'parent_messages', 'transport', 'finance', 'arrears', 'ledger', 'day_end', 'expenses', 'receipts_rep', 'staff_add', 'staff_manage', 'portal_accounts', 'portal_add', 'portal_manage', 'academic_period', 'term_fees', 'term_balances', 'learner_add', 'learner_manage', 'branch_add', 'branch_manage', 'payment_methods', 'payment_balances', 'reception_activity', 'reception_summary', 'reception_pending', 'reception_applications', 'reception_pickups', 'reception_followups', 'reception_staff', 'reception_register', 'reception_alerts', 'reception_qr_settings'];
       const receptionistSubTabs = ['register', 'admission_application', 'visitors', 'enquiries', 'appointments', 'call_log', 'authorized_pickup', 'collection_desk', 'reception_notices', 'reception_report'];
       const isAllowed = allowed.some(tab => tab.id === tabId) ||
         (currentUser && currentUser.role === 'Admin' && adminReportTabs.includes(tabId)) ||
@@ -4043,6 +4043,76 @@ async function saveFeeCredit(e) {
       renderCurrentRoleView();
     }
 
+
+    let adminReceptionSubFrom = '';
+    let adminReceptionSubTo = '';
+    function setAdminReceptionSubDates() {
+      const a=document.getElementById('adminReceptionSubFrom');
+      const b=document.getElementById('adminReceptionSubTo');
+      adminReceptionSubFrom=a?a.value:'';
+      adminReceptionSubTo=b?b.value:'';
+      renderCurrentRoleView();
+    }
+    function clearAdminReceptionSubDates() {
+      adminReceptionSubFrom=''; adminReceptionSubTo='';
+      renderCurrentRoleView();
+    }
+    async function adminDeleteReceptionRecord(recordId) {
+      if(!currentUser||currentUser.role!=='Admin') return;
+      const record=(state.receptionRecords||[]).find(r=>String(r.id)===String(recordId)&&!r.deleted);
+      if(!record) return showToast('Reception record not found.');
+      if(!window.confirm('Delete this reception record? This will sync across the school when online.')) return;
+      const updated={...record,deleted:true,deletedAt:new Date().toISOString(),deletedBy:currentUser.id,deletedByName:currentUser.name};
+      try {
+        await TinyToesAPI.enqueue('reception_record',updated.id,'upsert',updated.branchId,updated);
+        if(navigator.onLine) await TinyToesAPI.flushQueue();
+        Object.assign(record,updated);
+        persistAll('Administrator deleted reception record');
+        showToast(navigator.onLine?'Record deleted and synced.':'Record deleted locally; it will sync when connected.');
+        renderCurrentRoleView();
+      } catch(error) { showToast('Could not delete record: '+(error.message||'Sync error')); }
+    }
+    function renderAdminReceptionSubDashboard(tab) {
+      if(!currentUser||currentUser.role!=='Admin') return '';
+      const all=(state.receptionRecords||[]).filter(r=>!r.deleted&&matchesActiveBranch(r.branchId));
+      const alerts=(state.receptionAlerts||[]).filter(r=>r.kind!=='pickup_qr_settings'&&matchesActiveBranch(r.branchId));
+      const titles={reception_summary:"Today's Reception Summary",reception_pending:'Pending Admin Action',reception_applications:'Enrollment Applications & Waitlist',reception_pickups:'Authorized Pickup Approvals',reception_followups:'Appointments & Enquiry Follow-ups',reception_staff:'Staff Accountability',reception_register:'Complete Reception Register',reception_alerts:'Important Reception Alerts',reception_qr_settings:'Pickup QR Settings'};
+      if(!titles[tab]) return '';
+      const labels={admission_application:'Enrollment application',visitor:'Visitor',enquiry:'Enquiry',appointment:'Appointment',call:'Call / message',authorized_pickup:'Authorized pickup',collection:'Collection',notice:'Announcement'};
+      const today=getTodayISO();
+      const inDateRange=r=>{const d=String(r.date||r.createdAt||'').slice(0,10);return (!adminReceptionSubFrom||d>=adminReceptionSubFrom)&&(!adminReceptionSubTo||d<=adminReceptionSubTo);};
+      const card=r=>'<div class="sub-card stack-2"><div class="flex-between"><strong>'+esc(r.name||r.learner||r.title||labels[r.kind]||'Reception record')+'</strong><span class="badge badge-sky">'+esc(r.status||labels[r.kind]||'Recorded')+'</span></div><div class="muted">Date: '+esc(r.date||'Not recorded')+(r.time?' · '+esc(r.time):'')+' · Branch: '+esc(getBranchLabel(r.branchId))+'</div><div class="muted">Submitted: '+esc(r.createdAt||'Not recorded')+' · Staff: '+esc(r.createdByName||r.createdBy||'Not recorded')+'</div><div class="muted">Contact: '+esc(r.phone||'Not supplied')+'</div><div style="font-size:12px;">'+['learner','guardian','relationship','purpose','details','followUpDate','expiryDate','className','notes','allergies','emergencyName','emergencyPhone'].filter(k=>r[k]).map(k=>'<div><strong>'+esc(k.replace(/([A-Z])/g,' $1'))+':</strong> '+esc(r[k])+'</div>').join('')+'</div><div class="flex-wrap">'+(r.kind==='admission_application'?'<button class="btn btn-xs btn-emerald" onclick="adminSetAdmissionStatus(\''+r.id+'\',\'Approved for Enrollment\')">Approve</button><button class="btn btn-xs btn-soft" onclick="adminSetAdmissionStatus(\''+r.id+'\',\'Waitlisted\')">Waitlist</button>':'')+(r.kind==='authorized_pickup'?'<button class="btn btn-xs btn-emerald" onclick="adminSetPickupStatus(\''+r.id+'\',\'Approved\')">Approve</button><button class="btn btn-xs btn-soft" onclick="adminSetPickupStatus(\''+r.id+'\',\'Rejected\')">Reject</button>':'')+'<button class="btn btn-xs btn-danger" onclick="adminDeleteReceptionRecord(\''+r.id+'\')">Delete</button></div></div>';
+      let body='';
+      if(tab==='reception_summary'){
+        const kinds=[['Visitors','visitor'],['Enquiries','enquiry'],['Appointments','appointment'],['Calls / messages','call'],['Collections','collection'],['Applications','admission_application'],['Pickup requests','authorized_pickup']];
+        body='<div class="grid-2">'+kinds.map(x=>'<div class="kpi-tile"><div class="kpi-label">'+x[0]+'</div><div class="kpi-val">'+all.filter(r=>r.kind===x[1]&&String(r.date||r.createdAt||'').slice(0,10)===today).length+'</div></div>').join('')+'</div><p class="muted">Daily totals for '+esc(today)+'.</p>';
+      } else if(tab==='reception_pending'){
+        const rows=all.filter(r=>['admission_application','authorized_pickup','notice'].includes(r.kind)&&(!r.status||/pending|review|await/i.test(r.status))).filter(inDateRange);
+        body=rows.length?rows.map(card).join(''):'<p class="muted">No pending actions in this date range.</p>';
+      } else if(tab==='reception_applications'||tab==='reception_pickups'){
+        const kind=tab==='reception_applications'?'admission_application':'authorized_pickup';
+        const rows=all.filter(r=>r.kind===kind&&inDateRange(r));
+        body=rows.length?rows.map(card).join(''):'<p class="muted">No records in this date range.</p>';
+      } else if(tab==='reception_followups'){
+        const rows=all.filter(r=>(r.kind==='enquiry'&&r.followUpDate||r.kind==='appointment'&&r.date)&&inDateRange(r)).sort((a,b)=>String(a.followUpDate||a.date).localeCompare(String(b.followUpDate||b.date)));
+        body=rows.length?rows.map(card).join(''):'<p class="muted">No appointments or enquiry follow-ups recorded.</p>';
+      } else if(tab==='reception_staff'){
+        const rows=all.filter(inDateRange), names=[...new Set(rows.map(r=>r.createdByName||r.createdBy||'Staff not recorded'))];
+        body=names.length?names.map(n=>{const mine=rows.filter(r=>(r.createdByName||r.createdBy||'Staff not recorded')===n);return '<div class="sub-card"><strong>'+esc(n)+'</strong><div class="muted">'+mine.length+' activities · '+[...new Set(mine.map(r=>getBranchLabel(r.branchId)))].join(', ')+'</div>'+mine.map(card).join('')+'</div>';}).join(''):'<p class="muted">No staff activity in this date range.</p>';
+      } else if(tab==='reception_register'){
+        const rows=all.filter(inDateRange).sort((a,b)=>String(b.createdAt||'').localeCompare(String(a.createdAt||'')));
+        body=rows.length?rows.map(card).join(''):'<p class="muted">No reception records in this date range.</p>';
+      } else if(tab==='reception_alerts'){
+        body=alerts.length?alerts.map(r=>'<div class="sub-card"><strong>'+esc(r.title||'Reception update')+'</strong><p>'+esc(r.message||'')+'</p><div class="muted">Date: '+esc(r.createdAt||'')+' · '+esc(getBranchLabel(r.branchId))+'</div></div>').join(''):'<p class="muted">No reception alerts.</p>';
+      } else if(tab==='reception_qr_settings'){
+        const setting=(state.receptionAlerts||[]).find(r=>r.kind==='pickup_qr_settings'&&r.branchId===String(state.activeBranchId||''))||(state.receptionAlerts||[]).find(r=>r.kind==='pickup_qr_settings'&&r.branchId==='all');
+        const hours=Number(setting&&setting.expiryHours)||24;
+        body='<p class="muted">New pickup QR tokens use this validity period. Existing tokens keep their original expiry. Six-digit PIN and staff confirmation remain required.</p><label class="label" for="adminPickupQrExpiry">QR token validity</label><select class="input" id="adminPickupQrExpiry"><option value="1" '+(hours===1?'selected':'')+'>1 hour</option><option value="6" '+(hours===6?'selected':'')+'>6 hours</option><option value="12" '+(hours===12?'selected':'')+'>12 hours</option><option value="24" '+(hours===24?'selected':'')+'>24 hours</option><option value="48" '+(hours===48?'selected':'')+'>48 hours</option><option value="72" '+(hours===72?'selected':'')+'>72 hours</option></select><p class="muted">Applies to '+esc(state.activeBranchId&&state.activeBranchId!=='all'?getBranchLabel(state.activeBranchId):'all branches')+'.</p><button class="btn btn-plum" onclick="saveAdminPickupQrSettings()">Save QR Settings</button>';
+      }
+      const dateTools=tab==='reception_summary'||tab==='reception_alerts'||tab==='reception_qr_settings'?'':'<div class="grid-2"><div><label class="label" for="adminReceptionSubFrom">From date</label><input class="input" id="adminReceptionSubFrom" type="date" value="'+esc(adminReceptionSubFrom)+'" onchange="setAdminReceptionSubDates()"></div><div><label class="label" for="adminReceptionSubTo">To date</label><input class="input" id="adminReceptionSubTo" type="date" value="'+esc(adminReceptionSubTo)+'" onchange="setAdminReceptionSubDates()"></div></div><button class="btn btn-xs btn-soft" onclick="clearAdminReceptionSubDates()">Clear dates</button>';
+      return '<div class="card stack-3"><div class="flex-between"><h2 class="section-title">'+titles[tab]+'</h2><button class="btn btn-xs btn-soft" onclick="switchRoleTab(\'reception_activity\')">← Back to Reception Activity</button></div>'+dateTools+body+'</div>';
+    }
+
     function renderAdminReceptionActivity() {
       const allRecords=(state.receptionRecords||[]).filter(r=>!r.deleted&&matchesActiveBranch(r.branchId));
       const records=allRecords.filter(r=>{
@@ -4062,6 +4132,8 @@ async function saveFeeCredit(e) {
       const staffNames=[...new Set(allRecords.map(r=>r.createdByName||r.createdBy||'Staff not recorded'))];
       const summaryKinds=[['Visitors','visitor'],['Enquiries','enquiry'],['Appointments','appointment'],['Calls / messages','call'],['Collections','collection']];
       const summary=summaryKinds.map(x=>'<div class="kpi-tile"><div class="kpi-label">'+x[0]+'</div><div class="kpi-val">'+count(x[1])+'</div></div>').join('');
+      const dashboardLinks=[['reception_summary','📊','Today’s Summary','Daily reception totals'],['reception_pending','⏳','Pending Admin Action','Items needing review'],['reception_applications','📝','Applications & Waitlist','Review admissions'],['reception_pickups','🛡️','Pickup Approvals','Approve collectors'],['reception_followups','📅','Appointments & Follow-ups','Upcoming parent contacts'],['reception_staff','👥','Staff Accountability','Activity by staff member'],['reception_register','📒','Reception Register','Search all records'],['reception_alerts','🔔','Reception Alerts','Important updates'],['reception_qr_settings','🔐','Pickup QR Settings','Configure token validity']];
+      const dashboardCards='<section class="stack-2"><h3 class="section-title">Reception Dashboards</h3><div class="grid-2">'+dashboardLinks.map(x=>'<button type="button" class="sub-card stack-1" style="text-align:left;cursor:pointer;" onclick="switchRoleTab(\''+x[0]+'\')"><div class="flex-between"><strong>'+x[1]+' '+x[2]+'</strong><span style="color:var(--plum);font-weight:900;">Open →</span></div><span class="muted">'+x[3]+'</span></button>').join('')+'</div></section>';
       const pickupCards=pickupRows.length?pickupRows.map(r=>'<div class="sub-card stack-1"><div class="flex-between"><strong>'+esc(r.name||'Collector')+'</strong><span class="badge badge-sky">'+esc(r.status||'Pending')+'</span></div><div class="muted">Learner: '+esc(r.learner||'')+' · '+esc(r.relationship||'')+' · '+esc(r.phone||'')+'</div><div class="muted">Branch: '+esc(getBranchLabel(r.branchId))+' · Submitted: '+esc(r.createdAt||r.date||'')+' · By: '+esc(r.createdByName||'Staff not recorded')+'</div><div class="flex-wrap"><button class="btn btn-xs btn-emerald" onclick="adminSetPickupStatus(\''+r.id+'\',\'Approved\')">Approve</button><button class="btn btn-xs btn-soft" onclick="adminSetPickupStatus(\''+r.id+'\',\'Rejected\')">Reject</button>'+(r.status==='Approved'?'<button class="btn btn-xs btn-plum" onclick="generatePickupQr(\''+r.id+'\')">Generate QR Token</button><button class="btn btn-xs btn-soft" onclick="revokePickupQr(\''+r.id+'\')">Revoke QR</button>':'')+'</div></div>').join(''):'<p class="muted">No pickup registrations.</p>';
       const applicationCards=applications.length?applications.map(r=>'<div class="sub-card stack-2"><div class="flex-between"><strong>'+esc(r.name||'Enrollment application')+'</strong><span class="badge badge-sky">'+esc(r.status||'Pending Admin Review')+'</span></div><div class="muted">'+esc(getBranchLabel(r.branchId))+' · '+esc(r.className||'Class not selected')+' · Application: '+esc(r.date||'')+'</div><div style="font-size:12px;">Parent: '+esc(r.guardian||'')+' · '+esc(r.phone||'')+'</div><div style="font-size:12px;">Emergency: '+esc(r.emergencyName||'')+' · '+esc(r.emergencyPhone||'')+'</div><div style="font-size:12px;">Allergies / alerts: '+esc(r.allergies||'Not supplied')+' · Immunization: '+esc(r.immunization||'Not supplied')+'</div><div class="muted">Submitted '+esc(r.createdAt||'')+' by '+esc(r.createdByName||'Staff not recorded')+'</div><div class="flex-wrap"><button class="btn btn-xs btn-emerald" onclick="adminSetAdmissionStatus(\''+r.id+'\',\'Approved for Enrollment\')">Approve for Enrollment</button><button class="btn btn-xs btn-soft" onclick="adminSetAdmissionStatus(\''+r.id+'\',\'Waitlisted\')">Add to Waitlist</button><button class="btn btn-xs btn-soft" onclick="adminSetAdmissionStatus(\''+r.id+'\',\'Contact Parent\')">Contact Parent</button></div></div>').join(''):'<p class="muted">No enrollment applications have been submitted.</p>';
       const followupCards=followups.length?followups.map(r=>'<div class="sub-card"><strong>'+esc(r.name||r.learner||'Follow-up')+'</strong><div class="muted">'+esc(r.kind==='appointment'?'Appointment':'Enquiry follow-up')+' · Due: '+esc(r.kind==='appointment'?r.date:r.followUpDate)+' '+esc(r.time||'')+'</div><div class="muted">'+esc(r.phone||'')+' · '+esc(r.details||'')+'</div><div class="muted">'+esc(getBranchLabel(r.branchId))+' · '+esc(r.createdByName||'Staff not recorded')+'</div></div>').join(''):'<p class="muted">No upcoming appointments or enquiry follow-ups.</p>';
@@ -4075,7 +4147,7 @@ async function saveFeeCredit(e) {
       const qrSettingsCard='<section class="sub-card stack-2"><div class="flex-between"><h3 class="section-title">Pickup QR Settings</h3><span class="badge badge-sky">Admin control</span></div><p class="muted">Set how long a pickup token remains valid. Six-digit PIN and staff confirmation remain mandatory.</p><label class="label" for="adminPickupQrExpiry">QR token validity</label><select class="input" id="adminPickupQrExpiry"><option value="1" '+(qrHours===1?'selected':'')+'>1 hour</option><option value="6" '+(qrHours===6?'selected':'')+'>6 hours</option><option value="12" '+(qrHours===12?'selected':'')+'>12 hours</option><option value="24" '+(qrHours===24?'selected':'')+'>24 hours</option><option value="48" '+(qrHours===48?'selected':'')+'>48 hours</option><option value="72" '+(qrHours===72?'selected':'')+'>72 hours</option></select><p class="muted">Applies to '+esc(state.activeBranchId&&state.activeBranchId!=='all'?getBranchLabel(state.activeBranchId):'all branches')+'. Existing issued tokens keep their original expiry.</p><button type="button" class="btn btn-plum" onclick="saveAdminPickupQrSettings()">Save QR Settings</button></section>';
       const alertRows=(state.receptionAlerts||[]).filter(r=>r.kind!=='pickup_qr_settings'&&matchesActiveBranch(r.branchId)).sort((a,b)=>String(b.createdAt||'').localeCompare(String(a.createdAt||'')));
       const alertCards=alertRows.length?alertRows.map(r=>'<div class="sub-card"><div class="flex-between"><strong>'+esc(r.title||'Reception update')+'</strong><span class="badge badge-sky">'+esc(kindLabels[r.kind]||r.kind||'Alert')+'</span></div><div style="font-size:12px;">'+esc(r.message||'')+'</div><div class="muted">'+esc(getBranchLabel(r.branchId))+' · '+esc(r.createdAt||'')+'</div></div>').join(''):'<p class="muted">No reception alerts have arrived.</p>';
-      return '<div class="card stack-3"><div class="flex-between"><h2 class="section-title">Reception Activity & Alerts</h2><button class="btn btn-xs btn-soft" onclick="switchRoleTab(\'overview\')">← Back</button></div>'+
+      return '<div class="card stack-3"><div class="flex-between"><h2 class="section-title">Reception Activity & Alerts</h2><button class="btn btn-xs btn-soft" onclick="switchRoleTab(\'overview\')">← Back</button></div>'+dashboardCards+
         '<section class="stack-2"><h3 class="section-title">Today\'s Reception Summary · '+esc(today)+'</h3><div class="grid-2">'+summary+'</div></section>'+
         '<section class="stack-2"><h3 class="section-title">Pending Admin Action ('+pending.length+')</h3>'+pendingCards+'</section>'+
         '<section class="stack-2"><h3 class="section-title">Enrollment Applications & Waitlist</h3>'+applicationCards+'</section>'+
@@ -4109,6 +4181,7 @@ async function saveFeeCredit(e) {
       if (['virtual_balances', 'payment_methods', 'payment_balances'].includes(tab)) return renderVirtualPaymentBalancesTab(tab);
       if (tab === 'management_overview') return renderManagementOverview();
       if (tab === 'reception_activity') return renderAdminReceptionActivity();
+      if (String(tab).startsWith('reception_') && tab !== 'reception_activity') return renderAdminReceptionSubDashboard(tab);
       if (tab === 'credits') return renderCreditsTab('admin');
       if (tab === 'lesson_plans') return renderLessonPlannerTab('admin');
       if (tab === 'parent_messages') return renderParentMessagesTab('admin');
