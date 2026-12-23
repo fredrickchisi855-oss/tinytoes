@@ -532,10 +532,13 @@
       animation: tinyToesSpin .65s linear infinite;
     }
     @keyframes tinyToesSpin { to { transform: rotate(360deg); } }
+    /* Keep the workspace itself untransformed: a transformed ancestor traps
+       position:fixed descendants (including the school header) while scrolling. */
+    #workspaceView { transform: none !important; }
     #workspaceView.workspace-enter { animation: tinyToesWorkspaceEnter .32s ease-out both; }
     @keyframes tinyToesWorkspaceEnter {
-      from { opacity: 0; transform: translateY(9px) scale(.995); }
-      to { opacity: 1; transform: translateY(0) scale(1); }
+      from { opacity: 0; }
+      to { opacity: 1; }
     }
     @media (prefers-reduced-motion: reduce) {
       #loginSubmit.is-loading::before, #workspaceView.workspace-enter { animation: none; }
