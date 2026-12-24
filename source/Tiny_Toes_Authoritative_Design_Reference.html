@@ -4060,6 +4060,38 @@ async function saveFeeCredit(e) {
       } catch(error) { showToast('Could not save QR settings: '+(error.message||'Sync error')); }
     }
 
+    async function adminCreateAndGeneratePickupQr() {
+      if(!currentUser||currentUser.role!=='Admin') return showToast('Only Admin can create pickup QR authorizations.');
+      const branchSelect=document.getElementById('adminPickupQrBranchFilter');
+      const branchId=String(branchSelect&&branchSelect.value||'');
+      const learner=String((document.getElementById('adminQrLearner')||{}).value||'').trim();
+      const name=String((document.getElementById('adminQrCollector')||{}).value||'').trim();
+      const relationship=String((document.getElementById('adminQrRelationship')||{}).value||'').trim();
+      const phone=String((document.getElementById('adminQrPhone')||{}).value||'').trim();
+      const pin=String((document.getElementById('adminQrPin')||{}).value||'').trim();
+      const date=String((document.getElementById('adminQrStart')||{}).value||getTodayISO());
+      const expiryDate=String((document.getElementById('adminQrExpiryDate')||{}).value||'');
+      const notes=String((document.getElementById('adminQrNotes')||{}).value||'').trim();
+      if(!branchId||branchId==='all') return showToast('Select one branch before creating a pickup QR.');
+      if(!learner||!name||!relationship||!phone) return showToast('Complete the learner and authorized collector details.');
+      if(!/^\d{6}$/.test(pin)) return showToast('Enter a valid six-digit parent-approved pickup PIN.');
+      if(expiryDate&&expiryDate<date) return showToast('Authorization expiry cannot be before its start date.');
+      try {
+        const salt=Array.from(crypto.getRandomValues(new Uint8Array(16))).map(x=>x.toString(16).padStart(2,'0')).join('');
+        const record={id:'rec-'+(crypto.randomUUID?crypto.randomUUID():Date.now()),kind:'authorized_pickup',branchId,date,expiryDate,learner,name,relationship,phone,notes,pickupPinSalt:salt,pickupPinHash:await hashPickupPin(pin,salt),createdAt:new Date().toISOString(),createdBy:currentUser.id,createdByName:currentUser.name,status:'Approved',reviewedAt:new Date().toISOString(),reviewedBy:currentUser.name,createdByAdmin:true};
+        await queueWorkspaceRecord('reception_record',record);
+        if(navigator.onLine) await TinyToesAPI.flushQueue();
+        state.receptionRecords=state.receptionRecords||[];
+        state.receptionRecords.push(record);
+        persistAll('Admin created pickup authorization for '+learner);
+        const pinField=document.getElementById('adminQrPin'); if(pinField) pinField.value='';
+        const resultPanel=document.getElementById('adminPickupQrResult');
+        if(resultPanel){resultPanel.classList.remove('hidden');resultPanel.innerHTML='<p class="muted">Authorization saved. Generating secure QR token…</p>';}
+        await generatePickupQr(record.id);
+        showToast('Admin created the pickup authorization and generated its QR.');
+      } catch(error) { showToast('Could not create pickup QR: '+(error.message||'Sync error')); }
+    }
+
     async function adminSetPickupStatus(recordId,status) {
       if(!currentUser||currentUser.role!=='Admin') return;
       const record=(state.receptionRecords||[]).find(r=>r.id===recordId&&r.kind==='authorized_pickup');
@@ -4172,7 +4204,7 @@ async function saveFeeCredit(e) {
           const approved=r.status==='Approved';
           return '<div class="sub-card stack-2"><div class="flex-between"><strong>'+esc(r.learner||'Learner not recorded')+'</strong><span class="badge '+(approved?'badge-emerald':'badge-sky')+'">'+esc(r.status||'Pending approval')+'</span></div><div class="muted">Authorized collector: '+esc(r.name||'Not recorded')+' · '+esc(r.relationship||'Relationship not recorded')+'</div><div class="muted">Phone: '+esc(r.phone||'Not recorded')+' · Branch: '+esc(getBranchLabel(r.branchId))+'</div>'+(r.expiryDate?'<div class="muted">Authorization expires: '+esc(r.expiryDate)+'</div>':'')+(approved?'<div class="flex-wrap"><button type="button" class="btn btn-xs btn-plum" onclick="generatePickupQr(\''+esc(r.id)+'\')">Generate / Regenerate QR</button><button type="button" class="btn btn-xs btn-soft" onclick="revokePickupQr(\''+esc(r.id)+'\')">Revoke QR</button></div>':'<p class="muted">QR generation becomes available after Admin approval.</p>')+'</div>';
         }).join('');
-        body='<p class="muted">Create printable, branch-specific pickup QR codes for approved collectors. Each code contains a private, expiring token. The receptionist must still verify the six-digit PIN and confirm the learner release in person.</p><label class="label" for="adminPickupQrBranchFilter">Branch</label><select class="input" id="adminPickupQrBranchFilter" onchange="setAdminPickupQrBranch(this.value)">'+branchOptions+'</select><div class="muted">'+qrRecords.length+' authorized pickup record(s) in this branch view.</div>'+(qrCards||'<div class="sub-card"><strong>No authorized pickup records found.</strong><p class="muted">Register a collector under Reception Activity → Authorized Pickups, then approve the registration before generating a QR code.</p></div>')+'<div id="adminPickupQrResult" class="sub-card stack-2 hidden" aria-live="polite"></div>';
+        body='<p class="muted">Create printable, branch-specific pickup QR codes for approved collectors. Each code contains a private, expiring token. The receptionist must still verify the six-digit PIN and confirm the learner release in person.</p><label class="label" for="adminPickupQrBranchFilter">Branch</label><select class="input" id="adminPickupQrBranchFilter" onchange="setAdminPickupQrBranch(this.value)">'+branchOptions+'</select><div class="muted">'+qrRecords.length+' authorized pickup record(s) in this branch view.</div>'+(qrCards||'<div class="sub-card"><strong>No authorized pickup records found.</strong><p class="muted">Register a collector under Reception Activity → Authorized Pickups, then approve the registration before generating a QR code.</p></div>')+'<div class="sub-card stack-2"><h3 class="section-title">Create QR for a learner</h3><p class="muted">Admin can register the authorized collector and generate the QR directly. This does not require a receptionist to submit a request first.</p><label class="label" for="adminQrLearner">Learner full name</label><input class="input" id="adminQrLearner" required placeholder="Learner full name"><label class="label" for="adminQrCollector">Authorized collector full name</label><input class="input" id="adminQrCollector" required placeholder="Parent / guardian / collector"><label class="label" for="adminQrRelationship">Relationship to learner</label><input class="input" id="adminQrRelationship" required placeholder="e.g. Mother, Father, Guardian"><label class="label" for="adminQrPhone">Collector phone number</label><input class="input" id="adminQrPhone" type="tel" required placeholder="Collector contact number"><label class="label" for="adminQrPin">Parent-approved 6-digit pickup PIN</label><input class="input" id="adminQrPin" type="password" inputmode="numeric" maxlength="6" autocomplete="off" required placeholder="6-digit PIN"><label class="label" for="adminQrStart">Authorization start date</label><input class="input" id="adminQrStart" type="date" value="'+getTodayISO()+'" required><label class="label" for="adminQrExpiryDate">Authorization expiry date (optional)</label><input class="input" id="adminQrExpiryDate" type="date"><label class="label" for="adminQrNotes">Pickup restrictions / notes (optional)</label><textarea class="textarea" id="adminQrNotes" rows="2" placeholder="Optional collection instructions"></textarea><button type="button" class="btn btn-plum" onclick="adminCreateAndGeneratePickupQr()">Create Authorization & Generate QR</button></div><div id="adminPickupQrResult" class="sub-card stack-2 hidden" aria-live="polite"></div>';
       } else if(tab==='reception_qr_settings'){
         const qrBranchId=activeBranchId||'all';
         const setting=(state.receptionAlerts||[]).find(r=>r.kind==='pickup_qr_settings'&&r.branchId===String(qrBranchId))||(state.receptionAlerts||[]).find(r=>r.kind==='pickup_qr_settings'&&r.branchId==='all');
