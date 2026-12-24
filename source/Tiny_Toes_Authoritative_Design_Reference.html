@@ -3998,11 +3998,13 @@ async function saveFeeCredit(e) {
     async function saveAdminPickupQrSettings() {
       if(!currentUser||currentUser.role!=='Admin') return showToast('Only an Administrator can change QR settings.');
       const input=document.getElementById('adminPickupQrExpiry');
+      const branchInput=document.getElementById('adminPickupQrBranch');
       const expiryHours=Math.min(72,Math.max(1,Number(input&&input.value)||24));
-      // activeBranchId is the authoritative selection. The "All branches" view
-      // must fan out to real server branch IDs; "all" is not a sync branch.
-      const targetBranches = activeBranchId && activeBranchId !== 'all'
-        ? branches.filter(b => String(b.id) === String(activeBranchId) && b.active !== false)
+      const selectedBranchId=String(branchInput&&branchInput.value||activeBranchId||'all');
+      // "All branches" fans out to real active server branch IDs; an individual
+      // selection writes only to that branch.
+      const targetBranches = selectedBranchId !== 'all'
+        ? branches.filter(b => String(b.id) === selectedBranchId && b.active !== false)
         : branches.filter(b => b && b.id && String(b.id) !== 'all' && b.active !== false);
       const branchIds = [...new Set(targetBranches.map(b => String(b.id)).filter(Boolean))];
       if (!branchIds.length) return showToast('No active server branches are available. Refresh branch data and try again.');
@@ -4125,9 +4127,11 @@ async function saveFeeCredit(e) {
       } else if(tab==='reception_alerts'){
         body=alerts.length?alerts.map(r=>'<div class="sub-card"><strong>'+esc(r.title||'Reception update')+'</strong><p>'+esc(r.message||'')+'</p><div class="muted">Date: '+esc(r.createdAt||'')+' · '+esc(getBranchLabel(r.branchId))+'</div></div>').join(''):'<p class="muted">No reception alerts.</p>';
       } else if(tab==='reception_qr_settings'){
-        const setting=(state.receptionAlerts||[]).find(r=>r.kind==='pickup_qr_settings'&&r.branchId===String(state.activeBranchId||''))||(state.receptionAlerts||[]).find(r=>r.kind==='pickup_qr_settings'&&r.branchId==='all');
+        const qrBranchId=activeBranchId||'all';
+        const setting=(state.receptionAlerts||[]).find(r=>r.kind==='pickup_qr_settings'&&r.branchId===String(qrBranchId))||(state.receptionAlerts||[]).find(r=>r.kind==='pickup_qr_settings'&&r.branchId==='all');
         const hours=Number(setting&&setting.expiryHours)||24;
-        body='<p class="muted">New pickup QR tokens use this validity period. Existing tokens keep their original expiry. Six-digit PIN and staff confirmation remain required.</p><label class="label" for="adminPickupQrExpiry">QR token validity</label><select class="input" id="adminPickupQrExpiry"><option value="1" '+(hours===1?'selected':'')+'>1 hour</option><option value="6" '+(hours===6?'selected':'')+'>6 hours</option><option value="12" '+(hours===12?'selected':'')+'>12 hours</option><option value="24" '+(hours===24?'selected':'')+'>24 hours</option><option value="48" '+(hours===48?'selected':'')+'>48 hours</option><option value="72" '+(hours===72?'selected':'')+'>72 hours</option></select><p class="muted">Applies to '+esc(state.activeBranchId&&state.activeBranchId!=='all'?getBranchLabel(state.activeBranchId):'all branches')+'.</p><button class="btn btn-plum" onclick="saveAdminPickupQrSettings()">Save QR Settings</button>';
+        const qrBranchOptions='<option value="all" '+(qrBranchId==='all'?'selected':'')+'>All Branches</option>'+branches.filter(b=>b&&b.id&&b.active!==false).map(b=>'<option value="'+esc(b.id)+'" '+(String(qrBranchId)===String(b.id)?'selected':'')+'>'+esc(b.name)+'</option>').join('');
+        body='<p class="muted">Choose which branch this pickup QR validity setting applies to. New tokens use this period; existing tokens keep their original expiry. Six-digit PIN and staff confirmation remain required.</p><label class="label" for="adminPickupQrBranch">Branch</label><select class="input" id="adminPickupQrBranch" onchange="renderCurrentRoleView()">'+qrBranchOptions+'</select><label class="label" for="adminPickupQrExpiry">QR token validity</label><select class="input" id="adminPickupQrExpiry"><option value="1" '+(hours===1?'selected':'')+'>1 hour</option><option value="6" '+(hours===6?'selected':'')+'>6 hours</option><option value="12" '+(hours===12?'selected':'')+'>12 hours</option><option value="24" '+(hours===24?'selected':'')+'>24 hours</option><option value="48" '+(hours===48?'selected':'')+'>48 hours</option><option value="72" '+(hours===72?'selected':'')+'>72 hours</option></select><p class="muted">Applies to the branch selected above.</p><button class="btn btn-plum" onclick="saveAdminPickupQrSettings()">Save QR Settings</button>';
       }
       const dateTools=tab==='reception_summary'||tab==='reception_alerts'||tab==='reception_qr_settings'?'':'<div class="grid-2"><div><label class="label" for="adminReceptionSubFrom">From date</label><input class="input" id="adminReceptionSubFrom" type="date" value="'+esc(adminReceptionSubFrom)+'" onchange="setAdminReceptionSubDates()"></div><div><label class="label" for="adminReceptionSubTo">To date</label><input class="input" id="adminReceptionSubTo" type="date" value="'+esc(adminReceptionSubTo)+'" onchange="setAdminReceptionSubDates()"></div></div><button class="btn btn-xs btn-soft" onclick="clearAdminReceptionSubDates()">Clear dates</button>';
       return '<div class="card stack-3"><div class="flex-between"><h2 class="section-title">'+titles[tab]+'</h2><button class="btn btn-xs btn-soft" onclick="switchRoleTab(\'reception_activity\')">← Back to Reception Activity</button></div>'+dateTools+body+'</div>';
