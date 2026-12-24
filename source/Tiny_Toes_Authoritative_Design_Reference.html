@@ -3999,16 +3999,29 @@ async function saveFeeCredit(e) {
       if(!currentUser||currentUser.role!=='Admin') return showToast('Only an Administrator can change QR settings.');
       const input=document.getElementById('adminPickupQrExpiry');
       const expiryHours=Math.min(72,Math.max(1,Number(input&&input.value)||24));
-      const branchId=state.activeBranchId&&state.activeBranchId!=='all'?String(state.activeBranchId):'all';
-      const id='pickup-qr-settings-'+branchId;
-      const settings={id,kind:'pickup_qr_settings',branchId,expiryHours,title:'Pickup QR settings updated',message:'Pickup QR token validity set to '+expiryHours+' hours.',createdAt:new Date().toISOString(),updatedBy:currentUser.id,updatedByName:currentUser.name,read:true};
+      // activeBranchId is the authoritative selection. The "All branches" view
+      // must fan out to real server branch IDs; "all" is not a sync branch.
+      const targetBranches = activeBranchId && activeBranchId !== 'all'
+        ? branches.filter(b => String(b.id) === String(activeBranchId) && b.active !== false)
+        : branches.filter(b => b && b.id && String(b.id) !== 'all' && b.active !== false);
+      const branchIds = [...new Set(targetBranches.map(b => String(b.id)).filter(Boolean))];
+      if (!branchIds.length) return showToast('No active server branches are available. Refresh branch data and try again.');
+      const stamp = new Date().toISOString();
+      const settingsRows = branchIds.map(branchId => ({
+        id:'pickup-qr-settings-'+branchId, kind:'pickup_qr_settings', branchId, expiryHours,
+        title:'Pickup QR settings updated',
+        message:'Pickup QR token validity set to '+expiryHours+' hours.',
+        createdAt:stamp, updatedBy:currentUser.id, updatedByName:currentUser.name, read:true
+      }));
       try {
-        await TinyToesAPI.enqueue('reception_alert',id,'upsert',branchId,settings);
+        for (const settings of settingsRows) {
+          await TinyToesAPI.enqueue('reception_alert',settings.id,'upsert',settings.branchId,settings);
+        }
         if(navigator.onLine) await TinyToesAPI.flushQueue();
-        state.receptionAlerts=(state.receptionAlerts||[]).filter(r=>r.id!==id);
-        state.receptionAlerts.push(settings);
+        const savedIds=new Set(settingsRows.map(r=>r.id));
+        state.receptionAlerts=(state.receptionAlerts||[]).filter(r=>!savedIds.has(r.id)).concat(settingsRows);
         persistAll('Administrator updated pickup QR settings');
-        showToast(navigator.onLine?'Pickup QR settings saved and synced.':'Saved offline; settings will sync when connected.');
+        showToast(navigator.onLine?'Pickup QR settings saved and synced across '+branchIds.length+' branch(es).':'Saved for '+branchIds.length+' branch(es) offline; settings will sync when connected.');
         renderCurrentRoleView();
       } catch(error) { showToast('Could not save QR settings: '+(error.message||'Sync error')); }
     }
