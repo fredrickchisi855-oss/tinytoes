@@ -665,7 +665,7 @@
     return request('/api/pickup-qr/issue', { method: 'POST', body: { pickup_record_id: String(pickupRecordId), expires_in_hours: expiresInHours } });
   }
   async function verifyPickupQr(token, pin) {
-    if (!token || !/^\\d{6}$/.test(String(pin || ''))) throw new Error('Enter the QR token and the six-digit pickup PIN.');
+    if (!token || !/^\d{6}$/.test(String(pin || ''))) throw new Error('Enter the QR token and the six-digit pickup PIN.');
     return request('/api/pickup-qr/verify', { method: 'POST', body: { token: String(token).trim(), pin: String(pin) } });
   }
   async function revokePickupQr(pickupRecordId) {
@@ -677,6 +677,7 @@
     API_BASE, request, connectionTest, login, me, logout, restoreOfflineSession, clearLastAccount,
     branches, createBranch, updateBranch, mapBranch, learners, createLearner, users, cachedUsers, createUser, updateUser,
     attendance, saveAttendance, voidSettings, updateVoidSettings, submitReceiptVoid, voidRequests, decideVoidRequest, workspaceSnapshot, enqueue, pending, flushQueue, pull, syncDown, cachedRecords,
+    issuePickupQr, verifyPickupQr, revokePickupQr,
     isOnline: () => navigator.onLine
   });
   window.addEventListener('online', () => window.dispatchEvent(new CustomEvent('tinytoes:connectivity', { detail: { online: true } })));

@@ -3281,7 +3281,7 @@
       const allowed = ROLE_TABS[currentUser && currentUser.role] || [];
       // Admin report sub-dashboards are intentionally hidden from the main menu,
       // but must remain valid destinations from the Reports & Balances hub.
-      const adminReportTabs = ['accounting', 'accounting_chart', 'accounting_journal', 'accounting_ledger', 'accounting_trial_balance', 'accounting_income_statement', 'accounting_balance_sheet', 'management_overview', 'lesson_plans', 'parent_messages', 'transport', 'finance', 'arrears', 'ledger', 'day_end', 'expenses', 'receipts_rep', 'staff_add', 'staff_manage', 'portal_accounts', 'portal_add', 'portal_manage', 'academic_period', 'term_fees', 'term_balances', 'learner_add', 'learner_manage', 'branch_add', 'branch_manage', 'payment_methods', 'payment_balances', 'reception_activity', 'reception_summary', 'reception_pending', 'reception_applications', 'reception_pickups', 'reception_followups', 'reception_staff', 'reception_register', 'reception_alerts', 'reception_qr_settings'];
+      const adminReportTabs = ['accounting', 'accounting_chart', 'accounting_journal', 'accounting_ledger', 'accounting_trial_balance', 'accounting_income_statement', 'accounting_balance_sheet', 'management_overview', 'lesson_plans', 'parent_messages', 'transport', 'finance', 'arrears', 'ledger', 'day_end', 'expenses', 'receipts_rep', 'staff_add', 'staff_manage', 'portal_accounts', 'portal_add', 'portal_manage', 'academic_period', 'term_fees', 'term_balances', 'learner_add', 'learner_manage', 'branch_add', 'branch_manage', 'payment_methods', 'payment_balances', 'reception_activity', 'reception_summary', 'reception_pending', 'reception_applications', 'reception_pickups', 'reception_followups', 'reception_staff', 'reception_register', 'reception_alerts', 'reception_qr_settings', 'reception_qr_management'];
       const receptionistSubTabs = ['register', 'admission_application', 'visitors', 'enquiries', 'appointments', 'call_log', 'authorized_pickup', 'collection_desk', 'reception_notices', 'reception_report'];
       const isAllowed = allowed.some(tab => tab.id === tabId) ||
         (currentUser && currentUser.role === 'Admin' && adminReportTabs.includes(tabId)) ||
@@ -3541,22 +3541,54 @@
     async function hashPickupPin(pin,salt) { if(!window.crypto||!crypto.subtle) throw new Error('Secure PIN hashing is unavailable on this device.'); const bytes=new TextEncoder().encode(String(salt)+':'+String(pin)); const digest=await crypto.subtle.digest('SHA-256',bytes); return Array.from(new Uint8Array(digest)).map(x=>x.toString(16).padStart(2,'0')).join(''); }
 
     async function generatePickupQr(recordId) {
-      const record=(state.receptionRecords||[]).find(r=>r.id===recordId&&r.kind==='authorized_pickup');
+      const record=(state.receptionRecords||[]).find(r=>String(r.id)===String(recordId)&&r.kind==='authorized_pickup');
       if(!record||record.status!=='Approved') return showToast('Only an approved pickup can receive a QR token.');
+      const panel=document.getElementById('adminPickupQrResult')||document.getElementById('pickupQrResult');
       try {
-        const qrSettings=(state.receptionAlerts||[]).find(r=>r.kind==='pickup_qr_settings'&&r.branchId===record.branchId)||(state.receptionAlerts||[]).find(r=>r.kind==='pickup_qr_settings'&&r.branchId==='all'); const expiryHours=Math.min(72,Math.max(1,Number(qrSettings&&qrSettings.expiryHours)||24)); const result=await TinyToesAPI.issuePickupQr(recordId,expiryHours);
+        const qrSettings=(state.receptionAlerts||[]).find(r=>r.kind==='pickup_qr_settings'&&r.branchId===record.branchId)||(state.receptionAlerts||[]).find(r=>r.kind==='pickup_qr_settings'&&r.branchId==='all');
+        const expiryHours=Math.min(72,Math.max(1,Number(qrSettings&&qrSettings.expiryHours)||24));
+        await TinyToesAPI.revokePickupQr(recordId);
+        const result=await TinyToesAPI.issuePickupQr(recordId,expiryHours);
         const token=String(result.token||result.qr_token||'');
         if(!token) throw new Error('The server did not return a QR token.');
-        const panel=document.getElementById('pickupQrResult');
-        if(panel) {
-          panel.innerHTML='<strong>Private pickup QR token — '+esc(record.learner)+'</strong><p class="muted">Show this token only to the authorized collector. It is displayed once and expires in '+expiryHours+' hours.</p><textarea class="textarea" readonly rows="3">'+esc(token)+'</textarea><button type="button" class="btn btn-xs btn-soft" onclick="navigator.clipboard&&navigator.clipboard.writeText('+JSON.stringify(token)+').then(()=>showToast(\'Token copied\')).catch(()=>showToast(\'Select and copy the token manually\'))">Copy token</button>';
-          panel.scrollIntoView({behavior:'smooth',block:'nearest'});
-        } else showToast('QR token issued. Open Collection Desk to view the token.');
+        window.__tinyToesPickupQr={token,recordId:String(recordId),learner:String(record.learner||''),collector:String(record.name||''),branch:getBranchLabel(record.branchId),expiresAt:String(result.expires_at||'')};
+        if(!panel) throw new Error('The QR display area is not available. Open Pickup QR Management and try again.');
+        panel.classList.remove('hidden');
+        panel.innerHTML='<div class="flex-between"><strong>Pickup QR Code</strong><span class="badge badge-emerald">Active</span></div><div style="display:grid;place-items:center;background:#fff;border:1px solid #eee;border-radius:14px;padding:16px;"><div id="pickupQrCanvas" aria-label="Scannable pickup QR code"></div></div><div><strong>'+esc(record.learner||'Learner')+'</strong><div class="muted">Authorized collector: '+esc(record.name||'')+' · '+esc(record.relationship||'')+'</div><div class="muted">Branch: '+esc(getBranchLabel(record.branchId))+'</div><div class="muted">Expires: '+esc(result.expires_at?new Date(result.expires_at).toLocaleString():'in '+expiryHours+' hours')+'</div></div><div class="flex-wrap"><button type="button" class="btn btn-xs btn-plum" onclick="downloadPickupQr()">Download QR PNG</button><button type="button" class="btn btn-xs btn-soft" onclick="printPickupQr()">Print QR Card</button></div><p class="muted">Keep this code private. A scan alone does not authorize collection: the six-digit PIN and staff confirmation are still required.</p>';
+        const host=document.getElementById('pickupQrCanvas');
+        if(window.QRCode&&host) new QRCode(host,{text:token,width:256,height:256,colorDark:'#24102b',colorLight:'#ffffff',correctLevel:QRCode.CorrectLevel.H});
+        else if(host) host.innerHTML='<p class="muted">QR image library did not load. Temporary manual token fallback:</p><textarea class="textarea" readonly rows="3">'+esc(token)+'</textarea>';
+        panel.scrollIntoView({behavior:'smooth',block:'nearest'});
+        showToast('Pickup QR generated. Download or print it for the authorized collector.');
       } catch(error) { showToast('Could not issue pickup QR: '+(error.message||'Server error')); }
     }
+    function pickupQrImageData() {
+      const host=document.getElementById('pickupQrCanvas'); if(!host) return '';
+      const canvas=host.querySelector('canvas'); if(canvas) return canvas.toDataURL('image/png');
+      const img=host.querySelector('img'); return img&&img.src?img.src:'';
+    }
+    function downloadPickupQr() {
+      const data=pickupQrImageData(); if(!data) return showToast('QR image is not ready yet. Please wait and try again.');
+      const a=document.createElement('a');a.href=data;a.download='TinyToes-Pickup-QR.png';document.body.appendChild(a);a.click();a.remove();
+    }
+    function printPickupQr() {
+      const data=pickupQrImageData(),details=window.__tinyToesPickupQr||{};
+      if(!data) return showToast('QR image is not ready yet. Please wait and try again.');
+      const w=window.open('','_blank','width=520,height=680'); if(!w) return showToast('Allow pop-ups to print the pickup QR card.');
+      w.document.open();
+      w.document.write('<!doctype html><html><head><title>Tiny Toes Pickup QR</title><style>body{font-family:Arial,sans-serif;color:#24102b;text-align:center;padding:28px}h1{font-size:22px}p{font-size:13px;color:#62576a}.card{border:1px solid #ddd;border-radius:16px;padding:22px;max-width:360px;margin:auto}img{width:256px;height:256px;image-rendering:pixelated}small{display:block;margin-top:18px;color:#777}@media print{button{display:none}}</style></head><body><div class="card"><h1>Tiny Toes · Authorized Pickup</h1><h2>'+esc(details.learner||'Learner')+'</h2><p>Authorized collector: '+esc(details.collector||'')+'</p><p>Branch: '+esc(details.branch||'')+'</p><img src="'+data+'" alt="Pickup QR code"><small>Present this code at the school collection desk. Six-digit PIN and staff confirmation are still required.</small></div><script>window.onload=function(){window.focus();window.print();};<\/script></body></html>');
+      w.document.close();
+    }
     async function revokePickupQr(recordId) {
-      try { await TinyToesAPI.revokePickupQr(recordId); showToast('Pickup QR token revoked.'); }
-      catch(error) { showToast('Could not revoke QR token: '+(error.message||'Server error')); }
+      try {
+        const result=await TinyToesAPI.revokePickupQr(recordId);
+        if(window.__tinyToesPickupQr&&String(window.__tinyToesPickupQr.recordId)===String(recordId)) {
+          window.__tinyToesPickupQr=null;
+          const panel=document.getElementById('adminPickupQrResult')||document.getElementById('pickupQrResult');
+          if(panel){panel.classList.remove('hidden');panel.innerHTML='<strong>QR code revoked</strong><p class="muted">The previous pickup QR token can no longer be used. Generate a new code if the collector still needs access.</p>';}
+        }
+        showToast('Pickup QR revoked. '+Number(result.revoked||0)+' active token(s) invalidated.');
+      } catch(error) { showToast('Could not revoke QR token: '+(error.message||'Server error')); }
     }
     let pickupQrStream=null, pickupQrScanTimer=null;
     async function startPickupQrCamera() {
@@ -3591,7 +3623,7 @@
       const resultEl=document.getElementById('pickupQrVerifyResult');
       const token=String(tokenEl&&tokenEl.value||'').trim();
       const pin=String(pinEl&&pinEl.value||'').trim();
-      if(!token||!/^\\d{6}$/.test(pin)) return showToast('Enter the QR token and six-digit pickup PIN.');
+      if(!token||!/^\d{6}$/.test(pin)) return showToast('Enter the QR token and six-digit pickup PIN.');
       try {
         const result=await TinyToesAPI.verifyPickupQr(token,pin);
         if(resultEl) resultEl.innerHTML='<div class="sub-card"><strong>PIN VERIFIED — STAFF CONFIRMATION REQUIRED</strong><p class="muted">'+esc(result.learner_name||result.learner||'Learner identity verified')+' · '+esc(result.collector_name||result.collector||'Authorized collector')+'</p><p class="muted">Check the collector’s identity and confirm the release in person. The QR scan alone does not authorize release.</p></div>';
@@ -3613,8 +3645,8 @@
       fields.forEach(key=>{const el=document.getElementById('rec_'+key);record[key]=el?String(el.value||'').trim():'';});
       try {
       if(kind==='collection') record.pin=String((document.getElementById('rec_pin')||{}).value||'').trim();
-      if(kind==='authorized_pickup') { if(!/^\\d{6}$/.test(record.pin||'')) return showToast('Set a 6-digit pickup PIN.'); const salt=Array.from(crypto.getRandomValues(new Uint8Array(16))).map(x=>x.toString(16).padStart(2,'0')).join(''); record.pickupPinSalt=salt; record.pickupPinHash=await hashPickupPin(record.pin,salt); delete record.pin; }
-      if(kind==='collection') { const enteredPin=record.pin||''; delete record.pin; const candidates=(state.receptionRecords||[]).filter(r=>r.kind==='authorized_pickup'&&r.status==='Approved'&&r.branchId===branchId&&String(r.learner||'').trim().toLowerCase()===String(record.learner||'').trim().toLowerCase()&&String(r.name||'').trim().toLowerCase()===String(record.name||'').trim().toLowerCase()&&String(r.phone||'').replace(/\\D/g,'')===String(record.phone||'').replace(/\\D/g,'')); let match=false; for(const auth of candidates){ if(auth.pickupPinHash&&auth.pickupPinSalt&&/^\\d{6}$/.test(enteredPin)){ const digest=await hashPickupPin(enteredPin,auth.pickupPinSalt); if(digest===auth.pickupPinHash){match=true;break;} } } record.status=match?'PIN VERIFIED — Staff Confirmation Required':'UNVERIFIED — DO NOT RELEASE'; record.verificationMatched=match; record.pinVerifiedAt=match?new Date().toISOString():''; }
+      if(kind==='authorized_pickup') { if(!/^\d{6}$/.test(record.pin||'')) return showToast('Set a 6-digit pickup PIN.'); const salt=Array.from(crypto.getRandomValues(new Uint8Array(16))).map(x=>x.toString(16).padStart(2,'0')).join(''); record.pickupPinSalt=salt; record.pickupPinHash=await hashPickupPin(record.pin,salt); delete record.pin; }
+      if(kind==='collection') { const enteredPin=record.pin||''; delete record.pin; const candidates=(state.receptionRecords||[]).filter(r=>r.kind==='authorized_pickup'&&r.status==='Approved'&&r.branchId===branchId&&String(r.learner||'').trim().toLowerCase()===String(record.learner||'').trim().toLowerCase()&&String(r.name||'').trim().toLowerCase()===String(record.name||'').trim().toLowerCase()&&String(r.phone||'').replace(/\\D/g,'')===String(record.phone||'').replace(/\\D/g,'')); let match=false; for(const auth of candidates){ if(auth.pickupPinHash&&auth.pickupPinSalt&&/^\d{6}$/.test(enteredPin)){ const digest=await hashPickupPin(enteredPin,auth.pickupPinSalt); if(digest===auth.pickupPinHash){match=true;break;} } } record.status=match?'PIN VERIFIED — Staff Confirmation Required':'UNVERIFIED — DO NOT RELEASE'; record.verificationMatched=match; record.pinVerifiedAt=match?new Date().toISOString():''; }
       } catch(pinError) { return showToast('Pickup PIN could not be checked: '+(pinError.message||'Secure verification unavailable')); }
       try {
         await TinyToesAPI.enqueue('reception_record',record.id,'upsert',branchId,record);
@@ -4092,11 +4124,17 @@ async function saveFeeCredit(e) {
         renderCurrentRoleView();
       } catch(error) { showToast('Could not delete record: '+(error.message||'Sync error')); }
     }
-    function renderAdminReceptionSubDashboard(tab) {
+    let adminPickupQrBranchFilter='';
+     function setAdminPickupQrBranch(value) {
+       adminPickupQrBranchFilter=String(value||'all');
+       window.__tinyToesPickupQr=null;
+       renderCurrentRoleView();
+     }
+     function renderAdminReceptionSubDashboard(tab) {
       if(!currentUser||currentUser.role!=='Admin') return '';
       const all=(state.receptionRecords||[]).filter(r=>!r.deleted&&matchesActiveBranch(r.branchId));
       const alerts=(state.receptionAlerts||[]).filter(r=>r.kind!=='pickup_qr_settings'&&matchesActiveBranch(r.branchId));
-      const titles={reception_summary:"Today's Reception Summary",reception_pending:'Pending Admin Action',reception_applications:'Enrollment Applications & Waitlist',reception_pickups:'Authorized Pickup Approvals',reception_followups:'Appointments & Enquiry Follow-ups',reception_staff:'Staff Accountability',reception_register:'Complete Reception Register',reception_alerts:'Important Reception Alerts',reception_qr_settings:'Pickup QR Settings'};
+      const titles={reception_summary:"Today's Reception Summary",reception_pending:'Pending Admin Action',reception_applications:'Enrollment Applications & Waitlist',reception_pickups:'Authorized Pickup Approvals',reception_followups:'Appointments & Enquiry Follow-ups',reception_staff:'Staff Accountability',reception_register:'Complete Reception Register',reception_alerts:'Important Reception Alerts',reception_qr_settings:'Pickup QR Settings',reception_qr_management:'Pickup QR Management'};
       if(!titles[tab]) return '';
       const labels={admission_application:'Enrollment application',visitor:'Visitor',enquiry:'Enquiry',appointment:'Appointment',call:'Call / message',authorized_pickup:'Authorized pickup',collection:'Collection',notice:'Announcement'};
       const today=getTodayISO();
@@ -4126,6 +4164,15 @@ async function saveFeeCredit(e) {
         body=rows.length?rows.map(card).join(''):'<p class="muted">No reception records in this date range.</p>';
       } else if(tab==='reception_alerts'){
         body=alerts.length?alerts.map(r=>'<div class="sub-card"><strong>'+esc(r.title||'Reception update')+'</strong><p>'+esc(r.message||'')+'</p><div class="muted">Date: '+esc(r.createdAt||'')+' · '+esc(getBranchLabel(r.branchId))+'</div></div>').join(''):'<p class="muted">No reception alerts.</p>';
+      } else if(tab==='reception_qr_management'){
+        const selected=adminPickupQrBranchFilter||(activeBranchId&&activeBranchId!=='all'?String(activeBranchId):'all');
+        const qrRecords=(state.receptionRecords||[]).filter(r=>!r.deleted&&r.kind==='authorized_pickup'&&(selected==='all'||String(r.branchId)===String(selected))).sort((a,b)=>String(b.createdAt||'').localeCompare(String(a.createdAt||'')));
+        const branchOptions='<option value="all" '+(selected==='all'?'selected':'')+'>All Branches</option>'+branches.filter(b=>b&&b.id&&b.active!==false).map(b=>'<option value="'+esc(b.id)+'" '+(String(selected)===String(b.id)?'selected':'')+'>'+esc(b.name)+'</option>').join('');
+        const qrCards=qrRecords.map(r=>{
+          const approved=r.status==='Approved';
+          return '<div class="sub-card stack-2"><div class="flex-between"><strong>'+esc(r.learner||'Learner not recorded')+'</strong><span class="badge '+(approved?'badge-emerald':'badge-sky')+'">'+esc(r.status||'Pending approval')+'</span></div><div class="muted">Authorized collector: '+esc(r.name||'Not recorded')+' · '+esc(r.relationship||'Relationship not recorded')+'</div><div class="muted">Phone: '+esc(r.phone||'Not recorded')+' · Branch: '+esc(getBranchLabel(r.branchId))+'</div>'+(r.expiryDate?'<div class="muted">Authorization expires: '+esc(r.expiryDate)+'</div>':'')+(approved?'<div class="flex-wrap"><button type="button" class="btn btn-xs btn-plum" onclick="generatePickupQr(\''+esc(r.id)+'\')">Generate / Regenerate QR</button><button type="button" class="btn btn-xs btn-soft" onclick="revokePickupQr(\''+esc(r.id)+'\')">Revoke QR</button></div>':'<p class="muted">QR generation becomes available after Admin approval.</p>')+'</div>';
+        }).join('');
+        body='<p class="muted">Create printable, branch-specific pickup QR codes for approved collectors. Each code contains a private, expiring token. The receptionist must still verify the six-digit PIN and confirm the learner release in person.</p><label class="label" for="adminPickupQrBranchFilter">Branch</label><select class="input" id="adminPickupQrBranchFilter" onchange="setAdminPickupQrBranch(this.value)">'+branchOptions+'</select><div class="muted">'+qrRecords.length+' authorized pickup record(s) in this branch view.</div>'+(qrCards||'<div class="sub-card"><strong>No authorized pickup records found.</strong><p class="muted">Register a collector under Reception Activity → Authorized Pickups, then approve the registration before generating a QR code.</p></div>')+'<div id="adminPickupQrResult" class="sub-card stack-2 hidden" aria-live="polite"></div>';
       } else if(tab==='reception_qr_settings'){
         const qrBranchId=activeBranchId||'all';
         const setting=(state.receptionAlerts||[]).find(r=>r.kind==='pickup_qr_settings'&&r.branchId===String(qrBranchId))||(state.receptionAlerts||[]).find(r=>r.kind==='pickup_qr_settings'&&r.branchId==='all');
@@ -4133,7 +4180,7 @@ async function saveFeeCredit(e) {
         const qrBranchOptions='<option value="all" '+(qrBranchId==='all'?'selected':'')+'>All Branches</option>'+branches.filter(b=>b&&b.id&&b.active!==false).map(b=>'<option value="'+esc(b.id)+'" '+(String(qrBranchId)===String(b.id)?'selected':'')+'>'+esc(b.name)+'</option>').join('');
         body='<p class="muted">Choose which branch this pickup QR validity setting applies to. New tokens use this period; existing tokens keep their original expiry. Six-digit PIN and staff confirmation remain required.</p><label class="label" for="adminPickupQrBranch">Branch</label><select class="input" id="adminPickupQrBranch">'+qrBranchOptions+'</select><label class="label" for="adminPickupQrExpiry">QR token validity</label><select class="input" id="adminPickupQrExpiry"><option value="1" '+(hours===1?'selected':'')+'>1 hour</option><option value="6" '+(hours===6?'selected':'')+'>6 hours</option><option value="12" '+(hours===12?'selected':'')+'>12 hours</option><option value="24" '+(hours===24?'selected':'')+'>24 hours</option><option value="48" '+(hours===48?'selected':'')+'>48 hours</option><option value="72" '+(hours===72?'selected':'')+'>72 hours</option></select><p class="muted">Applies to the branch selected above.</p><button class="btn btn-plum" onclick="saveAdminPickupQrSettings()">Save QR Settings</button>';
       }
-      const dateTools=tab==='reception_summary'||tab==='reception_alerts'||tab==='reception_qr_settings'?'':'<div class="grid-2"><div><label class="label" for="adminReceptionSubFrom">From date</label><input class="input" id="adminReceptionSubFrom" type="date" value="'+esc(adminReceptionSubFrom)+'" onchange="setAdminReceptionSubDates()"></div><div><label class="label" for="adminReceptionSubTo">To date</label><input class="input" id="adminReceptionSubTo" type="date" value="'+esc(adminReceptionSubTo)+'" onchange="setAdminReceptionSubDates()"></div></div><button class="btn btn-xs btn-soft" onclick="clearAdminReceptionSubDates()">Clear dates</button>';
+      const dateTools=tab==='reception_summary'||tab==='reception_alerts'||tab==='reception_qr_settings'||tab==='reception_qr_management'?'':'<div class="grid-2"><div><label class="label" for="adminReceptionSubFrom">From date</label><input class="input" id="adminReceptionSubFrom" type="date" value="'+esc(adminReceptionSubFrom)+'" onchange="setAdminReceptionSubDates()"></div><div><label class="label" for="adminReceptionSubTo">To date</label><input class="input" id="adminReceptionSubTo" type="date" value="'+esc(adminReceptionSubTo)+'" onchange="setAdminReceptionSubDates()"></div></div><button class="btn btn-xs btn-soft" onclick="clearAdminReceptionSubDates()">Clear dates</button>';
       return '<div class="card stack-3"><div class="flex-between"><h2 class="section-title">'+titles[tab]+'</h2><button class="btn btn-xs btn-soft" onclick="switchRoleTab(\'reception_activity\')">← Back to Reception Activity</button></div>'+dateTools+body+'</div>';
     }
 
@@ -4147,7 +4194,7 @@ async function saveFeeCredit(e) {
         ['reception_staff','👥','Staff Accountability','Review reception activity submitted by each staff account'],
         ['reception_register','📒','Complete Reception Register','Search and filter all reception records by date'],
         ['reception_alerts','🔔','Important Reception Alerts','Review important receptionist notifications'],
-        ['reception_qr_settings','🔐','Pickup QR Settings','Configure pickup token validity for branches']
+        ['reception_qr_management','▦','Pickup QR Management','Generate, print, download and revoke parent pickup QR codes'],['reception_qr_settings','🔐','Pickup QR Settings','Configure pickup token validity for branches']
       ];
       const cards=dashboardLinks.map(x=>'<button type="button" class="sub-card stack-2" style="text-align:left;cursor:pointer;min-height:112px;" onclick="switchRoleTab(\''+x[0]+'\')"><div class="flex-between"><strong>'+x[1]+' '+x[2]+'</strong><span style="color:var(--plum);font-weight:900;">Open →</span></div><span class="muted">'+x[3]+'</span></button>').join('');
       return '<div class="card stack-3"><div><h2 class="section-title">Reception Activity</h2><p class="muted">Choose a dashboard below to view records, review approvals, manage alerts and configure pickup QR settings. Each section opens separately to avoid duplicate information.</p></div><div class="grid-2">'+cards+'</div></div>';
@@ -6972,5 +7019,6 @@ async function saveFeeCredit(e) {
       window.addEventListener("load", () => navigator.serviceWorker.register("./sw.js").catch(() => {}));
     }
   </script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js" defer></script>
 </body>
 </html>
