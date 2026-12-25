@@ -1,0 +1,48 @@
+{
+  "project_info": {
+    "project_number": "826179932595",
+    "project_id": "tinytoes-preschool",
+    "storage_bucket": "tinytoes-preschool.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:826179932595:android:1d35fa0716a2a12d9ebbc6",
+        "android_client_info": {
+          "package_name": "TinyToes.co"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyB8baCOWfECdWjB6AAh7vTGxgY6Jvg7Lb8"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:826179932595:android:4ab592f47d5aa9519ebbc6",
+        "android_client_info": {
+          "package_name": "zw.co.tinytoes.app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyB8baCOWfECdWjB6AAh7vTGxgY6Jvg7Lb8"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
