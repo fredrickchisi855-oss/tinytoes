@@ -344,4 +344,38 @@ $("saveLearner").onclick=async()=>{const btn=$("saveLearner");btn.disabled=true;
 $("cancelLearnerEdit").onclick=resetLearnerForm;$("refreshLearners").onclick=loadLearners;$("learnerSearch").oninput=renderLearners;
 
 (async()=>{try{await api("/api/me");checkSession()}catch{try{const h=await fetch(API+"/health");const x=await h.json();if(x.ok&&x.tables.includes("users")){const r=await fetch(API+"/api/me",{credentials:"include"});if(r.status===401){const setupHint=document.createElement("p");setupHint.className="muted";setupHint.style.fontSize="12px";setupHint.style.marginTop="8px";setupHint.textContent="For initial owner setup, contact the system administrator for the one-time setup key."; $("auth").appendChild(setupHint)}}}catch{}showAuth(false)}})();
-</script></body></html>
+</script><script id="tinytoesPasswordVisibility">
+(function(){
+  var eyeOn='<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="12" cy="12" r="3" fill="none" stroke="currentColor" stroke-width="1.8"/></svg>';
+  var eyeOff='<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 3l18 18M10.6 5.2A10.8 10.8 0 0 1 12 5c6.4 0 10 7 10 7a16 16 0 0 1-3.1 3.8M6.2 6.3C3.5 8.1 2 12 2 12s3.6 7 10 7c1.2 0 2.3-.2 3.3-.6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>';
+  function enhance(root){
+    (root||document).querySelectorAll('input[type="password"]').forEach(function(input){
+      if(input.dataset.ttEyeReady==='1')return;
+      input.dataset.ttEyeReady='1';
+      var wrap=document.createElement('span');
+      wrap.className='tt-password-wrap';
+      input.parentNode.insertBefore(wrap,input);
+      wrap.appendChild(input);
+      input.style.paddingRight='48px';
+      var btn=document.createElement('button');
+      btn.type='button';btn.className='tt-password-eye';btn.innerHTML=eyeOn;
+      btn.setAttribute('aria-label','Show password or PIN');btn.setAttribute('aria-pressed','false');
+      btn.addEventListener('click',function(){
+        var reveal=input.type==='password';
+        input.type=reveal?'text':'password';
+        btn.innerHTML=reveal?eyeOff:eyeOn;
+        btn.setAttribute('aria-label',reveal?'Hide password or PIN':'Show password or PIN');
+        btn.setAttribute('aria-pressed',reveal?'true':'false');
+        input.focus();
+      });
+      wrap.appendChild(btn);
+    });
+  }
+  var style=document.createElement('style');
+  style.textContent='.tt-password-wrap{display:block;position:relative;width:100%;min-width:0}.tt-password-wrap>input{width:100%;box-sizing:border-box}.tt-password-eye{position:absolute;right:8px;top:50%;transform:translateY(-50%);width:38px;height:38px;min-width:38px;padding:8px;margin:0;border:0;border-radius:8px;background:transparent;color:#766d79;display:grid;place-items:center;cursor:pointer;z-index:2;box-shadow:none}.tt-password-eye svg{width:21px;height:21px;display:block}.tt-password-eye:focus-visible{outline:2px solid #8b3540;outline-offset:1px}';
+  document.head.appendChild(style);
+  enhance(document);
+  new MutationObserver(function(records){records.forEach(function(record){record.addedNodes.forEach(function(node){if(node.nodeType===1)enhance(node);});});}).observe(document.documentElement,{childList:true,subtree:true});
+})();
+</script>
+</body></html>
