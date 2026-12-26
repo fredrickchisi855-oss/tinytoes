@@ -682,11 +682,18 @@
     return request('/api/pickup-qr/revoke', { method: 'POST', body: { pickup_record_id: String(pickupRecordId) } });
   }
 
+
+  async function branchPerformance() { return request('/api/admin/branch-performance'); }
+  async function weeklyBranchReviews() { return request('/api/admin/weekly-reviews'); }
+  async function markWeeklyBranchReviewRead(id) {
+    if (!id) return { ok: true };
+    return request('/api/admin/weekly-reviews/' + encodeURIComponent(String(id)) + '/read', { method: 'POST', body: {} });
+  }
   window.TinyToesAPI = Object.freeze({
     API_BASE, request, connectionTest, login, me, logout, registerPushToken, unregisterPushToken, sendPushTest, restoreOfflineSession, clearLastAccount,
     branches, createBranch, updateBranch, mapBranch, learners, createLearner, users, cachedUsers, createUser, updateUser,
     attendance, saveAttendance, voidSettings, updateVoidSettings, submitReceiptVoid, voidRequests, decideVoidRequest, workspaceSnapshot, enqueue, pending, flushQueue, pull, syncDown, cachedRecords,
-    issuePickupQr, verifyPickupQr, revokePickupQr,
+    issuePickupQr, verifyPickupQr, revokePickupQr, branchPerformance, weeklyBranchReviews, markWeeklyBranchReviewRead,
     isOnline: () => navigator.onLine
   });
   window.addEventListener('online', () => window.dispatchEvent(new CustomEvent('tinytoes:connectivity', { detail: { online: true } })));

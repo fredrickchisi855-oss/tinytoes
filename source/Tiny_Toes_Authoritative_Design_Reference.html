@@ -2278,6 +2278,7 @@
       const n = state.notifications.find(x => x.id === id);
       if (n) {
         n.read = true;
+        if (n.serverId && window.TinyToesAPI?.markWeeklyBranchReviewRead) TinyToesAPI.markWeeklyBranchReviewRead(n.serverId).catch(() => {});
         persistAll('');
         updateNotificationBadges();
         if (!document.getElementById('notificationsModal').classList.contains('hidden')) {
@@ -2293,6 +2294,7 @@
       const notification = state.notifications.find(item => String(item.id) === String(id));
       if (!notification) return;
       if (!window.confirm('Delete this notification? This only removes the alert from this device; it does not delete the related receipt, request, learner, payment or other school record.')) return;
+      if (notification.serverId && window.TinyToesAPI?.markWeeklyBranchReviewRead) TinyToesAPI.markWeeklyBranchReviewRead(notification.serverId).catch(() => {});
       state.notifications = state.notifications.filter(item => String(item.id) !== String(id));
       persistAll('');
       updateNotificationBadges();
@@ -2302,7 +2304,7 @@
     }
 
     function markAllNotificationsRead() {
-      getVisibleNotifications().forEach(n => { n.read = true; });
+      getVisibleNotifications().forEach(n => { n.read = true; if (n.serverId && window.TinyToesAPI?.markWeeklyBranchReviewRead) TinyToesAPI.markWeeklyBranchReviewRead(n.serverId).catch(() => {}); });
       persistAll('');
       updateNotificationBadges();
       showToast('All notifications marked read');
@@ -2338,6 +2340,7 @@
     }
 
     function openNotificationsDrawer() {
+      refreshWeeklyBranchReviews();
       const testButton = document.getElementById('tinyToesTestPushButton');
       if (testButton) testButton.classList.toggle('hidden', !currentUser || !['owner', 'administrator'].includes(currentUser.backendRole));
       renderNotificationsModalList();
@@ -2887,6 +2890,7 @@
       Admin: [
         { id: 'overview', label: 'Reports & Balances', icon: '📊' },
         { id: 'management_overview', label: 'Management Overview', icon: '🏫' },
+        { id: 'branch_performance', label: 'Branch Performance', icon: '📈' },
         { id: 'expenses', label: 'Expenses', icon: '💸' },
         { id: 'credits', label: 'Credits & Pay Later', icon: '💳' },
         { id: 'virtual_balances', label: 'Payment Balances', icon: '💳' },
@@ -3380,6 +3384,7 @@
       }
 
       container.innerHTML = html || '<div class="card">There is no information to display in this section yet.</div>';
+      if (currentUser.role === 'Admin' && currentTab === 'branch_performance') refreshBranchPerformance(false);
       mountEmblems();
       updateNotificationBadges();
       if (currentUser.role === 'Cashier' && currentTab === 'issue') {
@@ -3933,6 +3938,46 @@
     function featureBackButton(target,label){
       return '<div style="margin-bottom:10px;"><button type="button" class="btn btn-xs btn-soft" onclick="switchRoleTab(\''+target+'\')">← Back to '+label+'</button></div>';
     }
+
+    let branchPerformanceCache = null, branchPerformanceLoadedAt = 0, branchPerformanceLoading = false;
+    function renderBranchPerformanceTab() {
+      return '<div class="card stack-3"><div class="flex-between"><div><h2 class="section-title">Branch Performance Overview</h2><p style="margin:4px 0 0;color:var(--muted);font-size:12px;">Compare branch strengths, operational concerns and weekly activity using saved school records.</p></div><button type="button" class="btn btn-xs btn-plum-soft" onclick="refreshBranchPerformance(true)">Refresh</button></div><div id="branchPerformanceResults" class="stack-3"><div class="sub-card">Loading branch performance…</div></div></div>';
+    }
+    function renderBranchPerformanceResults(report) {
+      const host=document.getElementById('branchPerformanceResults');if(!host)return;
+      const branches=Array.isArray(report.branches)?report.branches:[],money=n=>centsToUSD(Number(n||0));
+      const card=b=>{
+        const tone=b.status==='Strong'?'badge-emerald':b.status==='Needs attention'?'badge-crimson':b.status==='Watch'?'badge-amber':'badge-slate';
+        const rank=b.rank?'#'+b.rank:'Not ranked';
+        const strengths=(b.strengths||[]).map(x=>'<li>'+esc(x)+'</li>').join('')||'<li>No confirmed strengths yet.</li>';
+        const concerns=(b.attention||[]).map(x=>'<li>'+esc(x)+'</li>').join('')||'<li>No urgent concerns recorded.</li>';
+        return '<div class="sub-card stack-2"><div class="flex-between"><div><strong>'+esc(b.name)+'</strong><div style="font-size:10px;color:var(--muted);">'+esc(rank)+' • '+Number(b.learners||0)+' active learners • '+Number(b.staff||0)+' staff accounts</div></div><span class="badge '+tone+'">'+esc(b.status)+'</span></div><div class="grid-2"><div><div class="kpi-label">Attendance</div><strong>'+(b.attendanceRate===null?'No data':Number(b.attendanceRate)+'%')+'</strong><div class="kpi-sub">'+Number(b.attendanceTotal||0)+' records</div></div><div><div class="kpi-label">Collections</div><strong>'+money(b.paymentsMinor)+'</strong><div class="kpi-sub">'+Number(b.paymentCount||0)+' payments</div></div><div><div class="kpi-label">Expenses</div><strong>'+money(b.expensesMinor)+'</strong><div class="kpi-sub">'+Number(b.expenseCount||0)+' entries</div></div><div><div class="kpi-label">Pending approvals</div><strong>'+Number(b.pendingApprovals||0)+'</strong><div class="kpi-sub">'+Number(b.receptionCount||0)+' reception activities</div></div></div><div><strong style="font-size:11px;color:var(--emerald);">Strengths</strong><ul style="font-size:11px;color:var(--muted);padding-left:18px;margin:4px 0 0;">'+strengths+'</ul></div><div><strong style="font-size:11px;color:var(--crimson);">Needs attention</strong><ul style="font-size:11px;color:var(--muted);padding-left:18px;margin:4px 0 0;">'+concerns+'</ul></div></div>';
+      };
+      const ranked=branches.filter(b=>b.rank).sort((a,b)=>a.rank-b.rank);
+      host.innerHTML='<div class="sub-card"><div class="flex-between"><strong style="font-size:12px;">Review period</strong><span class="badge badge-sky">'+esc(report.period?.from||'')+' to '+esc(report.period?.to||'')+'</span></div><div style="font-size:10px;color:var(--muted);margin-top:5px;">Ranking uses attendance performance adjusted for pending receipt-void approvals. Branches without attendance data are not ranked. Financial totals are activity figures, not collection-rate targets.</div></div>'+(ranked.length>1?'<div class="sub-card"><strong style="font-size:12px;">Branch ranking</strong><ol style="font-size:12px;padding-left:20px;margin:8px 0 0;">'+ranked.map(b=>'<li>'+esc(b.name)+' — '+Number(b.score)+' points</li>').join('')+'</ol></div>':branches.length>1?'<div class="sub-card" style="font-size:11px;color:var(--muted);">Not enough comparable attendance data to rank branches yet.</div>':branches.length===1?'<div class="sub-card" style="font-size:11px;color:var(--muted);">Only one active branch is currently registered. Branch comparisons will appear when more branches are added.</div>':'<div class="sub-card">No active branches were found.</div>')+branches.map(card).join('')+'<div style="font-size:10px;color:var(--muted);">Generated '+esc(report.generatedAt||'')+'</div>';
+    }
+    async function refreshBranchPerformance(force) {
+      const host=document.getElementById('branchPerformanceResults');if(!host||!currentUser||currentUser.role!=='Admin'||branchPerformanceLoading)return;
+      if(!force&&branchPerformanceCache&&Date.now()-branchPerformanceLoadedAt<60000){renderBranchPerformanceResults(branchPerformanceCache);return;}
+      branchPerformanceLoading=true;host.innerHTML='<div class="sub-card">Refreshing branch performance…</div>';
+      try{const report=await TinyToesAPI.branchPerformance();branchPerformanceCache=report;branchPerformanceLoadedAt=Date.now();renderBranchPerformanceResults(report);}
+      catch(error){host.innerHTML='<div class="sub-card" style="color:var(--crimson);">Could not load branch performance. '+esc(error.message||'Check your connection and try again.')+'</div>';}
+      finally{branchPerformanceLoading=false;}
+    }
+    async function refreshWeeklyBranchReviews() {
+      if(!currentUser||currentUser.role!=='Admin'||!navigator.onLine||!window.TinyToesAPI?.weeklyBranchReviews)return;
+      try{
+        const result=await TinyToesAPI.weeklyBranchReviews(),reviews=Array.isArray(result.reviews)?result.reviews:[];let changed=false;
+        reviews.forEach(r=>{
+          const id='weekly-review-'+r.id;let item=state.notifications.find(n=>String(n.id)===id);
+          if(!item){item={id,serverId:r.id,branchId:'all',ts:r.created_at,type:'weekly_review',title:r.title,message:r.message,actorRole:'Weekly Review',actorId:'system',actorName:'',targetRoles:['Admin'],read:!!r.read_at};state.notifications.unshift(item);changed=true;}
+          else if(r.read_at&&!item.read){item.read=true;changed=true;}
+        });
+        if(changed){if(state.notifications.length>100)state.notifications.length=100;persistAll('');updateNotificationBadges();if(!document.getElementById('notificationsModal').classList.contains('hidden'))renderNotificationsModalList();}
+      }catch(error){console.warn('Weekly branch reminders could not be refreshed:',error?.message||String(error));}
+    }
+    window.addEventListener('tinytoes:session-ready',refreshWeeklyBranchReviews);
+
     function renderManagementOverview(){
       const learners=(state.learners||[]).filter(l=>matchesActiveBranch(l.branchId)&&l.active!==false);
       const staff=(state.users||[]).filter(u=>u.active!==false&&u.role!=='Parent');
@@ -4396,6 +4441,7 @@ async function saveFeeCredit(e) {
       if (['virtual_balances', 'payment_methods', 'payment_balances'].includes(tab)) return renderVirtualPaymentBalancesTab(tab);
       if (String(tab).startsWith('accounting')) return renderAdminAccountingTab(tab);
       if (tab === 'management_overview') return renderManagementOverview();
+      if (tab === 'branch_performance') return renderBranchPerformanceTab();
       if (tab === 'reception_activity') return renderAdminReceptionActivity();
       if (String(tab).startsWith('reception_') && tab !== 'reception_activity') return renderAdminReceptionSubDashboard(tab);
       if (tab === 'credits') return renderCreditsTab('admin');

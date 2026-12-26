@@ -187,3 +187,17 @@ CREATE TABLE IF NOT EXISTS receipt_void_requests (
 );
 CREATE INDEX IF NOT EXISTS idx_void_requests_branch_status ON receipt_void_requests(branch_id,status,created_at);
 CREATE INDEX IF NOT EXISTS idx_void_requests_cashier_day ON receipt_void_requests(cashier_id,harare_day);
+
+-- Weekly Admin branch performance reminders and in-app review history.
+CREATE TABLE IF NOT EXISTS admin_weekly_notifications (
+  id TEXT PRIMARY KEY,
+  user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  week_key TEXT NOT NULL,
+  title TEXT NOT NULL,
+  message TEXT NOT NULL,
+  report_json TEXT NOT NULL,
+  created_at TEXT NOT NULL,
+  read_at TEXT,
+  UNIQUE(user_id,week_key)
+);
+CREATE INDEX IF NOT EXISTS idx_admin_weekly_notifications_user_date ON admin_weekly_notifications(user_id,created_at);
