@@ -343,6 +343,7 @@
     if (!token || !['web', 'android'].includes(platform)) throw new Error('A valid push token and platform are required.');
     return request('/api/push/register', { method: 'POST', body: { token: String(token), platform } });
   }
+  async function sendPushTest() { return request('/api/push/test', { method: 'POST', body: {} }); }
   async function unregisterPushToken(token) {
     if (!token) return { ok: true };
     return request('/api/push/unregister', { method: 'POST', body: { token: String(token) } });
@@ -682,7 +683,7 @@
   }
 
   window.TinyToesAPI = Object.freeze({
-    API_BASE, request, connectionTest, login, me, logout, registerPushToken, unregisterPushToken, restoreOfflineSession, clearLastAccount,
+    API_BASE, request, connectionTest, login, me, logout, registerPushToken, unregisterPushToken, sendPushTest, restoreOfflineSession, clearLastAccount,
     branches, createBranch, updateBranch, mapBranch, learners, createLearner, users, cachedUsers, createUser, updateUser,
     attendance, saveAttendance, voidSettings, updateVoidSettings, submitReceiptVoid, voidRequests, decideVoidRequest, workspaceSnapshot, enqueue, pending, flushQueue, pull, syncDown, cachedRecords,
     issuePickupQr, verifyPickupQr, revokePickupQr,

@@ -1544,6 +1544,7 @@
         </div>
         <div class="flex-center">
           <button id="tinyToesPushEnableButton" type="button" onclick="enableTinyToesPushNotifications()" class="btn btn-xs btn-plum-soft" aria-live="polite">Enable Device Alerts</button>
+          <button id="tinyToesTestPushButton" type="button" onclick="sendTinyToesTestPush()" class="btn btn-xs btn-soft hidden">Send Test Push</button>
           <button type="button" onclick="markAllNotificationsRead()" class="btn btn-xs btn-plum-soft">Mark All Read</button>
           <button type="button" onclick="closeNotificationsModal()" class="btn btn-xs btn-soft">Close</button>
         </div>
@@ -2313,7 +2314,32 @@
       }
     }
 
+    async function sendTinyToesTestPush() {
+      const button = document.getElementById('tinyToesTestPushButton');
+      if (!currentUser || !['owner', 'administrator'].includes(currentUser.backendRole)) {
+        showToast('Only the Owner/Admin can send a test notification.');
+        return;
+      }
+      if (!navigator.onLine || !window.TinyToesAPI || typeof window.TinyToesAPI.sendPushTest !== 'function') {
+        showToast('Connect to the internet and reload Tiny Toes before testing.');
+        return;
+      }
+      if (button) { button.disabled = true; button.textContent = 'Sending...'; }
+      try {
+        const result = await window.TinyToesAPI.sendPushTest();
+        showToast(result && result.ok
+          ? 'Firebase accepted the test push. Check your phone notification area.'
+          : 'Firebase did not accept the test push. Please check the device alert setup.');
+      } catch (error) {
+        showToast(error && error.message ? error.message : 'Could not send the test push.');
+      } finally {
+        if (button) { button.disabled = false; button.textContent = 'Send Test Push'; }
+      }
+    }
+
     function openNotificationsDrawer() {
+      const testButton = document.getElementById('tinyToesTestPushButton');
+      if (testButton) testButton.classList.toggle('hidden', !currentUser || !['owner', 'administrator'].includes(currentUser.backendRole));
       renderNotificationsModalList();
       document.getElementById('notificationsModal').classList.remove('hidden');
     }
