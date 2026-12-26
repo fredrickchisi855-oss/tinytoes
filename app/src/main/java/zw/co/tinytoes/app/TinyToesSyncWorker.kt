@@ -43,11 +43,21 @@ class TinyToesSyncWorker(context: Context, params: WorkerParameters) : Coroutine
                 if (rejected.isNotEmpty()) break
             }
 
-            // Pull every page. The API applies account role/branch visibility.
+            // Pull incrementally from the last fully completed server snapshot.
+            // Cursor pages are followed within the same run; the checkpoint is only
+            // advanced after every page has been saved successfully.
+            val syncPrefs = applicationContext.getSharedPreferences("tinytoes_sync_state", Context.MODE_PRIVATE)
+            val lastServerTime = syncPrefs.getString("last_server_time", null)
             var cursor: JSONObject? = null
             var pages = 0
+            var completedServerTime: String? = null
             do {
-                val response = api.pullRecords(cursor = cursor)
+                val response = api.pullRecords(
+                    since = if (pages == 0) lastServerTime else null,
+                    cursor = cursor
+                )
+                response.optString("server_time").takeIf { it.isNotBlank() && it != "null" }
+                    ?.let { completedServerTime = it }
                 val records = response.optJSONArray("records") ?: JSONArray()
                 val cached = ArrayList<CachedServerRecord>(records.length())
                 for (i in 0 until records.length()) {
@@ -65,7 +75,13 @@ class TinyToesSyncWorker(context: Context, params: WorkerParameters) : Coroutine
                 if (cached.isNotEmpty()) db.serverRecordDao().putAll(cached)
                 cursor = response.optJSONObject("next_cursor")
                 pages++
-            } while (responseHasMore(cursor, pages))
+                if (cursor != null && pages >= 100) {
+                    throw java.io.IOException("The school record download exceeded the safe page limit; sync will resume on retry.")
+                }
+            } while (cursor != null)
+            completedServerTime?.let {
+                syncPrefs.edit().putString("last_server_time", it).apply()
+            }
             Result.success()
         } catch (error: Exception) {
             if (runAttemptCount < 8) Result.retry() else Result.failure()
