@@ -7127,8 +7127,10 @@ async function saveFeeCredit(e) {
       };
       window.addEventListener('tinytoes:session-ready', () => {
         if ('Notification' in window && Notification.permission === 'granted') {
-          navigator.serviceWorker.ready.then(() => initMessaging()?.getToken({ vapidKey, serviceWorkerRegistration: navigator.serviceWorker.controller ? undefined : undefined }))
-            .then(token => token && TinyToesAPI.registerPushToken(token, 'web'))
+          navigator.serviceWorker.ready.then(registration => {
+            const client = initMessaging();
+            return client ? client.getToken({ vapidKey, serviceWorkerRegistration: registration }) : null;
+          }).then(token => token && TinyToesAPI.registerPushToken(token, 'web'))
             .catch(() => {});
         }
       });
