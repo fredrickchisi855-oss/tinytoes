@@ -12,6 +12,10 @@ import android.os.CancellationSignal
 import android.os.ParcelFileDescriptor
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.foundation.Image
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.draw.alpha
+import kotlinx.coroutines.delay
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -51,9 +55,47 @@ class MainActivity : ComponentActivity() {
             .addMigrations(TinyToesDatabase.MIGRATION_1_2).build()
         setContent {
             MaterialTheme(colorScheme = lightColorScheme(primary = Plum, secondary = Crimson, background = Surface)) {
-                TinyToesApp(db, this)
+                NativeSplashGate { TinyToesApp(db, this) }
             }
         }
+    }
+}
+
+@Composable
+private fun NativeSplashGate(content: @Composable () -> Unit) {
+    var showSplash by remember { mutableStateOf(true) }
+    var fade by remember { mutableFloatStateOf(1f) }
+    LaunchedEffect(Unit) {
+        delay(3300)
+        fade = 0f
+        delay(700)
+        showSplash = false
+    }
+    if (showSplash) {
+        Box(
+            modifier = Modifier.fillMaxSize().background(Color.White).alpha(fade),
+            contentAlignment = Alignment.Center
+        ) {
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(18.dp),
+                modifier = Modifier.fillMaxWidth().padding(24.dp)
+            ) {
+                Image(
+                    painter = painterResource(id = R.drawable.tinytoes_logo),
+                    contentDescription = "Tiny Toes school logo",
+                    modifier = Modifier.fillMaxWidth(0.58f).heightIn(max = 280.dp)
+                )
+                Text(
+                    "Tiny Toes Daycare & Pre-School",
+                    color = Color(0xFF641820),
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold
+                )
+            }
+        }
+    } else {
+        content()
     }
 }
 
@@ -89,22 +131,7 @@ private fun TinyToesApp(db: TinyToesDatabase, host: MainActivity) {
         scope.launch {
             var currentLearners = db.learnerDao().all()
             var currentReceipts = db.receiptDao().all()
-            if (currentLearners.isEmpty() && currentReceipts.isEmpty()) {
-                listOf(
-                    Learner("lrn-1", "Takudzwa Moyo", "Pre-School", "Mrs. Chipo Moyo", 12000),
-                    Learner("lrn-2", "Anesu Sibanda", "Reception", "Mr. Brian Sibanda", 14000),
-                    Learner("lrn-3", "Kundai Nyathi", "Playgroup", "Mrs. Tariro Nyathi", 11000),
-                    Learner("lrn-4", "Liam Mutasa", "Daycare", "Ms. Rutendo Mutasa", 9500)
-                ).forEach { db.learnerDao().save(it) }
-                val d = today()
-                listOf(
-                    Receipt("rec-325", "0325", d, "lrn-3", "Mrs. Tariro Nyathi", 6000, "Playgroup Fees", "Admin", false, 60, 0, "Sixty Dollars and Zero Cents Only"),
-                    Receipt("rec-326", "0326", d, "lrn-2", "Mr. Brian Sibanda", 14000, "Reception Fees", "Admin", false, 140, 0, "One Hundred and Forty Dollars and Zero Cents Only"),
-                    Receipt("rec-327", "0327", d, "lrn-1", "Mrs. Chipo Moyo", 8000, "Pre-School Fees", "Admin", false, 80, 0, "Eighty Dollars and Zero Cents Only")
-                ).forEach { db.receiptDao().save(it) }
-                currentLearners = db.learnerDao().all()
-                currentReceipts = db.receiptDao().all()
-            }
+            // Never create demo learners or receipts. Only server-synced or user-entered records are shown.
             learners = currentLearners
             receipts = currentReceipts
             settings = db.settingsDao().get() ?: SchoolSettings().also { db.settingsDao().save(it) }
