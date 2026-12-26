@@ -7031,7 +7031,7 @@ async function saveFeeCredit(e) {
     function startPeriodicSync() {
       if (periodicSyncTimer) return;
       periodicSyncTimer = window.setInterval(() => {
-        if (document.visibilityState === 'visible' && navigator.onLine && currentUser && (!realtimeSocket || realtimeSocket.readyState !== WebSocket.OPEN)) {
+        if (document.visibilityState === 'visible' && navigator.onLine && currentUser) {
           syncWhenConnectionReturns(true);
         } else {
           updateSyncAndStorageUI();
