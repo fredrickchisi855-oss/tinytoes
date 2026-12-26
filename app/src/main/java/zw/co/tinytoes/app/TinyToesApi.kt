@@ -82,10 +82,90 @@ class TinyToesApi(context: Context) {
             NativeBranch(
                 id = item.optString("id"),
                 name = item.optString("name").ifBlank { "Unnamed branch" },
+                status = item.optString("status").ifBlank { "active" },
+                address = item.optString("address"),
+                phone = item.optString("phone"),
+                email = item.optString("email")
+            )
+        }
+    }
+
+    fun learners(): List<NativeLearner> {
+        val response = get("/api/learners")
+        val items = response.optJSONArray("learners") ?: return emptyList()
+        return (0 until items.length()).mapNotNull { index ->
+            val item = items.optJSONObject(index) ?: return@mapNotNull null
+            NativeLearner(
+                id = item.optString("id"),
+                branchId = item.optString("branch_id").takeIf { it.isNotBlank() && it != "null" },
+                fullName = item.optString("full_name"),
+                dateOfBirth = item.optString("date_of_birth").takeIf { it.isNotBlank() && it != "null" },
+                guardianName = item.optString("guardian_name").takeIf { it.isNotBlank() && it != "null" },
+                guardianPhone = item.optString("guardian_phone").takeIf { it.isNotBlank() && it != "null" },
+                className = item.optString("class_name").takeIf { it.isNotBlank() && it != "null" },
+                enrollmentDate = item.optString("enrollment_date").takeIf { it.isNotBlank() && it != "null" },
                 status = item.optString("status").ifBlank { "active" }
             )
         }
     }
+
+    fun createLearner(data: JSONObject): JSONObject = post("/api/learners", data)
+
+    fun createBranch(data: JSONObject): JSONObject = post("/api/branches", data)
+
+    fun updateBranch(branchId: String, data: JSONObject): JSONObject {
+        require(branchId.isNotBlank()) { "Select a branch first." }
+        return patch("/api/branches/" + java.net.URLEncoder.encode(branchId, "UTF-8"), data)
+    }
+
+    fun staffUsers(): List<NativeStaffUser> {
+        val response = get("/api/users")
+        val items = response.optJSONArray("users") ?: return emptyList()
+        return (0 until items.length()).mapNotNull { index ->
+            val item = items.optJSONObject(index) ?: return@mapNotNull null
+            NativeStaffUser(
+                id = item.optString("id"),
+                fullName = item.optString("full_name"),
+                username = item.optString("username"),
+                role = item.optString("role"),
+                branchId = item.optString("branch_id").takeIf { it.isNotBlank() && it != "null" },
+                active = item.optInt("active", 1) == 1
+            )
+        }
+    }
+
+    fun attendance(date: String, branchId: String): JSONObject {
+        require(date.matches(Regex("\\d{4}-\\d{2}-\\d{2}"))) { "Choose a valid date." }
+        require(branchId.isNotBlank()) { "Select a branch first." }
+        val query = "?date=" + java.net.URLEncoder.encode(date, "UTF-8") +
+            "&branch_id=" + java.net.URLEncoder.encode(branchId, "UTF-8")
+        return get("/api/attendance$query")
+    }
+
+    fun saveAttendance(data: JSONObject): JSONObject = post("/api/attendance", data)
+
+    fun issuePickupQr(pickupRecordId: String, expiresInHours: Int = 24): JSONObject {
+        require(pickupRecordId.isNotBlank()) { "Select an approved pickup record first." }
+        require(expiresInHours in 1..168) { "QR validity must be between 1 and 168 hours." }
+        return post("/api/pickup-qr/issue", JSONObject()
+            .put("pickup_record_id", pickupRecordId)
+            .put("expires_in_hours", expiresInHours))
+    }
+
+    fun verifyPickupQr(token: String, pin: String): JSONObject {
+        require(token.isNotBlank() && pin.matches(Regex("\\d{6}"))) { "Enter the QR token and six-digit PIN." }
+        return post("/api/pickup-qr/verify", JSONObject().put("token", token.trim()).put("pin", pin))
+    }
+
+    fun revokePickupQr(pickupRecordId: String): JSONObject =
+        post("/api/pickup-qr/revoke", JSONObject().put("pickup_record_id", pickupRecordId))
+
+    fun branchPerformance(): JSONObject = get("/api/admin/branch-performance")
+
+    fun weeklyBranchReviews(): JSONObject = get("/api/admin/weekly-reviews")
+
+    fun markWeeklyReviewRead(reviewId: String): JSONObject =
+        post("/api/admin/weekly-reviews/" + java.net.URLEncoder.encode(reviewId, "UTF-8") + "/read", JSONObject())
 
     /**
      * Pulls the existing server-owned record stream. The server enforces the
@@ -132,6 +212,12 @@ class TinyToesApi(context: Context) {
     private fun post(path: String, payload: JSONObject): JSONObject {
         val request = Request.Builder().url(BASE_URL + path)
             .post(payload.toString().toRequestBody(jsonType)).build()
+        return execute(request)
+    }
+
+    private fun patch(path: String, payload: JSONObject): JSONObject {
+        val request = Request.Builder().url(BASE_URL + path)
+            .patch(payload.toString().toRequestBody(jsonType)).build()
         return execute(request)
     }
 
