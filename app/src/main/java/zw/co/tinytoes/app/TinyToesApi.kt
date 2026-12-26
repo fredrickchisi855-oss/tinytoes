@@ -87,6 +87,34 @@ class TinyToesApi(context: Context) {
         }
     }
 
+    /**
+     * Pulls the existing server-owned record stream. The server enforces the
+     * signed-in user's branch and role permissions; callers must not widen them.
+     */
+    fun pullRecords(branchId: String? = null, since: String? = null): JSONObject {
+        val query = buildList {
+            if (!branchId.isNullOrBlank()) add("branch_id=" + java.net.URLEncoder.encode(branchId, "UTF-8"))
+            if (!since.isNullOrBlank()) add("since=" + java.net.URLEncoder.encode(since, "UTF-8"))
+        }.joinToString("&")
+        return get("/api/sync/pull" + if (query.isBlank()) "" else "?$query")
+    }
+
+    /**
+     * Sends already-queued operations using the server's documented envelope.
+     * The response is returned intact so the local queue can remove only
+     * accepted/duplicate op_ids and retain rejected operations for review.
+     */
+    fun pushRecords(operations: org.json.JSONArray): JSONObject {
+        require(operations.length() in 1..200) { "Submit between 1 and 200 queued operations." }
+        return post("/api/sync/push", JSONObject().put("operations", operations))
+    }
+
+    /** Registers a native Firebase token against the current signed-in user. */
+    fun registerAndroidPushToken(token: String): JSONObject {
+        require(token.length in 20..4096) { "A valid Firebase push token is required." }
+        return post("/api/push/register", JSONObject().put("token", token).put("platform", "android"))
+    }
+
     fun logout() {
         try { post("/api/logout", JSONObject()) } finally { cookieJar.clear() }
     }
