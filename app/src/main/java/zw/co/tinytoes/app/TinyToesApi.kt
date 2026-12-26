@@ -91,10 +91,15 @@ class TinyToesApi(context: Context) {
      * Pulls the existing server-owned record stream. The server enforces the
      * signed-in user's branch and role permissions; callers must not widen them.
      */
-    fun pullRecords(branchId: String? = null, since: String? = null): JSONObject {
+    fun pullRecords(branchId: String? = null, since: String? = null, cursor: JSONObject? = null): JSONObject {
         val query = buildList {
             if (!branchId.isNullOrBlank()) add("branch_id=" + java.net.URLEncoder.encode(branchId, "UTF-8"))
             if (!since.isNullOrBlank()) add("since=" + java.net.URLEncoder.encode(since, "UTF-8"))
+            if (cursor != null) {
+                add("cursor_updated_at=" + java.net.URLEncoder.encode(cursor.optString("updated_at"), "UTF-8"))
+                add("cursor_entity_type=" + java.net.URLEncoder.encode(cursor.optString("entity_type"), "UTF-8"))
+                add("cursor_record_id=" + java.net.URLEncoder.encode(cursor.optString("record_id"), "UTF-8"))
+            }
         }.joinToString("&")
         return get("/api/sync/pull" + if (query.isBlank()) "" else "?$query")
     }
