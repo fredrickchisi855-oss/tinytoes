@@ -70,6 +70,7 @@ private fun TinyToesNativeRoot() {
             if (user != null) {
                 TinyToesSync.schedule(context)
                 TinyToesSync.syncNow(context)
+                TinyToesPush.activate(context)
             }
         } catch (error: Exception) {
             restoreError = error.message ?: "Unable to connect to Tiny Toes. Check your internet connection."
@@ -148,6 +149,7 @@ private fun TinyToesNativeRoot() {
                                             password = ""
                                             TinyToesSync.schedule(context)
                                             TinyToesSync.syncNow(context)
+                                            TinyToesPush.activate(context)
                                         }
                                             .onFailure { error: Throwable -> message = error.message ?: "Sign-in failed. Please try again." }
                                         busy = false
