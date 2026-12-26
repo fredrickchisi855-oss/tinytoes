@@ -171,8 +171,29 @@ private fun TinyToesNativeRoot() {
     }
 }
 
+private data class NativeBranch(val id: String, val name: String, val status: String)
+
 @Composable
 private fun NativeWorkspaceShell(user: SignedInUser, onSignOut: () -> Unit) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val scope = rememberCoroutineScope()
+    var branches by remember { mutableStateOf<List<NativeBranch>>(emptyList()) }
+    var branchesLoading by remember { mutableStateOf(false) }
+    var branchError by remember { mutableStateOf("") }
+
+    suspend fun loadBranches() {
+        branchesLoading = true
+        branchError = ""
+        try {
+            branches = withContext(Dispatchers.IO) { TinyToesApi(context).branches() }
+        } catch (error: Exception) {
+            branchError = error.message ?: "Could not load branches."
+        }
+        branchesLoading = false
+    }
+
+    LaunchedEffect(user.id) { loadBranches() }
+
     Column(Modifier.fillMaxSize().background(Surface)) {
         Column(Modifier.fillMaxWidth().background(Plum).padding(horizontal = 20.dp, vertical = 18.dp)) {
             Text("TINY TOES DAYCARE & PRE-SCHOOL", color = Color.White, fontWeight = FontWeight.ExtraBold, style = MaterialTheme.typography.titleMedium)
@@ -181,7 +202,29 @@ private fun NativeWorkspaceShell(user: SignedInUser, onSignOut: () -> Unit) {
         Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text("Welcome, ${user.name}", color = DeepPlum, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
             Text(user.role.replaceFirstChar { it.uppercase() } + " workspace", color = Muted)
-            if (!user.branchId.isNullOrBlank()) Text("Assigned branch: ${user.branchId}", color = Muted)
+            if (!user.branchId.isNullOrBlank()) Text("Assigned branch ID: ${user.branchId}", color = Muted)
+            if (user.role in setOf("owner", "administrator", "branch_manager")) {
+                Card(colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(14.dp)) {
+                    Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                            Text("Branches", color = DeepPlum, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
+                            TextButton(onClick = { scope.launch { loadBranches() } }, enabled = !branchesLoading) { Text("Refresh") }
+                        }
+                        if (branchesLoading) CircularProgressIndicator(color = Plum, modifier = Modifier.size(22.dp), strokeWidth = 2.dp)
+                        else if (branchError.isNotBlank()) Text(branchError, color = Color(0xFFB42318), style = MaterialTheme.typography.bodySmall)
+                        else if (branches.isEmpty()) Text("No branches were returned for this account.", color = Muted)
+                        else branches.forEach { branch ->
+                            Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                                Column(Modifier.weight(1f)) {
+                                    Text(branch.name, color = Color(0xFF18181B), fontWeight = FontWeight.SemiBold)
+                                    Text("Branch ID: ${branch.id}", color = Muted, style = MaterialTheme.typography.labelSmall)
+                                }
+                                Text(branch.status.replaceFirstChar { it.uppercase() }, color = if (branch.status == "active") Color(0xFF047857) else Muted, style = MaterialTheme.typography.labelSmall)
+                            }
+                        }
+                    }
+                }
+            }
             Card(colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(14.dp)) {
                 Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("Your account is securely connected", color = DeepPlum, fontWeight = FontWeight.Bold)

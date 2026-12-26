@@ -74,6 +74,19 @@ class TinyToesApi(context: Context) {
         }
     }
 
+    fun branches(): List<NativeBranch> {
+        val response = get("/api/branches")
+        val items = response.optJSONArray("branches") ?: return emptyList()
+        return (0 until items.length()).mapNotNull { index ->
+            val item = items.optJSONObject(index) ?: return@mapNotNull null
+            NativeBranch(
+                id = item.optString("id"),
+                name = item.optString("name").ifBlank { "Unnamed branch" },
+                status = item.optString("status").ifBlank { "active" }
+            )
+        }
+    }
+
     fun logout() {
         try { post("/api/logout", JSONObject()) } finally { cookieJar.clear() }
     }
@@ -103,7 +116,7 @@ class TinyToesApi(context: Context) {
 
     private fun parseUser(value: JSONObject): SignedInUser {
         val role = value.optString("role")
-        if (role !in setOf("owner", "administrator", "teacher", "receptionist", "parent", "cashier", "accountant")) {
+        if (role !in setOf("owner", "administrator", "branch_manager", "teacher", "receptionist", "parent", "cashier", "accountant")) {
             throw IOException("This account role is not enabled for the native app.")
         }
         return SignedInUser(
