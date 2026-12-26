@@ -41,10 +41,10 @@ import java.util.Locale
 import java.util.UUID
 import kotlin.math.floor
 
-private val Plum = Color(0xFF3C1B4C)
-private val DeepPlum = Color(0xFF271032)
-private val Crimson = Color(0xFFC62828)
-private val Surface = Color(0xFFF5F5F8)
+private val Plum = Color(0xFF8F252C)
+private val DeepPlum = Color(0xFF641820)
+private val Crimson = Color(0xFFA52B35)
+private val Surface = Color(0xFFF4F5F8)
 private val Groups = listOf("Daycare", "Playgroup", "Pre-School", "Reception")
 private val Presets = listOf("Pre-School Fees" to 12000L, "Daycare Fees" to 8500L, "Registration" to 2500L, "Snacks / Meals" to 3000L)
 
