@@ -171,7 +171,7 @@ private fun TinyToesNativeRoot() {
     }
 }
 
-private data class NativeBranch(val id: String, val name: String, val status: String)
+data class NativeBranch(val id: String, val name: String, val status: String)
 
 @Composable
 private fun NativeWorkspaceShell(user: SignedInUser, onSignOut: () -> Unit) {
