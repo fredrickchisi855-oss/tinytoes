@@ -1,7 +1,12 @@
 name: Build Tiny Toes APK
 on:
   push:
-    branches: [main]
+    branches: [main, integration-preview, native-apk-wrapper]
+    paths:
+      - "app/**"
+      - "build.gradle.kts"
+      - "settings.gradle.kts"
+      - ".github/workflows/android.yml"
   workflow_dispatch:
 permissions:
   contents: read
@@ -15,15 +20,14 @@ jobs:
         uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: '17'
-      - name: Build debug APK
-        uses: gradle/gradle-build-action@v3
-        with:
-          gradle-version: '8.9'
-          arguments: assembleDebug
+          java-version: "17"
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+      - name: Build installable debug APK
+        run: gradle --no-daemon assembleDebug
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: tiny-toes-debug-apk
+          name: tiny-toes-android-apk
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
