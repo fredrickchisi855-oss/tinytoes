@@ -1,0 +1,16 @@
+image: gradle:8.9-jdk17
+
+stages:
+  - build
+
+android_debug_apk:
+  stage: build
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "native-apk-wrapper"'
+  script:
+    - gradle --no-daemon assembleDebug
+  artifacts:
+    name: "tinytoes-android-apk-$CI_COMMIT_SHORT_SHA"
+    paths:
+      - app/build/outputs/apk/debug/app-debug.apk
+    expire_in: 30 days
