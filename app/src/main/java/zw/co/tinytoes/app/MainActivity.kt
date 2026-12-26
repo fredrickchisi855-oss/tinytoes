@@ -59,12 +59,23 @@ private fun TinyToesNativeRoot() {
     var password by remember { mutableStateOf("") }
     var showPassword by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf("") }
+    var restoreError by remember { mutableStateOf("") }
 
-    LaunchedEffect(Unit) {
-        val restored: SignedInUser? = withContext(Dispatchers.IO) { TinyToesApi(context).me() }
-        user = restored
+    suspend fun restoreSession() {
+        loading = true
+        restoreError = ""
+        val startedAt = android.os.SystemClock.elapsedRealtime()
+        try {
+            user = withContext(Dispatchers.IO) { TinyToesApi(context).me() }
+        } catch (error: Exception) {
+            restoreError = error.message ?: "Unable to connect to Tiny Toes. Check your internet connection."
+        }
+        val remaining = 4_000L - (android.os.SystemClock.elapsedRealtime() - startedAt)
+        if (remaining > 0) kotlinx.coroutines.delay(remaining)
         loading = false
     }
+
+    LaunchedEffect(Unit) { restoreSession() }
 
     if (loading) {
         Box(Modifier.fillMaxSize().background(Color.White), contentAlignment = Alignment.Center) {
@@ -72,6 +83,19 @@ private fun TinyToesNativeRoot() {
                 Image(painterResource(R.drawable.tinytoes_logo), "Tiny Toes school logo", Modifier.fillMaxWidth(0.58f).heightIn(max = 250.dp))
                 Text("Tiny Toes Daycare & Pre-School", color = DeepPlum, fontWeight = FontWeight.Bold)
                 CircularProgressIndicator(color = Plum, modifier = Modifier.size(24.dp), strokeWidth = 2.dp)
+            }
+        }
+        return
+    }
+
+    if (restoreError.isNotBlank()) {
+        Box(Modifier.fillMaxSize().background(Color.White).padding(28.dp), contentAlignment = Alignment.Center) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                Image(painterResource(R.drawable.tinytoes_logo), "Tiny Toes school logo", Modifier.fillMaxWidth(0.62f).heightIn(max = 200.dp))
+                Text("Connection problem", color = DeepPlum, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                Text(restoreError, color = Muted, style = MaterialTheme.typography.bodyMedium)
+                Button(onClick = { scope.launch { restoreSession() } }) { Text("Retry") }
+                TextButton(onClick = { restoreError = ""; user = null }) { Text("Continue to sign in") }
             }
         }
         return

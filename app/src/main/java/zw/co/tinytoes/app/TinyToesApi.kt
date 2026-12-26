@@ -43,6 +43,8 @@ private class SecureSessionCookieJar(context: Context) : CookieJar {
     fun clear() { prefs.edit().remove("cookie").apply() }
 }
 
+private class ApiException(val statusCode: Int, message: String) : IOException(message)
+
 class TinyToesApi(context: Context) {
     companion object {
         private const val BASE_URL = "https://tinytoes-management-api-preview.tinytoes-preschool.workers.dev"
@@ -63,10 +65,14 @@ class TinyToesApi(context: Context) {
         parseUser(response.getJSONObject("user"))
     }
 
-    fun me(): SignedInUser? = try {
-        val response = get("/api/me")
-        parseUser(response.getJSONObject("user"))
-    } catch (_: Exception) { null }
+    fun me(): SignedInUser? {
+        return try {
+            val response = get("/api/me")
+            parseUser(response.getJSONObject("user"))
+        } catch (error: ApiException) {
+            if (error.statusCode == 401) null else throw error
+        }
+    }
 
     fun logout() {
         try { post("/api/logout", JSONObject()) } finally { cookieJar.clear() }
@@ -89,7 +95,7 @@ class TinyToesApi(context: Context) {
             val data = if (body.isBlank()) JSONObject() else JSONObject(body)
             if (!response.isSuccessful) {
                 val message = data.optString("error").ifBlank { "Request failed (${response.code})." }
-                throw IOException(message)
+                throw ApiException(response.code, message)
             }
             return data
         }
