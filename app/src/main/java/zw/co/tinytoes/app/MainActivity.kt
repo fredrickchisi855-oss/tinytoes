@@ -39,7 +39,7 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-private data class SignedInUser(
+data class SignedInUser(
     val id: String,
     val name: String,
     val username: String,
@@ -61,7 +61,7 @@ private fun TinyToesNativeRoot() {
     var message by remember { mutableStateOf("") }
 
     LaunchedEffect(Unit) {
-        val restored = withContext(Dispatchers.IO) { TinyToesApi(context).me() }
+        val restored: SignedInUser? = withContext(Dispatchers.IO) { TinyToesApi(context).me() }
         user = restored
         loading = false
     }
@@ -93,13 +93,13 @@ private fun TinyToesNativeRoot() {
                 Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(18.dp)) {
                     Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                         OutlinedTextField(
-                            value = username, onValueChange = { username = it },
+                            value = username, onValueChange = { value: String -> username = value },
                             label = { Text("Username") }, singleLine = true,
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text),
                             modifier = Modifier.fillMaxWidth()
                         )
                         OutlinedTextField(
-                            value = password, onValueChange = { password = it },
+                            value = password, onValueChange = { value: String -> password = value },
                             label = { Text("Password") }, singleLine = true,
                             visualTransformation = if (showPassword) VisualTransformation.None else PasswordVisualTransformation(),
                             trailingIcon = { TextButton(onClick = { showPassword = !showPassword }) { Text(if (showPassword) "Hide" else "Show") } },
@@ -115,8 +115,8 @@ private fun TinyToesNativeRoot() {
                                     message = ""
                                     scope.launch {
                                         val result = withContext(Dispatchers.IO) { TinyToesApi(context).login(username.trim(), password) }
-                                        result.onSuccess { user = it; password = "" }
-                                            .onFailure { message = it.message ?: "Sign-in failed. Please try again." }
+                                        result.onSuccess { signedIn: SignedInUser -> user = signedIn; password = "" }
+                                            .onFailure { error: Throwable -> message = error.message ?: "Sign-in failed. Please try again." }
                                         busy = false
                                     }
                                 }

@@ -26,7 +26,7 @@ private class SecureSessionCookieJar(context: Context) : CookieJar {
     }
 
     override fun saveFromResponse(url: HttpUrl, cookies: List<Cookie>) {
-        val saved = cookies.filter { it.name == "tt_session" && !it.value.isNullOrBlank() }
+        val saved = cookies.filter { it.name == "tt_session" && it.value.isNotBlank() }
         if (saved.isNotEmpty()) prefs.edit().putString("cookie", saved.first().toString()).apply()
         if (cookies.any { it.name == "tt_session" && it.value.isBlank() }) prefs.edit().remove("cookie").apply()
     }
@@ -45,7 +45,6 @@ private class SecureSessionCookieJar(context: Context) : CookieJar {
 
 class TinyToesApi(context: Context) {
     companion object {
-        // Native development targets the preview API only. Production will be selected after preview verification.
         private const val BASE_URL = "https://tinytoes-management-api-preview.tinytoes-preschool.workers.dev"
     }
 
