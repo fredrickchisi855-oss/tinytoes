@@ -1,0 +1,113 @@
+package zw.co.tinytoes.app
+
+import android.content.Context
+import androidx.security.crypto.EncryptedSharedPreferences
+import androidx.security.crypto.MasterKey
+import okhttp3.Cookie
+import okhttp3.CookieJar
+import okhttp3.HttpUrl
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
+import okhttp3.MediaType.Companion.toMediaType
+import org.json.JSONObject
+import java.io.IOException
+import java.util.concurrent.TimeUnit
+
+private class SecureSessionCookieJar(context: Context) : CookieJar {
+    private val prefs by lazy {
+        val masterKey = MasterKey.Builder(context.applicationContext)
+            .setKeyScheme(MasterKey.KeyScheme.AES256_GCM).build()
+        EncryptedSharedPreferences.create(
+            context.applicationContext, "tinytoes_native_session", masterKey,
+            EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
+            EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM
+        )
+    }
+
+    override fun saveFromResponse(url: HttpUrl, cookies: List<Cookie>) {
+        val saved = cookies.filter { it.name == "tt_session" && !it.value.isNullOrBlank() }
+        if (saved.isNotEmpty()) prefs.edit().putString("cookie", saved.first().toString()).apply()
+        if (cookies.any { it.name == "tt_session" && it.value.isBlank() }) prefs.edit().remove("cookie").apply()
+    }
+
+    override fun loadForRequest(url: HttpUrl): List<Cookie> {
+        val value = prefs.getString("cookie", null) ?: return emptyList()
+        val cookie = Cookie.parse(url, value) ?: return emptyList()
+        return if (cookie.expiresAt > System.currentTimeMillis()) listOf(cookie) else {
+            prefs.edit().remove("cookie").apply()
+            emptyList()
+        }
+    }
+
+    fun clear() { prefs.edit().remove("cookie").apply() }
+}
+
+class TinyToesApi(context: Context) {
+    companion object {
+        // Native development targets the preview API only. Production will be selected after preview verification.
+        private const val BASE_URL = "https://tinytoes-management-api-preview.tinytoes-preschool.workers.dev"
+    }
+
+    private val cookieJar = SecureSessionCookieJar(context)
+    private val client = OkHttpClient.Builder()
+        .cookieJar(cookieJar)
+        .connectTimeout(12, TimeUnit.SECONDS)
+        .readTimeout(18, TimeUnit.SECONDS)
+        .writeTimeout(18, TimeUnit.SECONDS)
+        .build()
+    private val jsonType = "application/json; charset=utf-8".toMediaType()
+
+    fun login(username: String, password: String): Result<SignedInUser> = runCatching {
+        val payload = JSONObject().put("username", username).put("password", password)
+        val response = post("/api/login", payload)
+        parseUser(response.getJSONObject("user"))
+    }
+
+    fun me(): SignedInUser? = try {
+        val response = get("/api/me")
+        parseUser(response.getJSONObject("user"))
+    } catch (_: Exception) { null }
+
+    fun logout() {
+        try { post("/api/logout", JSONObject()) } finally { cookieJar.clear() }
+    }
+
+    private fun get(path: String): JSONObject {
+        val request = Request.Builder().url(BASE_URL + path).get().build()
+        return execute(request)
+    }
+
+    private fun post(path: String, payload: JSONObject): JSONObject {
+        val request = Request.Builder().url(BASE_URL + path)
+            .post(payload.toString().toRequestBody(jsonType)).build()
+        return execute(request)
+    }
+
+    private fun execute(request: Request): JSONObject {
+        client.newCall(request).execute().use { response ->
+            val body = response.body?.string().orEmpty()
+            val data = if (body.isBlank()) JSONObject() else JSONObject(body)
+            if (!response.isSuccessful) {
+                val message = data.optString("error").ifBlank { "Request failed (${response.code})." }
+                throw IOException(message)
+            }
+            return data
+        }
+    }
+
+    private fun parseUser(value: JSONObject): SignedInUser {
+        val role = value.optString("role")
+        if (role !in setOf("owner", "administrator", "teacher", "receptionist", "parent", "cashier", "accountant")) {
+            throw IOException("This account role is not enabled for the native app.")
+        }
+        return SignedInUser(
+            id = value.optString("id"),
+            name = value.optString("full_name").ifBlank { value.optString("username") },
+            username = value.optString("username"),
+            email = value.optString("email"),
+            role = role,
+            branchId = value.optString("branch_id").takeIf { it.isNotBlank() && it != "null" }
+        )
+    }
+}
