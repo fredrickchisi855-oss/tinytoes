@@ -1543,7 +1543,7 @@
           <span id="notifModalUnreadBadge" class="badge badge-crimson">0 Unread</span>
         </div>
         <div class="flex-center">
-          <button type="button" onclick="enableTinyToesPushNotifications()" class="btn btn-xs btn-plum-soft">Enable Device Alerts</button>
+          <button id="tinyToesPushEnableButton" type="button" onclick="enableTinyToesPushNotifications()" class="btn btn-xs btn-plum-soft" aria-live="polite">Enable Device Alerts</button>
           <button type="button" onclick="markAllNotificationsRead()" class="btn btn-xs btn-plum-soft">Mark All Read</button>
           <button type="button" onclick="closeNotificationsModal()" class="btn btn-xs btn-soft">Close</button>
         </div>
@@ -7105,12 +7105,21 @@ async function saveFeeCredit(e) {
         });
         return messaging;
       }
+      function setPushButtonState(enabled) {
+        const button = document.getElementById('tinyToesPushEnableButton');
+        if (!button) return;
+        button.textContent = enabled ? 'Device Alerts Enabled ✓' : 'Enable Device Alerts';
+        button.disabled = !!enabled;
+        button.classList.toggle('btn-plum-soft', !enabled);
+        button.classList.toggle('btn-emerald', !!enabled);
+        button.setAttribute('aria-label', enabled ? 'Device alerts are enabled on this device' : 'Enable device alerts');
+      }
       window.enableTinyToesPushNotifications = async function () {
+        const button = document.getElementById('tinyToesPushEnableButton');
+        if (button) { button.disabled = true; button.textContent = 'Enabling…'; }
         try {
-          if (!window.currentUser && !document.getElementById('workspaceView')?.classList.contains('hidden')) {
-            // Session state is checked again after the browser permission prompt.
-          }
           if (!window.TinyToesAPI || !navigator.onLine) throw new Error('Connect to the internet before enabling device alerts.');
+          if (!('Notification' in window)) throw new Error('This browser does not support device notifications.');
           const permission = await Notification.requestPermission();
           if (permission !== 'granted') throw new Error('Device notification permission was not granted.');
           const serviceWorkerRegistration = await navigator.serviceWorker.register('./sw.js');
@@ -7120,20 +7129,31 @@ async function saveFeeCredit(e) {
           if (!token) throw new Error('Firebase did not issue a device token.');
           await TinyToesAPI.registerPushToken(token, 'web');
           try { localStorage.setItem('tinytoesPushToken', token); } catch (error) {}
+          setPushButtonState(true);
           if (typeof showToast === 'function') showToast('Device alerts enabled for this account.');
         } catch (error) {
+          setPushButtonState(false);
           if (typeof showToast === 'function') showToast(error.message || 'Could not enable device alerts.');
         }
       };
       window.addEventListener('tinytoes:session-ready', () => {
-        if ('Notification' in window && Notification.permission === 'granted') {
+        if ('Notification' in window && Notification.permission === 'granted' && navigator.onLine && window.TinyToesAPI) {
           navigator.serviceWorker.ready.then(registration => {
             const client = initMessaging();
             return client ? client.getToken({ vapidKey, serviceWorkerRegistration: registration }) : null;
-          }).then(token => token && TinyToesAPI.registerPushToken(token, 'web'))
-            .catch(() => {});
+          }).then(async token => {
+            if (!token) return;
+            await TinyToesAPI.registerPushToken(token, 'web');
+            try { localStorage.setItem('tinytoesPushToken', token); } catch (error) {}
+            setPushButtonState(true);
+          }).catch(() => setPushButtonState(false));
         }
       });
+      if ('Notification' in window && Notification.permission === 'granted') {
+        try {
+          if (localStorage.getItem('tinytoesPushToken')) setPushButtonState(true);
+        } catch (error) {}
+      }
       navigator.serviceWorker?.addEventListener('message', event => {
         if (event.data?.type === 'TINYTOES_NOTIFICATION_OPEN' && event.data.route && typeof window.switchRoleTab === 'function') {
           const allowed = new Set(['dashboard','learners','attendance','receipts','reception','transport','expenses','alerts','reports','messages','care','lesson-plans']);
