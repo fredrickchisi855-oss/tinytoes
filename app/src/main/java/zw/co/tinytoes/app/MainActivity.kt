@@ -67,6 +67,10 @@ private fun TinyToesNativeRoot() {
         val startedAt = android.os.SystemClock.elapsedRealtime()
         try {
             user = withContext(Dispatchers.IO) { TinyToesApi(context).me() }
+            if (user != null) {
+                TinyToesSync.schedule(context)
+                TinyToesSync.syncNow(context)
+            }
         } catch (error: Exception) {
             restoreError = error.message ?: "Unable to connect to Tiny Toes. Check your internet connection."
         }
@@ -139,7 +143,12 @@ private fun TinyToesNativeRoot() {
                                     message = ""
                                     scope.launch {
                                         val result = withContext(Dispatchers.IO) { TinyToesApi(context).login(username.trim(), password) }
-                                        result.onSuccess { signedIn: SignedInUser -> user = signedIn; password = "" }
+                                        result.onSuccess { signedIn: SignedInUser ->
+                                            user = signedIn
+                                            password = ""
+                                            TinyToesSync.schedule(context)
+                                            TinyToesSync.syncNow(context)
+                                        }
                                             .onFailure { error: Throwable -> message = error.message ?: "Sign-in failed. Please try again." }
                                         busy = false
                                     }
