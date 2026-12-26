@@ -1543,6 +1543,7 @@
           <span id="notifModalUnreadBadge" class="badge badge-crimson">0 Unread</span>
         </div>
         <div class="flex-center">
+          <button type="button" onclick="enableTinyToesPushNotifications()" class="btn btn-xs btn-plum-soft">Enable Device Alerts</button>
           <button type="button" onclick="markAllNotificationsRead()" class="btn btn-xs btn-plum-soft">Mark All Read</button>
           <button type="button" onclick="closeNotificationsModal()" class="btn btn-xs btn-soft">Close</button>
         </div>
@@ -3172,6 +3173,7 @@
       startVoidRequestPolling();
       startAdminReceiptPolling();
       startRealtimeSync();
+      window.dispatchEvent(new CustomEvent('tinytoes:session-ready'));
     }
 
     async function logoutUser() {
@@ -7063,10 +7065,80 @@ async function saveFeeCredit(e) {
       else armRestoreGuard();
     })();
   </script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js" defer></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-messaging-compat.js" defer></script>
   <script>
     if ("serviceWorker" in navigator && location.protocol === "https:") {
       window.addEventListener("load", () => navigator.serviceWorker.register("./sw.js").catch(() => {}));
     }
+  </script>
+  <script>
+    (function () {
+      'use strict';
+      const firebaseConfig = {
+        apiKey: "AIzaSyC0bFrCHvnAu0Yc4rupdvBsTfJy6NLk_gI",
+        authDomain: "tinytoes-preschool.firebaseapp.com",
+        projectId: "tinytoes-preschool",
+        storageBucket: "tinytoes-preschool.firebasestorage.app",
+        messagingSenderId: "826179932595",
+        appId: "1:826179932595:web:7e8b0a0df589affd9ebbc6",
+        measurementId: "G-ZD959CM32T"
+      };
+      const vapidKey = "BBis4EJ4U10Iw0ogeW-TXhUNt6pjnR05k-0e-lOubPDHSMPxE6J2vZsDfNVgxDDVA-twP4A3RMVSgfL2fsUZFMQ";
+      let messaging = null;
+      let tokenInFlight = null;
+      function initMessaging() {
+        if (messaging) return messaging;
+        if (!window.firebase || !firebase.messaging || !('Notification' in window) || !('serviceWorker' in navigator)) return null;
+        const app = firebase.apps.length ? firebase.app() : firebase.initializeApp(firebaseConfig);
+        messaging = firebase.messaging(app);
+        messaging.onMessage(payload => {
+          const data = payload.data || {};
+          const title = data.title || 'Tiny Toes';
+          const body = data.body || 'You have a new school update.';
+          if (Notification.permission === 'granted') {
+            navigator.serviceWorker.ready.then(reg => reg.showNotification(title, {
+              body, icon: './tinytoes-icon.svg', tag: data.eventId || 'tinytoes-foreground',
+              data: { url: data.url || './', route: data.route || '' }
+            })).catch(() => {});
+          }
+        });
+        return messaging;
+      }
+      window.enableTinyToesPushNotifications = async function () {
+        try {
+          if (!window.currentUser && !document.getElementById('workspaceView')?.classList.contains('hidden')) {
+            // Session state is checked again after the browser permission prompt.
+          }
+          if (!window.TinyToesAPI || !navigator.onLine) throw new Error('Connect to the internet before enabling device alerts.');
+          const permission = await Notification.requestPermission();
+          if (permission !== 'granted') throw new Error('Device notification permission was not granted.');
+          const serviceWorkerRegistration = await navigator.serviceWorker.register('./sw.js');
+          const client = initMessaging();
+          if (!client) throw new Error('Firebase messaging could not start on this browser.');
+          const token = await client.getToken({ vapidKey, serviceWorkerRegistration });
+          if (!token) throw new Error('Firebase did not issue a device token.');
+          await TinyToesAPI.registerPushToken(token, 'web');
+          try { localStorage.setItem('tinytoesPushToken', token); } catch (error) {}
+          if (typeof showToast === 'function') showToast('Device alerts enabled for this account.');
+        } catch (error) {
+          if (typeof showToast === 'function') showToast(error.message || 'Could not enable device alerts.');
+        }
+      };
+      window.addEventListener('tinytoes:session-ready', () => {
+        if ('Notification' in window && Notification.permission === 'granted') {
+          navigator.serviceWorker.ready.then(() => initMessaging()?.getToken({ vapidKey, serviceWorkerRegistration: navigator.serviceWorker.controller ? undefined : undefined }))
+            .then(token => token && TinyToesAPI.registerPushToken(token, 'web'))
+            .catch(() => {});
+        }
+      });
+      navigator.serviceWorker?.addEventListener('message', event => {
+        if (event.data?.type === 'TINYTOES_NOTIFICATION_OPEN' && event.data.route && typeof window.switchRoleTab === 'function') {
+          const allowed = new Set(['dashboard','learners','attendance','receipts','reception','transport','expenses','alerts','reports','messages','care','lesson-plans']);
+          if (allowed.has(event.data.route)) window.switchRoleTab(event.data.route);
+        }
+      });
+    })();
   </script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js" defer></script>
 <script id="tinytoesPasswordVisibility">

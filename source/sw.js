@@ -1,5 +1,5 @@
 'use strict';
-const CACHE_NAME = 'tinytoes-shell-v5';
+const CACHE_NAME = 'tinytoes-shell-v6';
 const SHELL_URLS = ['/', '/index.html', '/tinytoes-api.js', '/manifest.webmanifest', '/tinytoes-icon.svg'];
 
 self.addEventListener('install', event => {
@@ -52,5 +52,43 @@ self.addEventListener('fetch', event => {
     } catch {
       return cached || Response.error();
     }
+  })());
+});
+
+// Firebase Cloud Messaging sends data-only messages; this worker displays them once.
+self.addEventListener('push', event => {
+  event.waitUntil((async () => {
+    let payload = {};
+    try { payload = event.data ? event.data.json() : {}; } catch (error) {}
+    const data = payload.data || {};
+    const notification = payload.notification || {};
+    const title = notification.title || data.title || 'Tiny Toes';
+    const body = notification.body || data.body || 'You have a new school update.';
+    await self.registration.showNotification(title, {
+      body,
+      icon: './tinytoes-icon.svg',
+      badge: './tinytoes-icon.svg',
+      tag: data.eventId || data.tag || 'tinytoes-update',
+      data: { url: data.url || './', route: data.route || '' },
+      renotify: false
+    });
+  })());
+});
+
+self.addEventListener('notificationclick', event => {
+  event.notification.close();
+  const target = event.notification.data || {};
+  const safeUrl = new URL(target.url || './', self.location.origin);
+  if (safeUrl.origin !== self.location.origin) safeUrl.href = self.location.origin + '/';
+  event.waitUntil((async () => {
+    const windows = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+    for (const client of windows) {
+      if ('focus' in client) {
+        await client.focus();
+        if (target.route && 'postMessage' in client) client.postMessage({ type: 'TINYTOES_NOTIFICATION_OPEN', route: target.route });
+        return;
+      }
+    }
+    await self.clients.openWindow(safeUrl.href);
   })());
 });
