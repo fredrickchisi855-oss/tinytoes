@@ -554,7 +554,7 @@ export default {async fetch(req,env){
    if(!Array.isArray(ops)||!ops.length||ops.length>200)return send({error:"Submit 1–200 queued operations"},400);
    const admins=["owner","administrator"],roleMap={branch_manager:["learner","attendance","care_log","notice","lesson_plan","transport"],receptionist:["learner","reception_record","reception_alert"],teacher:["attendance","care_log","notice","lesson_plan","parent_message"],parent:["parent_message"],cashier:["receipt","receipt_void_request","credit_account"],accountant:["expense","expense_recovery","transport","fee_credit","credit_account"]};
    const types=["learner","receipt","receipt_void_request","attendance","care_log","notice","expense","expense_recovery","notification","settings","lesson_plan","parent_message","transport","fee_credit","credit_account","reception_record","reception_alert"];
-   let accepted=0,duplicates=0;const skipped=[];
+   let accepted=0,duplicates=0;const skipped=[],receiptAdjustments=[];
    for(const op of ops){
     const opId=String(op.op_id||""),type=String(op.entity_type||""),recordId=String(op.record_id||""),action=String(op.action||"upsert");
     if(!opId||opId.length>120||!types.includes(type)||!recordId||recordId.length>160||!["upsert","delete"].includes(action)){skipped.push({op_id:opId,error:"Invalid operation"});continue}
@@ -655,7 +655,7 @@ if(type==="transport"&&action==="upsert"){
       const counter=await env.DB.prepare("INSERT INTO receipt_counters (branch_id,next_number) VALUES (?,(SELECT COALESCE(MAX(CAST(receipt_number AS INTEGER)),0)+1 FROM receipts WHERE branch_id=?)) ON CONFLICT(branch_id) DO UPDATE SET next_number=MAX(receipt_counters.next_number+1,(SELECT COALESCE(MAX(CAST(receipt_number AS INTEGER)),0)+1 FROM receipts WHERE branch_id=?)) RETURNING next_number").bind(branchId,branchId,branchId).first();
       const assigned=String(Number(counter?.next_number)||1).padStart(4,"0");
       merged.receiptNo=assigned;merged.receipt_number=assigned;data.receiptNo=assigned;data.receipt_number=assigned;
-      skipped.push({op_id:opId,notice:"Receipt number "+requested+" was already used; assigned "+assigned+" instead."});
+      receiptAdjustments.push({record_id:recordId,branch_id:branchId,requested,assigned});
      }
     }
     for(const k of ["categoryFeesCents","categorySplitCents"])if(oldData[k]&&data[k]&&typeof data[k]==="object")merged[k]={...oldData[k],...data[k]};
@@ -707,7 +707,7 @@ if(type==="transport"&&action==="upsert"){
     try { await dispatchSyncedEventPush(env,u,type,branchId,merged,recordId); } catch(pushError) { console.error("TinyToes event push dispatch failed",pushError?.message||String(pushError)); }
     accepted++;
    }
-   return send({ok:true,accepted,duplicates,skipped,server_time:new Date().toISOString()});
+   return send({ok:true,accepted,duplicates,skipped,receipt_adjustments:receiptAdjustments,server_time:new Date().toISOString()});
   }
   return send({error:"Not found"},404)
  }catch(e){console.error("TinyToes API failure",path,e?.message||String(e));return send({error:"Server error; request could not be completed",detail:String(e?.message||e).slice(0,180)},500)}
