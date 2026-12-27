@@ -908,7 +908,8 @@ private fun NativeInfoCard(title: String, detail: String) {
 private fun NativeBranchPerformanceCard(branch: org.json.JSONObject, displayRank: Int) {
     val name = branch.optString("name").ifBlank { "Branch" }
     val status = branch.optString("status").ifBlank { "Not enough data" }
-    val rate = if (branch.isNull("attendanceRate")) "" else "${branch.optInt("attendanceRate")}%"
+    val rate = if (branch.isNull("attendanceRate")) "N/A" else branch.optInt("attendanceRate").toString() + "%"
+    val score = if (branch.isNull("score")) "N/A" else branch.optString("score")
     val payments = branch.optLong("paymentsMinor", 0L) / 100.0
     val expenses = branch.optLong("expensesMinor", 0L) / 100.0
     val strengths = branch.optJSONArray("strengths")
@@ -922,7 +923,7 @@ private fun NativeBranchPerformanceCard(branch: org.json.JSONObject, displayRank
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text(name, color = DeepPlum, fontWeight = FontWeight.Bold)
-                    Text("Rank ${branch.optInt("rank", displayRank)} " Score ${if (branch.isNull("score")) "" else branch.optString("score")}", color = Muted, style = MaterialTheme.typography.labelSmall)
+                    Text("Rank " + branch.optInt("rank", displayRank) + " | Score " + score, color = Muted, style = MaterialTheme.typography.labelSmall)
                 }
                 Text(status, color = when (status) {
                     "Strong" -> Color(0xFF047857)
@@ -932,25 +933,25 @@ private fun NativeBranchPerformanceCard(branch: org.json.JSONObject, displayRank
             }
             HorizontalDivider(color = Color(0xFFE2E8F0))
             Text("Attendance", color = DeepPlum, fontWeight = FontWeight.SemiBold)
-            Text("$rate attendance " ${branch.optInt("present")} present " ${branch.optInt("late")} late " ${branch.optInt("absent")} absent " ${branch.optInt("attendanceTotal")} recorded", color = Muted, style = MaterialTheme.typography.bodySmall)
+            Text(rate + " attendance | " + branch.optInt("present") + " present | " + branch.optInt("late") + " late | " + branch.optInt("absent") + " absent | " + branch.optInt("attendanceTotal") + " recorded", color = Muted, style = MaterialTheme.typography.bodySmall)
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Column(Modifier.weight(1f)) {
                     Text("Learners / Staff", color = Muted, style = MaterialTheme.typography.labelSmall)
-                    Text("${branch.optInt("learners")} / ${branch.optInt("staff")}", color = DeepPlum, fontWeight = FontWeight.Bold)
+                    Text(branch.optInt("learners").toString() + " / " + branch.optInt("staff"), color = DeepPlum, fontWeight = FontWeight.Bold)
                 }
                 Column(Modifier.weight(1f)) {
                     Text("Payments / Expenses", color = Muted, style = MaterialTheme.typography.labelSmall)
                     Text(String.format(java.util.Locale.US, "$%.2f / $%.2f", payments, expenses), color = DeepPlum, fontWeight = FontWeight.Bold)
                 }
             }
-            Text("Reception: ${branch.optInt("receptionCount")} " Pending approvals: ${branch.optInt("pendingApprovals")}", color = Muted, style = MaterialTheme.typography.bodySmall)
+            Text("Reception: " + branch.optInt("receptionCount") + " | Pending approvals: " + branch.optInt("pendingApprovals"), color = Muted, style = MaterialTheme.typography.bodySmall)
             if (strengths != null && strengths.length() > 0) {
                 Text("Strengths", color = Color(0xFF047857), fontWeight = FontWeight.SemiBold)
-                for (i in 0 until strengths.length()) Text("" ${strengths.optString(i)}", color = Muted, style = MaterialTheme.typography.bodySmall)
+                for (i in 0 until strengths.length()) Text("- " + strengths.optString(i), color = Muted, style = MaterialTheme.typography.bodySmall)
             }
             if (attention != null && attention.length() > 0) {
                 Text("Needs attention", color = Color(0xFFB45309), fontWeight = FontWeight.SemiBold)
-                for (i in 0 until attention.length()) Text("" ${attention.optString(i)}", color = Muted, style = MaterialTheme.typography.bodySmall)
+                for (i in 0 until attention.length()) Text("- " + attention.optString(i), color = Muted, style = MaterialTheme.typography.bodySmall)
             }
         }
     }
