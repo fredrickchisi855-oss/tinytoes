@@ -1166,7 +1166,7 @@ private fun NativeWorkspaceShell(user: SignedInUser, notificationRoute: String, 
                             .put("title", lessonTitleInput.trim()).put("objectives", lessonObjectivesInput.trim())
                             .put("materials", lessonMaterialsInput.trim()).put("teacherName", user.name)
                         runCatching {
-                            withContext(Dispatchers.IO) { offlineRepository.enqueue("lesson_plan", id, branchId, "upsert", data) }
+                            withContext(Dispatchers.IO) { TinyToesOfflineRepository(context).enqueue("lesson_plan", id, branchId, data = data) }
                         }.onSuccess {
                             lessonRows = listOf(org.json.JSONObject(data.toString())) + lessonRows
                             lessonTitleInput = ""; lessonObjectivesInput = ""; lessonMaterialsInput = ""
