@@ -92,7 +92,7 @@ private fun TinyToesNativeRoot(notificationRoute: String, onNotificationRouteCon
         restoreError = ""
         val startedAt = android.os.SystemClock.elapsedRealtime()
         try {
-            user = withContext(Dispatchers.IO) { TinyToesApi(context).me() }
+            user = withContext(Dispatchers.IO) { TinyToesApi(context).meOrCached() }
             if (user != null) {
                 TinyToesSync.schedule(context)
                 TinyToesSync.syncNow(context)
