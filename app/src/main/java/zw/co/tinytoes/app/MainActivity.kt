@@ -1,6 +1,7 @@
 package zw.co.tinytoes.app
 
 import android.os.Bundle
+import android.content.Intent
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -41,13 +42,25 @@ private val Surface = Color(0xFFF4F5F8)
 private val Muted = Color(0xFF64748B)
 
 class MainActivity : ComponentActivity() {
+    private var notificationRoute by mutableStateOf("")
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        notificationRoute = intent.getStringExtra("notification_route").orEmpty()
         setContent {
             MaterialTheme(colorScheme = lightColorScheme(primary = Plum, secondary = Color(0xFFA52B35), background = Surface)) {
-                TinyToesNativeRoot()
+                TinyToesNativeRoot(
+                    notificationRoute = notificationRoute,
+                    onNotificationRouteConsumed = { notificationRoute = "" }
+                )
             }
         }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        notificationRoute = intent.getStringExtra("notification_route").orEmpty()
     }
 }
 
@@ -61,7 +74,7 @@ data class SignedInUser(
 )
 
 @Composable
-private fun TinyToesNativeRoot() {
+private fun TinyToesNativeRoot(notificationRoute: String, onNotificationRouteConsumed: () -> Unit) {
     val context = androidx.compose.ui.platform.LocalContext.current
     val scope = rememberCoroutineScope()
     var user by remember { mutableStateOf<SignedInUser?>(null) }
@@ -182,7 +195,7 @@ private fun TinyToesNativeRoot() {
             }
         }
     } else {
-        NativeWorkspaceShell(user = user!!, onSignOut = {
+        NativeWorkspaceShell(user = user!!, notificationRoute = notificationRoute, onNotificationRouteConsumed = onNotificationRouteConsumed, onSignOut = {
             scope.launch {
                 withContext(Dispatchers.IO) { TinyToesApi(context).logout() }
                 user = null
@@ -195,7 +208,7 @@ private fun TinyToesNativeRoot() {
 }
 
 @Composable
-private fun NativeWorkspaceShell(user: SignedInUser, onSignOut: () -> Unit) {
+private fun NativeWorkspaceShell(user: SignedInUser, notificationRoute: String, onNotificationRouteConsumed: () -> Unit, onSignOut: () -> Unit) {
     val context = androidx.compose.ui.platform.LocalContext.current
     val scope = rememberCoroutineScope()
     val api = remember { TinyToesApi(context) }
@@ -211,6 +224,19 @@ private fun NativeWorkspaceShell(user: SignedInUser, onSignOut: () -> Unit) {
     var staff by remember { mutableStateOf<List<NativeStaffUser>>(emptyList()) }
     var selectedBranch by remember { mutableStateOf(user.branchId.orEmpty()) }
     var section by remember { mutableStateOf("Home") }
+    LaunchedEffect(notificationRoute) {
+        if (notificationRoute.isNotBlank()) {
+            section = when (notificationRoute) {
+                "reception" -> "Reception & Pickup"
+                "branch_performance" -> "Branch Performance"
+                "parent_messages" -> "Learners"
+                "receipts" -> "Home"
+                "alerts" -> "Home"
+                else -> "Home"
+            }
+            onNotificationRouteConsumed()
+        }
+    }
     var loading by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf("") }
     var attendanceDate by remember { mutableStateOf(java.time.LocalDate.now().toString()) }
