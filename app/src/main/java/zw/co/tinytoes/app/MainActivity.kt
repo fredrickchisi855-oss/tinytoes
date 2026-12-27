@@ -222,6 +222,7 @@ private fun NativeWorkspaceShell(user: SignedInUser, onSignOut: () -> Unit) {
     var guardianPhoneInput by remember { mutableStateOf("") }
     var learnerSaveMessage by remember { mutableStateOf("") }
     var performanceSummary by remember { mutableStateOf("") }
+    var weeklyReviews by remember { mutableStateOf<List<org.json.JSONObject>>(emptyList()) }
     var receptionRows by remember { mutableStateOf<List<org.json.JSONObject>>(emptyList()) }
     var receptionActivityRows by remember { mutableStateOf<List<org.json.JSONObject>>(emptyList()) }
     var qrToken by remember { mutableStateOf("") }
@@ -334,6 +335,9 @@ private fun NativeWorkspaceShell(user: SignedInUser, onSignOut: () -> Unit) {
                 "Branch Performance" -> {
                     val result = withContext(Dispatchers.IO) { api.branchPerformance() }
                     performanceSummary = result.toString(2)
+                    val reviewsResult = withContext(Dispatchers.IO) { api.weeklyBranchReviews() }
+                    val items = reviewsResult.optJSONArray("reviews")
+                    weeklyReviews = (0 until (items?.length() ?: 0)).mapNotNull { index -> items?.optJSONObject(index) }
                 }
             }
         } catch (e: Exception) {
@@ -811,8 +815,37 @@ private fun NativeWorkspaceShell(user: SignedInUser, onSignOut: () -> Unit) {
                     Text("Private QR token: $qrToken", color = Muted, style = MaterialTheme.typography.labelSmall)
                 }
             } else if (section == "Branch Performance") {
+                Text("Weekly branch performance", color = DeepPlum, fontWeight = FontWeight.Bold)
+                Text("Review branch strengths and areas needing attention. New weekly reminders appear here for the Owner/Admin.", color = Muted, style = MaterialTheme.typography.bodySmall)
                 Button(onClick = { scope.launch { loadSection("Branch Performance") } }, enabled = !loading) { Text("Refresh weekly performance") }
                 if (performanceSummary.isNotBlank()) NativeInfoCard("Branch performance data", performanceSummary)
+                Text("Weekly review reminders", color = DeepPlum, fontWeight = FontWeight.Bold)
+                if (weeklyReviews.isEmpty()) Text("No weekly review reminders are available yet.", color = Muted)
+                weeklyReviews.forEach { review ->
+                    val reviewId = review.optString("id")
+                    val isRead = review.optString("read_at").isNotBlank()
+                    Card(colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(12.dp)) {
+                        Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                            Text(review.optString("title").ifBlank { "Weekly branch review" }, color = DeepPlum, fontWeight = FontWeight.Bold)
+                            Text(review.optString("message"), color = Muted, style = MaterialTheme.typography.bodySmall)
+                            Text("Week: " + review.optString("week_key") + " • " + review.optString("created_at"), color = Muted, style = MaterialTheme.typography.labelSmall)
+                            if (!isRead && reviewId.isNotBlank()) {
+                                TextButton(onClick = {
+                                    scope.launch {
+                                        try {
+                                            withContext(Dispatchers.IO) { api.markWeeklyReviewRead(reviewId) }
+                                            weeklyReviews = weeklyReviews.map { item ->
+                                                if (item.optString("id") == reviewId) org.json.JSONObject(item.toString()).put("read_at", java.time.Instant.now().toString()) else item
+                                            }
+                                        } catch (e: Exception) { error = e.message ?: "Could not mark review as read." }
+                                    }
+                                }) { Text("Mark as read") }
+                            } else {
+                                Text("Read", color = Color(0xFF047857), style = MaterialTheme.typography.labelSmall)
+                            }
+                        }
+                    }
+                }
             }
             if (loading) CircularProgressIndicator(color = Plum, modifier = Modifier.size(24.dp), strokeWidth = 2.dp)
             if (error.isNotBlank()) Text(error, color = Color(0xFFB42318), style = MaterialTheme.typography.bodySmall)
