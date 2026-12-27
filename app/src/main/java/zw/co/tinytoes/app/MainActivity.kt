@@ -389,18 +389,39 @@ private fun NativeWorkspaceShell(user: SignedInUser, notificationRoute: String, 
         } catch (error: java.io.IOException) {
             withContext(Dispatchers.IO) {
                 val cacheBranch = branchId?.takeIf { it.isNotBlank() && it != "all" }
-                val cached = TinyToesOfflineRepository(context).cachedRecords(branchId = cacheBranch)
-                val rows = org.json.JSONArray()
+                val repository = TinyToesOfflineRepository(context)
+                val cached = repository.cachedRecords(branchId = cacheBranch)
+                val byKey = linkedMapOf<String, org.json.JSONObject>()
                 cached.forEach { record ->
-                    rows.put(org.json.JSONObject()
+                    val key = record.entityType + "|" + record.recordId
+                    byKey[key] = org.json.JSONObject()
                         .put("entity_type", record.entityType)
                         .put("record_id", record.recordId)
                         .put("branch_id", record.branchId)
                         .put("revision", record.revision)
                         .put("updated_at", record.updatedAt)
                         .put("deleted_at", record.deletedAt)
-                        .put("data", org.json.JSONObject(record.dataJson)))
+                        .put("data", org.json.JSONObject(record.dataJson))
                 }
+                repository.pendingOperations().forEach { operation ->
+                    if (!cacheBranch.isNullOrBlank() && operation.branchId != cacheBranch) return@forEach
+                    val key = operation.entityType + "|" + operation.recordId
+                    if (operation.action == "delete") {
+                        byKey.remove(key)
+                    } else {
+                        byKey[key] = org.json.JSONObject()
+                            .put("entity_type", operation.entityType)
+                            .put("record_id", operation.recordId)
+                            .put("branch_id", operation.branchId)
+                            .put("revision", 0)
+                            .put("updated_at", operation.createdAt)
+                            .put("deleted_at", org.json.JSONObject.NULL)
+                            .put("data", org.json.JSONObject(operation.dataJson))
+                            .put("pending_offline", true)
+                    }
+                }
+                val rows = org.json.JSONArray()
+                byKey.values.forEach { rows.put(it) }
                 org.json.JSONObject().put("records", rows).put("offline_cache", true)
             }
         }
