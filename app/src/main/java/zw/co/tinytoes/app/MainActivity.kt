@@ -226,25 +226,6 @@ private fun NativeWorkspaceShell(user: SignedInUser, notificationRoute: String, 
     var staff by remember { mutableStateOf<List<NativeStaffUser>>(emptyList()) }
     var selectedBranch by remember { mutableStateOf(user.branchId.orEmpty()) }
     var section by remember { mutableStateOf("Home") }
-    LaunchedEffect(notificationRoute) {
-        if (notificationRoute.isNotBlank()) {
-            section = when (notificationRoute) {
-                "reception" -> "Reception & Pickup"
-                "branch_performance", "weekly_branch_performance" -> "Branch Performance"
-                "parent_messages" -> "Parent Messages"
-                "parent_attendance" -> if (user.role == "parent") "My Attendance" else "Attendance"
-                "parent_child" -> if (user.role == "parent") "My Child" else "Care & Meals"
-                "receipts" -> when (user.role) {
-                    "parent" -> "My Fees & Slips"
-                    "cashier" -> "Cashier POS"
-                    else -> "Home"
-                }
-                "alerts" -> if (admin) "Activity Alerts" else "School Notices"
-                else -> "Home"
-            }
-            onNotificationRouteConsumed()
-        }
-    }
     var loading by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf("") }
     var syncPendingCount by remember { mutableStateOf(0) }
@@ -851,6 +832,34 @@ private fun NativeWorkspaceShell(user: SignedInUser, notificationRoute: String, 
         }
     }
 
+    LaunchedEffect(notificationRoute) {
+        if (notificationRoute.isNotBlank()) {
+            if (canSeeBranches && branches.isEmpty()) {
+                runCatching { withContext(Dispatchers.IO) { api.branches() } }
+                    .onSuccess {
+                        branches = it
+                        if (selectedBranch.isBlank()) selectedBranch = it.firstOrNull()?.id.orEmpty()
+                    }
+            }
+            val target = when (notificationRoute) {
+                "reception" -> "Reception & Pickup"
+                "branch_performance", "weekly_branch_performance" -> "Branch Performance"
+                "parent_messages" -> "Parent Messages"
+                "parent_attendance" -> if (user.role == "parent") "My Attendance" else "Attendance"
+                "parent_child" -> if (user.role == "parent") "My Child" else "Care & Meals"
+                "receipts" -> when (user.role) {
+                    "parent" -> "My Fees & Slips"
+                    "cashier" -> "Cashier POS"
+                    else -> "Home"
+                }
+                "alerts" -> if (admin) "Activity Alerts" else "School Notices"
+                else -> "Home"
+            }
+            loadSection(target)
+            onNotificationRouteConsumed()
+        }
+    }
+
     LaunchedEffect(user.id) {
         if (canSeeBranches) {
             loading = true
@@ -858,7 +867,7 @@ private fun NativeWorkspaceShell(user: SignedInUser, notificationRoute: String, 
                 .onSuccess { branches = it; if (selectedBranch.isBlank()) selectedBranch = it.firstOrNull()?.id.orEmpty() }
                 .onFailure { error = it.message ?: "Could not load branches." }
             loading = false
-            if (admin) loadSection("Home")
+            if (admin && notificationRoute.isBlank()) loadSection("Home")
         }
     }
 
