@@ -1293,6 +1293,7 @@ private fun NativeWorkspaceShell(user: SignedInUser, notificationRoute: String, 
                     if (receipt.optString("status") !in setOf("Voided", "Void Requested")) {
                         TextButton(onClick = {
                             scope.launch {
+                                loading = true
                                 val reason = cashierVoidReason.trim()
                                 if (reason.length < 3) cashierVoidMessage = "Enter a clear reason (at least 3 characters)."
                                 else {
@@ -1308,6 +1309,7 @@ private fun NativeWorkspaceShell(user: SignedInUser, notificationRoute: String, 
                                         cashierVoidMessage = "Void request queued. The server will apply the authorised void decision."
                                     }.onFailure { cashierVoidMessage = it.message ?: "Could not queue void request." }
                                 }
+                                loading = false
                             }
                         }) { Text("Request void for this receipt") }
                     }
