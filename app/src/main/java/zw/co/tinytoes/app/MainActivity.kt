@@ -328,6 +328,9 @@ private fun NativeWorkspaceShell(user: SignedInUser, notificationRoute: String, 
     var cashierReceiptRows by remember { mutableStateOf<List<org.json.JSONObject>>(emptyList()) }
     var cashierVoidReason by remember { mutableStateOf("") }
     var cashierVoidMessage by remember { mutableStateOf("") }
+    var voidRequestRows by remember { mutableStateOf<List<org.json.JSONObject>>(emptyList()) }
+    var voidDecisionReason by remember { mutableStateOf("") }
+    var voidRequestMessage by remember { mutableStateOf("") }
     var parentFullName by remember { mutableStateOf("") }
     var parentUsername by remember { mutableStateOf("") }
     var parentPassword by remember { mutableStateOf("") }
@@ -499,6 +502,11 @@ private fun NativeWorkspaceShell(user: SignedInUser, notificationRoute: String, 
                     syncLastSuccess = context.getSharedPreferences("tinytoes_sync_state", android.content.Context.MODE_PRIVATE)
                         .getString("last_server_time", "").orEmpty()
                     syncMessage = ""
+                }
+                "Receipt Void Requests" -> {
+                    val result = withContext(Dispatchers.IO) { api.voidRequests() }
+                    val requests = result.optJSONArray("requests")
+                    voidRequestRows = (0 until (requests?.length() ?: 0)).mapNotNull { index -> requests?.optJSONObject(index) }
                 }
                 "Activity Alerts" -> {
                     val prefs = context.getSharedPreferences("tinytoes_activity_alerts", android.content.Context.MODE_PRIVATE)
@@ -882,6 +890,7 @@ private fun NativeWorkspaceShell(user: SignedInUser, notificationRoute: String, 
         if (canSeePerformance) add("Branch Performance")
         if (user.role in setOf("owner", "administrator", "accountant")) add("Reports & Balances")
         if (admin) add("Payment Balances")
+        if (user.role in setOf("owner", "administrator", "branch_manager", "accountant")) add("Receipt Void Requests")
         if (user.role in setOf("owner", "administrator", "accountant")) add("Expense Management")
         if (user.role in setOf("owner", "administrator", "accountant", "branch_manager")) add("Transport Management")
         if (user.role == "cashier") add("Cashier POS")
@@ -1279,6 +1288,62 @@ private fun NativeWorkspaceShell(user: SignedInUser, notificationRoute: String, 
                     syncMessage = "Sync requested. Pending changes will be retained until the server accepts them."
                 }, enabled = !loading) { Text("Sync now") }
                 Button(onClick = { scope.launch { loadSection("Sync") } }, enabled = !loading) { Text("Refresh sync status") }
+            } else if (section == "Receipt Void Requests") {
+                val canDecideVoid = user.role in setOf("owner", "administrator", "branch_manager")
+                Text("Receipt void requests", color = DeepPlum, fontWeight = FontWeight.Bold)
+                Text(if (canDecideVoid) "Review pending cashier requests. Approving a request marks the receipt void; rejecting it keeps the receipt valid." else "Read-only list of receipt void requests for school oversight.", color = Muted, style = MaterialTheme.typography.bodySmall)
+                if (canDecideVoid) {
+                    OutlinedTextField(value = voidDecisionReason, onValueChange = { voidDecisionReason = it.take(500) }, label = { Text("Decision note (optional)") }, modifier = Modifier.fillMaxWidth())
+                }
+                if (voidRequestMessage.isNotBlank()) Text(voidRequestMessage, color = Plum)
+                if (voidRequestRows.isEmpty()) NativeInfoCard("No receipt void requests", "There are no requests available for this account.")
+                voidRequestRows.forEach { request ->
+                    val receipt = request.optJSONObject("receipt") ?: org.json.JSONObject()
+                    val status = request.optString("status").ifBlank { "pending" }
+                    val amount = request.optLong("amount_minor", receipt.optLong("totalCents"))
+                    NativeInfoCard(
+                        receipt.optString("receiptNo").ifBlank { receipt.optString("receiptNumber").ifBlank { "Receipt void request" } },
+                        listOfNotNull(
+                            "Status: " + status,
+                            "Cashier: " + request.optString("cashier_name").ifBlank { request.optString("cashierName") },
+                            "Date: " + request.optString("created_at").take(10),
+                            "Amount: $" + "%.2f".format(amount / 100.0),
+                            "Reason: " + request.optString("reason"),
+                            receipt.optString("receivedFrom").takeIf { it.isNotBlank() }?.let { "Received from: " + it }
+                        ).joinToString("\\n")
+                    )
+                    if (canDecideVoid && status.equals("pending", true)) {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Button(onClick = {
+                                scope.launch {
+                                    loading = true
+                                    runCatching { withContext(Dispatchers.IO) { api.decideVoidRequest(request.optString("id"), true, voidDecisionReason) } }
+                                        .onSuccess {
+                                            voidDecisionReason = ""
+                                            voidRequestMessage = "Void request approved."
+                                            loadSection("Receipt Void Requests")
+                                        }
+                                        .onFailure { voidRequestMessage = it.message ?: "Could not approve void request." }
+                                    loading = false
+                                }
+                            }, enabled = !loading, modifier = Modifier.weight(1f)) { Text("Approve") }
+                            OutlinedButton(onClick = {
+                                scope.launch {
+                                    loading = true
+                                    runCatching { withContext(Dispatchers.IO) { api.decideVoidRequest(request.optString("id"), false, voidDecisionReason) } }
+                                        .onSuccess {
+                                            voidDecisionReason = ""
+                                            voidRequestMessage = "Void request rejected."
+                                            loadSection("Receipt Void Requests")
+                                        }
+                                        .onFailure { voidRequestMessage = it.message ?: "Could not reject void request." }
+                                    loading = false
+                                }
+                            }, enabled = !loading, modifier = Modifier.weight(1f)) { Text("Reject") }
+                        }
+                    }
+                }
+                Button(onClick = { scope.launch { loadSection("Receipt Void Requests") } }, enabled = !loading) { Text("Refresh void requests") }
             } else if (section == "Activity Alerts") {
                 Text("Admin activity alerts", color = DeepPlum, fontWeight = FontWeight.Bold)
                 Text("Recent Firebase alerts received on this device about staff and user activity. The school server remains the source of truth for records.", color = Muted, style = MaterialTheme.typography.bodySmall)
