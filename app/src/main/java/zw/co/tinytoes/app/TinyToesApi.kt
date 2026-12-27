@@ -40,7 +40,31 @@ private class SecureSessionCookieJar(context: Context) : CookieJar {
         }
     }
 
-    fun clear() { prefs.edit().remove("cookie").apply() }
+    fun saveUser(user: JSONObject) {
+        prefs.edit()
+            .putString("cached_user", user.toString())
+            .putLong("cached_user_at", System.currentTimeMillis())
+            .apply()
+    }
+
+    fun cachedUser(): JSONObject? {
+        val savedAt = prefs.getLong("cached_user_at", 0L)
+        val maxAge = TimeUnit.HOURS.toMillis(72)
+        if (savedAt <= 0L || System.currentTimeMillis() - savedAt > maxAge) {
+            clearUser()
+            return null
+        }
+        val saved = prefs.getString("cached_user", null) ?: return null
+        return runCatching { JSONObject(saved) }.getOrNull()
+    }
+
+    fun clearUser() {
+        prefs.edit().remove("cached_user").remove("cached_user_at").apply()
+    }
+
+    fun clear() {
+        prefs.edit().remove("cookie").remove("cached_user").remove("cached_user_at").apply()
+    }
 }
 
 private class ApiException(val statusCode: Int, message: String) : IOException(message)
@@ -62,15 +86,36 @@ class TinyToesApi(context: Context) {
     fun login(username: String, password: String): Result<SignedInUser> = runCatching {
         val payload = JSONObject().put("username", username).put("password", password)
         val response = post("/api/login", payload)
-        parseUser(response.getJSONObject("user"))
+        val value = response.getJSONObject("user")
+        val user = parseUser(value)
+        cookieJar.saveUser(value)
+        user
     }
 
     fun me(): SignedInUser? {
         return try {
             val response = get("/api/me")
-            parseUser(response.getJSONObject("user"))
+            val value = response.getJSONObject("user")
+            val user = parseUser(value)
+            cookieJar.saveUser(value)
+            user
         } catch (error: ApiException) {
-            if (error.statusCode == 401) null else throw error
+            if (error.statusCode == 401) {
+                cookieJar.clearUser()
+                null
+            } else throw error
+        }
+    }
+
+    /** Uses a recently verified encrypted profile only when the network is unavailable. */
+    fun meOrCached(): SignedInUser? {
+        return try {
+            me()
+        } catch (error: ApiException) {
+            throw error
+        } catch (error: IOException) {
+            val cached = cookieJar.cachedUser() ?: throw error
+            parseUser(cached)
         }
     }
 
