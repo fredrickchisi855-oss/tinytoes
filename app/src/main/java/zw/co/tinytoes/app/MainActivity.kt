@@ -6,6 +6,8 @@ import androidx.activity.compose.setContent
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.*
@@ -186,61 +188,175 @@ private fun TinyToesNativeRoot() {
 private fun NativeWorkspaceShell(user: SignedInUser, onSignOut: () -> Unit) {
     val context = androidx.compose.ui.platform.LocalContext.current
     val scope = rememberCoroutineScope()
-    var branches by remember { mutableStateOf<List<NativeBranch>>(emptyList()) }
-    var branchesLoading by remember { mutableStateOf(false) }
-    var branchError by remember { mutableStateOf("") }
+    val api = remember { TinyToesApi(context) }
+    val admin = user.role in setOf("owner", "administrator")
+    val canSeeBranches = admin || user.role == "branch_manager"
+    val canSeeLearners = user.role in setOf("owner", "administrator", "branch_manager", "accountant", "cashier", "teacher", "receptionist", "parent")
+    val canSeeStaff = admin
+    val canSeeAttendance = user.role in setOf("owner", "administrator", "branch_manager", "teacher")
+    val canSeePerformance = admin
 
-    suspend fun loadBranches() {
-        branchesLoading = true
-        branchError = ""
+    var branches by remember { mutableStateOf<List<NativeBranch>>(emptyList()) }
+    var learners by remember { mutableStateOf<List<NativeLearner>>(emptyList()) }
+    var staff by remember { mutableStateOf<List<NativeStaffUser>>(emptyList()) }
+    var selectedBranch by remember { mutableStateOf(user.branchId.orEmpty()) }
+    var section by remember { mutableStateOf("Home") }
+    var loading by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf("") }
+    var attendanceDate by remember { mutableStateOf(java.time.LocalDate.now().toString()) }
+    var attendanceSummary by remember { mutableStateOf("") }
+    var performanceSummary by remember { mutableStateOf("") }
+
+    suspend fun loadSection(target: String) {
+        section = target
+        loading = true
+        error = ""
         try {
-            branches = withContext(Dispatchers.IO) { TinyToesApi(context).branches() }
-        } catch (error: Exception) {
-            branchError = error.message ?: "Could not load branches."
+            when (target) {
+                "Branches" -> branches = withContext(Dispatchers.IO) { api.branches() }
+                "Learners" -> learners = withContext(Dispatchers.IO) { api.learners() }
+                "Staff Accounts" -> staff = withContext(Dispatchers.IO) { api.staffUsers() }
+                "Attendance" -> {
+                    val branch = selectedBranch.ifBlank { branches.firstOrNull()?.id.orEmpty() }
+                    if (branch.isBlank()) error = "Choose a branch before viewing attendance."
+                    else {
+                        selectedBranch = branch
+                        val result = withContext(Dispatchers.IO) { api.attendance(attendanceDate, branch) }
+                        val rows = result.optJSONArray("records")
+                        attendanceSummary = "${rows?.length() ?: 0} learner records for $attendanceDate"
+                    }
+                }
+                "Branch Performance" -> {
+                    val result = withContext(Dispatchers.IO) { api.branchPerformance() }
+                    performanceSummary = result.toString(2)
+                }
+            }
+        } catch (e: Exception) {
+            error = e.message ?: "Could not load $target."
+        } finally {
+            loading = false
         }
-        branchesLoading = false
     }
 
-    LaunchedEffect(user.id) { loadBranches() }
+    LaunchedEffect(user.id) {
+        if (canSeeBranches) {
+            loading = true
+            runCatching { withContext(Dispatchers.IO) { api.branches() } }
+                .onSuccess { branches = it; if (selectedBranch.isBlank()) selectedBranch = it.firstOrNull()?.id.orEmpty() }
+                .onFailure { error = it.message ?: "Could not load branches." }
+            loading = false
+        }
+    }
+
+    val menu = buildList {
+        add("Home")
+        if (canSeeBranches) add("Branches")
+        if (canSeeLearners) add("Learners")
+        if (canSeeStaff) add("Staff Accounts")
+        if (canSeeAttendance) add("Attendance")
+        if (canSeePerformance) add("Branch Performance")
+    }
 
     Column(Modifier.fillMaxSize().background(Surface)) {
-        Column(Modifier.fillMaxWidth().background(Plum).padding(horizontal = 20.dp, vertical = 18.dp)) {
+        Column(Modifier.fillMaxWidth().background(Plum).padding(horizontal = 20.dp, vertical = 16.dp)) {
             Text("TINY TOES DAYCARE & PRE-SCHOOL", color = Color.White, fontWeight = FontWeight.ExtraBold, style = MaterialTheme.typography.titleMedium)
             Text("\"Where Little Minds Grow\"", color = Color(0xFFFCE7E7), style = MaterialTheme.typography.bodySmall)
         }
-        Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text("Welcome, ${user.name}", color = DeepPlum, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-            Text(user.role.replaceFirstChar { it.uppercase() } + " workspace", color = Muted)
-            if (!user.branchId.isNullOrBlank()) Text("Assigned branch ID: ${user.branchId}", color = Muted)
-            if (user.role in setOf("owner", "administrator", "branch_manager")) {
+        Row(Modifier.fillMaxWidth().background(Color.White).padding(horizontal = 12.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            menu.forEach { item ->
+                TextButton(onClick = { scope.launch { loadSection(item) } }) {
+                    Text(item, color = if (section == item) Plum else Muted, fontWeight = if (section == item) FontWeight.Bold else FontWeight.Normal)
+                }
+            }
+        }
+        Column(
+            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(18.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Text(if (section == "Home") "Welcome, ${user.name}" else section, color = DeepPlum, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+            Text("${user.role.replaceFirstChar { it.uppercase() }} workspace", color = Muted)
+            if (canSeeBranches && branches.isNotEmpty()) {
                 Card(colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(14.dp)) {
-                    Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                            Text("Branches", color = DeepPlum, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
-                            TextButton(onClick = { scope.launch { loadBranches() } }, enabled = !branchesLoading) { Text("Refresh") }
-                        }
-                        if (branchesLoading) CircularProgressIndicator(color = Plum, modifier = Modifier.size(22.dp), strokeWidth = 2.dp)
-                        else if (branchError.isNotBlank()) Text(branchError, color = Color(0xFFB42318), style = MaterialTheme.typography.bodySmall)
-                        else if (branches.isEmpty()) Text("No branches were returned for this account.", color = Muted)
-                        else branches.forEach { branch ->
-                            Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(if (admin) "Branch selector" else "Assigned branch", color = DeepPlum, fontWeight = FontWeight.Bold)
+                        branches.forEach { branch ->
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                                 Column(Modifier.weight(1f)) {
                                     Text(branch.name, color = Color(0xFF18181B), fontWeight = FontWeight.SemiBold)
-                                    Text("Branch ID: ${branch.id}", color = Muted, style = MaterialTheme.typography.labelSmall)
+                                    Text(branch.status, color = Muted, style = MaterialTheme.typography.labelSmall)
                                 }
-                                Text(branch.status.replaceFirstChar { it.uppercase() }, color = if (branch.status == "active") Color(0xFF047857) else Muted, style = MaterialTheme.typography.labelSmall)
+                                if (admin) {
+                                    TextButton(onClick = { selectedBranch = branch.id }) {
+                                        Text(if (selectedBranch == branch.id) "Selected" else "Select")
+                                    }
+                                }
                             }
                         }
                     }
                 }
             }
-            Card(colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(14.dp)) {
-                Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Your account is securely connected", color = DeepPlum, fontWeight = FontWeight.Bold)
-                    Text("This is the native Android foundation. Role-specific Tiny Toes modules and offline synchronisation are being added against the existing school API.", color = Muted, style = MaterialTheme.typography.bodyMedium)
+            if (section == "Home") {
+                Text("Your school workspace", color = DeepPlum, fontWeight = FontWeight.Bold)
+                menu.filter { it != "Home" }.forEach { item ->
+                    Card(
+                        onClick = { scope.launch { loadSection(item) } },
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = CardDefaults.cardColors(containerColor = Color.White),
+                        shape = RoundedCornerShape(14.dp)
+                    ) {
+                        Row(Modifier.fillMaxWidth().padding(18.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                            Text(item, color = DeepPlum, fontWeight = FontWeight.SemiBold)
+                            Text("Open", color = Plum)
+                        }
+                    }
                 }
+            } else if (section == "Branches") {
+                branches.forEach { branch ->
+                    NativeInfoCard(branch.name, "${branch.address}\n${branch.phone}\n${branch.email}\nStatus: ${branch.status}")
+                }
+            } else if (section == "Learners") {
+                Text("${learners.size} learner records", color = Muted)
+                learners.filter { selectedBranch.isBlank() || it.branchId == selectedBranch || !admin }.forEach { learner ->
+                    NativeInfoCard(learner.fullName, "Class: ${learner.className ?: "Not set"}\nStatus: ${learner.status}\nLearner ID: ${learner.id}")
+                }
+                if (learners.isEmpty() && !loading) Text("No learner records were returned.", color = Muted)
+            } else if (section == "Staff Accounts") {
+                Text("${staff.size} staff accounts", color = Muted)
+                staff.forEach { member ->
+                    NativeInfoCard(member.fullName, "@${member.username} • ${member.role}\n${if (member.active) "Active" else "Inactive"}")
+                }
+            } else if (section == "Attendance") {
+                OutlinedTextField(
+                    value = attendanceDate, onValueChange = { attendanceDate = it },
+                    label = { Text("Date (YYYY-MM-DD)") }, singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                if (admin && branches.isNotEmpty()) {
+                    Text("Selected branch: ${branches.firstOrNull { it.id == selectedBranch }?.name ?: "Not selected"}", color = Muted)
+                }
+                Button(onClick = { scope.launch { loadSection("Attendance") } }, enabled = !loading) { Text("Load attendance") }
+                if (attendanceSummary.isNotBlank()) NativeInfoCard("Attendance", attendanceSummary)
+            } else if (section == "Branch Performance") {
+                Button(onClick = { scope.launch { loadSection("Branch Performance") } }, enabled = !loading) { Text("Refresh weekly performance") }
+                if (performanceSummary.isNotBlank()) NativeInfoCard("Branch performance data", performanceSummary)
             }
+            if (loading) CircularProgressIndicator(color = Plum, modifier = Modifier.size(24.dp), strokeWidth = 2.dp)
+            if (error.isNotBlank()) Text(error, color = Color(0xFFB42318), style = MaterialTheme.typography.bodySmall)
             OutlinedButton(onClick = onSignOut, modifier = Modifier.fillMaxWidth()) { Text("Sign Out") }
+        }
+    }
+}
+
+@Composable
+private fun NativeInfoCard(title: String, detail: String) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(containerColor = Color.White),
+        shape = RoundedCornerShape(14.dp)
+    ) {
+        Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+            Text(title, color = DeepPlum, fontWeight = FontWeight.Bold)
+            Text(detail.ifBlank { "No additional details" }, color = Muted, style = MaterialTheme.typography.bodySmall)
         }
     }
 }
