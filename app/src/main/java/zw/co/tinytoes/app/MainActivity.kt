@@ -324,6 +324,12 @@ private fun NativeWorkspaceShell(user: SignedInUser, notificationRoute: String, 
     var voidRequestRows by remember { mutableStateOf<List<org.json.JSONObject>>(emptyList()) }
     var voidDecisionReason by remember { mutableStateOf("") }
     var voidRequestMessage by remember { mutableStateOf("") }
+    var staffFullName by remember { mutableStateOf("") }
+    var staffUsername by remember { mutableStateOf("") }
+    var staffPassword by remember { mutableStateOf("") }
+    var staffEmail by remember { mutableStateOf("") }
+    var staffRole by remember { mutableStateOf("teacher") }
+    var staffAccountMessage by remember { mutableStateOf("") }
     var parentFullName by remember { mutableStateOf("") }
     var parentUsername by remember { mutableStateOf("") }
     var parentPassword by remember { mutableStateOf("") }
@@ -1863,10 +1869,73 @@ private fun NativeWorkspaceShell(user: SignedInUser, notificationRoute: String, 
                 }
                 if (learners.isEmpty() && !loading) Text("No learner records were returned.", color = Muted)
             } else if (section == "Staff Accounts") {
-                Text("${staff.count { it.role != "parent" }} staff accounts", color = Muted)
-                staff.filter { it.role != "parent" }.forEach { member ->
-                    NativeInfoCard(member.fullName, "@${member.username} • ${member.role}\n${if (member.active) "Active" else "Inactive"}")
+                val staffRoleOptions = if (user.role == "owner") listOf("administrator", "branch_manager", "accountant", "cashier", "teacher", "receptionist")
+                    else listOf("branch_manager", "accountant", "cashier", "teacher", "receptionist")
+                val staffInScope = staff.filter { member ->
+                    member.role != "parent" && (selectedBranch.isBlank() || selectedBranch == "all" || member.branchId == selectedBranch)
                 }
+                Text("Create staff account", color = DeepPlum, fontWeight = FontWeight.Bold)
+                OutlinedTextField(value = staffFullName, onValueChange = { staffFullName = it.take(120) }, label = { Text("Full name") }, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(value = staffUsername, onValueChange = { staffUsername = it.take(60) }, label = { Text("Username") }, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(value = staffEmail, onValueChange = { staffEmail = it.take(120) }, label = { Text("Email (optional)") }, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(value = staffPassword, onValueChange = { staffPassword = it.take(120) }, label = { Text("Temporary password (minimum 8 characters)") }, visualTransformation = PasswordVisualTransformation(), modifier = Modifier.fillMaxWidth())
+                Text("Account role", color = DeepPlum, fontWeight = FontWeight.SemiBold)
+                Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    staffRoleOptions.forEach { role ->
+                        FilterChip(selected = staffRole == role, onClick = { staffRole = role }, label = { Text(role.replace('_', ' ').replaceFirstChar { it.uppercase() }) })
+                    }
+                }
+                Text("Assigned branch: " + (if (staffRole == "administrator" && user.role == "owner") "All branches" else branches.firstOrNull { it.id == selectedBranch }?.name ?: "Select a branch above"), color = Muted, style = MaterialTheme.typography.bodySmall)
+                if (staffAccountMessage.isNotBlank()) Text(staffAccountMessage, color = Plum)
+                Button(onClick = {
+                    scope.launch {
+                        loading = true
+                        staffAccountMessage = ""
+                        try {
+                            require(staffFullName.isNotBlank() && staffUsername.isNotBlank()) { "Enter the staff member's name and username." }
+                            require(staffPassword.length >= 8) { "Temporary password must be at least 8 characters." }
+                            val branchId = if (staffRole == "administrator" && user.role == "owner") null else selectedBranch.takeIf { it.isNotBlank() && it != "all" }
+                            require(branchId != null || (staffRole == "administrator" && user.role == "owner")) { "Select one active branch for this staff account." }
+                            val payload = org.json.JSONObject()
+                                .put("full_name", staffFullName.trim())
+                                .put("username", staffUsername.trim())
+                                .put("password", staffPassword)
+                                .put("email", if (staffEmail.isBlank()) org.json.JSONObject.NULL else staffEmail.trim())
+                                .put("role", staffRole)
+                                .put("branch_id", branchId ?: org.json.JSONObject.NULL)
+                            withContext(Dispatchers.IO) { api.createUser(payload) }
+                            staffFullName = ""
+                            staffUsername = ""
+                            staffPassword = ""
+                            staffEmail = ""
+                            staffAccountMessage = "Staff account created successfully."
+                            staff = withContext(Dispatchers.IO) { api.staffUsers() }
+                        } catch (e: Exception) {
+                            staffAccountMessage = e.message ?: "Could not create staff account."
+                        }
+                        loading = false
+                    }
+                }, enabled = !loading && staffFullName.isNotBlank() && staffUsername.isNotBlank() && staffPassword.length >= 8) { Text("Create staff account") }
+                Divider(color = Border)
+                Text("${staffInScope.size} staff account(s)", color = DeepPlum, fontWeight = FontWeight.SemiBold)
+                staffInScope.forEach { member ->
+                    NativeInfoCard(member.fullName, "@${member.username} • ${member.role.replace('_', ' ')}\n${branches.firstOrNull { it.id == member.branchId }?.name ?: "All branches"} • ${if (member.active) "Active" else "Inactive"}")
+                    if (member.id != user.id) {
+                        TextButton(onClick = {
+                            scope.launch {
+                                loading = true
+                                runCatching { withContext(Dispatchers.IO) { api.updateUser(member.id, org.json.JSONObject().put("active", !member.active)) } }
+                                    .onSuccess {
+                                        staffAccountMessage = if (member.active) "Staff account deactivated." else "Staff account reactivated."
+                                        staff = withContext(Dispatchers.IO) { api.staffUsers() }
+                                    }
+                                    .onFailure { staffAccountMessage = it.message ?: "Could not update staff account." }
+                                loading = false
+                            }
+                        }, enabled = !loading) { Text(if (member.active) "Deactivate account" else "Reactivate account") }
+                    }
+                }
+                Button(onClick = { scope.launch { loadSection("Staff Accounts") } }, enabled = !loading) { Text("Refresh staff accounts") }
             } else if (section == "Parent Portal Accounts") {
                 Text("Create parent portal account", color = DeepPlum, fontWeight = FontWeight.Bold)
                 Text("Each parent login must be linked to one active learner in the selected branch.", color = Muted, style = MaterialTheme.typography.bodySmall)
