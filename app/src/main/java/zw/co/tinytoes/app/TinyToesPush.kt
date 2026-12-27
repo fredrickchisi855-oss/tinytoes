@@ -75,6 +75,11 @@ object TinyToesPush {
         runCatching { Tasks.await(messaging.deleteToken(), 8, TimeUnit.SECONDS) }
     }
 
+    fun clearLocalAlerts(context: Context) {
+        context.getSharedPreferences("tinytoes_activity_alerts", Context.MODE_PRIVATE)
+            .edit().remove("items").apply()
+    }
+
     internal fun createChannel(context: Context) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
