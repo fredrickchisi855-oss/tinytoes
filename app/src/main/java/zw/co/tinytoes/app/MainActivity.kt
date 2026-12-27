@@ -761,7 +761,7 @@ private fun NativeWorkspaceShell(user: SignedInUser, notificationRoute: String, 
                             }
                         }
                         attendanceRows = resultRows
-                        attendanceSummary = "${attendanceRows.size} learner records for $attendanceDate" + if (resultRows.isEmpty()) "" else " (cached if offline)"
+                        attendanceSummary = "${attendanceRows.size} learner records for $attendanceDate"
                     }
                 }
                 "Reception & Pickup" -> {
