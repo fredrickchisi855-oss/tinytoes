@@ -616,8 +616,8 @@ if(type==="transport"&&action==="upsert"){
      const receiptNo=String(data.receiptNo||data.receipt_number||"").trim();
      const amount=Math.round(Number(data.totalCents||data.amount_minor||0));
      if(!receiptNo||!Number.isFinite(amount)||amount<=0){skipped.push({op_id:opId,error:"A receipt number and positive amount are required"});continue}
-     const duplicateReceipt=await env.DB.prepare("SELECT record_id FROM app_records WHERE entity_type='receipt' AND branch_id=? AND deleted_at IS NULL AND lower(trim(json_extract(data_json,'$.receiptNo'))) = lower(?) AND record_id<>? LIMIT 1").bind(branchId,receiptNo,recordId).first();
-     const duplicateLedgerReceipt=await env.DB.prepare("SELECT id FROM receipts WHERE branch_id=? AND lower(trim(receipt_number))=lower(?) AND id<>? LIMIT 1").bind(branchId,receiptNo,recordId).first();
+     const duplicateReceipt=await env.DB.prepare("SELECT record_id FROM app_records WHERE entity_type='receipt' AND branch_id=? AND deleted_at IS NULL AND printf('%04d', CAST(json_extract(data_json,'$.receiptNo') AS INTEGER)) = printf('%04d', CAST(? AS INTEGER)) AND record_id<>? LIMIT 1").bind(branchId,receiptNo,recordId).first();
+     const duplicateLedgerReceipt=await env.DB.prepare("SELECT id FROM receipts WHERE branch_id=? AND printf('%04d', CAST(receipt_number AS INTEGER))=printf('%04d', CAST(? AS INTEGER)) AND id<>? LIMIT 1").bind(branchId,receiptNo,recordId).first();
      if(duplicateReceipt||duplicateLedgerReceipt){skipped.push({op_id:opId,error:"Receipt number "+receiptNo+" is already in use in this branch"});continue}
      const learnerId=String(data.learnerId||data.learner_id||"");
      if(learnerId){const learner=await env.DB.prepare("SELECT id FROM learners WHERE id=? AND branch_id=? AND status='active'").bind(learnerId,branchId).first();if(!learner){skipped.push({op_id:opId,error:"Receipt learner is unavailable in this branch"});continue}}
