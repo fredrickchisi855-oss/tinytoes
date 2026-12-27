@@ -294,7 +294,7 @@
        3. TOP HEADER & BOTTOM NAVIGATION
        ========================================================================= */
     .top-header {
-      position: fixed;
+      position: sticky;
       top: 0;
       left: 0;
       right: 0;
@@ -305,9 +305,9 @@
       box-shadow: var(--shadow-sm);
     }
 
-    /* Reserve the original header space so fixing it does not cover the first dashboard row. */
+    /* The sticky header remains in normal document flow; do not add a second header spacer. */
     #roleMainContainer {
-      padding-top: 86px;
+      padding-top: 0;
     }
 
     .top-header-inner {
@@ -916,13 +916,13 @@
     }
 
     .top-header {
-      top: env(safe-area-inset-top, 0px);
-      padding-top: env(safe-area-inset-top, 0px);
+      top: 0;
+      padding-top: 0;
     }
 
-    /* Keep the first row below the full safe-area-aware header on phones and tablets. */
+    /* Sticky header occupies its own layout space on phones and tablets. */
     #roleMainContainer {
-      padding-top: calc(86px + env(safe-area-inset-top, 0px));
+      padding-top: 0;
     }
 
     @media (min-width: 700px) {
