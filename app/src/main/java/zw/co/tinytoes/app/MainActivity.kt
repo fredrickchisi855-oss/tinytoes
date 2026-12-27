@@ -355,6 +355,57 @@ private fun NativeWorkspaceShell(user: SignedInUser, notificationRoute: String, 
         } else if (uri == null) pdfExportMessage = "PDF export cancelled."
     }
 
+    suspend fun loadLearnersWithCache(): List<NativeLearner> {
+        return try {
+            withContext(Dispatchers.IO) { loadLearnersWithCache() }
+        } catch (error: ApiException) {
+            throw error
+        } catch (error: java.io.IOException) {
+            withContext(Dispatchers.IO) {
+                val cacheBranch = if (admin) selectedBranch.takeIf { it.isNotBlank() && it != "all" } else user.branchId
+                TinyToesOfflineRepository(context).cachedRecords("learner", cacheBranch).mapNotNull { record ->
+                    val data = runCatching { org.json.JSONObject(record.dataJson) }.getOrNull() ?: return@mapNotNull null
+                    NativeLearner(
+                        id = data.optString("id").ifBlank { record.recordId },
+                        branchId = data.optString("branchId").ifBlank { data.optString("branch_id").ifBlank { record.branchId.orEmpty() } },
+                        fullName = data.optString("fullName").ifBlank { data.optString("full_name").ifBlank { data.optString("name") } },
+                        dateOfBirth = data.optString("dateOfBirth").ifBlank { data.optString("date_of_birth") }.takeIf { it.isNotBlank() && it != "null" },
+                        guardianName = data.optString("guardianName").ifBlank { data.optString("guardian_name") }.takeIf { it.isNotBlank() && it != "null" },
+                        guardianPhone = data.optString("guardianPhone").ifBlank { data.optString("guardian_phone") }.takeIf { it.isNotBlank() && it != "null" },
+                        className = data.optString("className").ifBlank { data.optString("class_name").ifBlank { data.optString("group") } }.takeIf { it.isNotBlank() && it != "null" },
+                        enrollmentDate = data.optString("enrollmentDate").ifBlank { data.optString("enrollment_date") }.takeIf { it.isNotBlank() && it != "null" },
+                        status = data.optString("status").ifBlank { "active" }
+                    )
+                }
+            }
+        }
+    }
+
+    suspend fun pullRecordsWithCache(branchId: String?): org.json.JSONObject {
+        return try {
+            withContext(Dispatchers.IO) { pullRecordsWithCache(branchId) }
+        } catch (error: ApiException) {
+            throw error
+        } catch (error: java.io.IOException) {
+            withContext(Dispatchers.IO) {
+                val cacheBranch = branchId?.takeIf { it.isNotBlank() && it != "all" }
+                val cached = TinyToesOfflineRepository(context).cachedRecords(branchId = cacheBranch)
+                val rows = org.json.JSONArray()
+                cached.forEach { record ->
+                    rows.put(org.json.JSONObject()
+                        .put("entity_type", record.entityType)
+                        .put("record_id", record.recordId)
+                        .put("branch_id", record.branchId)
+                        .put("revision", record.revision)
+                        .put("updated_at", record.updatedAt)
+                        .put("deleted_at", record.deletedAt)
+                        .put("data", org.json.JSONObject(record.dataJson)))
+                }
+                org.json.JSONObject().put("records", rows).put("offline_cache", true)
+            }
+        }
+    }
+
     suspend fun loadSection(target: String) {
         section = target
         loading = true
@@ -364,7 +415,7 @@ private fun NativeWorkspaceShell(user: SignedInUser, notificationRoute: String, 
                 "Branches" -> branches = withContext(Dispatchers.IO) { api.branches() }
                 "Expense Management" -> {
                     val branch = if (admin) selectedBranch else user.branchId
-                    val pulled = withContext(Dispatchers.IO) { api.pullRecords(branch) }
+                    val pulled = withContext(Dispatchers.IO) { pullRecordsWithCache(branch) }
                     val records = pulled.optJSONArray("records")
                     expenseRows = (0 until (records?.length() ?: 0)).mapNotNull { i ->
                         val row = records?.optJSONObject(i) ?: return@mapNotNull null
