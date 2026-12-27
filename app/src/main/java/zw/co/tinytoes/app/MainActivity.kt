@@ -282,6 +282,10 @@ private fun NativeWorkspaceShell(user: SignedInUser, notificationRoute: String, 
     var financeTerm by remember { mutableStateOf("1") }
     var financeDescription by remember { mutableStateOf("") }
     var financeMessage by remember { mutableStateOf("") }
+    var selectedFinanceAccountId by remember { mutableStateOf("") }
+    var financeAccountPickerExpanded by remember { mutableStateOf(false) }
+    var cashierRepaymentAmount by remember { mutableStateOf("") }
+    var cashierRepaymentMessage by remember { mutableStateOf("") }
     var financeRows by remember { mutableStateOf<List<Pair<String, org.json.JSONObject>>>(emptyList()) }
     var pdfExportMessage by remember { mutableStateOf("") }
     var pendingPdfRange by remember { mutableStateOf<Pair<String, String>?>(null) }
@@ -346,6 +350,7 @@ private fun NativeWorkspaceShell(user: SignedInUser, notificationRoute: String, 
                         val type = row.optString("entity_type")
                         if (type !in setOf("fee_credit", "credit_account") || row.optString("deleted_at").isNotBlank()) return@mapNotNull null
                         val data = row.optJSONObject("data") ?: return@mapNotNull null
+                        data.put("_record_id", row.optString("record_id")).put("_branch_id", row.optString("branch_id"))
                         type to data
                     }
                 }
@@ -413,7 +418,7 @@ private fun NativeWorkspaceShell(user: SignedInUser, notificationRoute: String, 
         if (canSeePerformance) add("Branch Performance")
         if (user.role in setOf("owner", "administrator", "accountant")) add("Expense Management")
         if (user.role in setOf("owner", "administrator", "accountant", "branch_manager")) add("Transport Management")
-        if (user.role in setOf("owner", "administrator", "accountant")) add("Fee Credits & Pay Later")
+        if (user.role in setOf("owner", "administrator", "accountant", "cashier")) add("Fee Credits & Pay Later")
         if (admin || user.role in setOf("receptionist", "branch_manager", "teacher")) add("Reception & Pickup")
     }
 
@@ -627,6 +632,71 @@ private fun NativeWorkspaceShell(user: SignedInUser, notificationRoute: String, 
                 }
                 if (transportRows.isEmpty()) Text("No synced transport entries are available yet.", color = Muted)
             } else if (section == "Fee Credits & Pay Later") {
+                if (user.role == "cashier") {
+                    Text("Record pay-later repayment", color = DeepPlum, fontWeight = FontWeight.Bold)
+                    val payableAccounts = financeRows.filter { (type, row) ->
+                        type == "credit_account" && row.optLong("outstandingCents") > 0L &&
+                            (if (admin) row.optString("_branch_id") == selectedBranch else row.optString("_branch_id") == user.branchId)
+                    }
+                    Box {
+                        OutlinedButton(onClick = { financeAccountPickerExpanded = true }, modifier = Modifier.fillMaxWidth()) {
+                            val chosen = payableAccounts.firstOrNull { it.second.optString("_record_id") == selectedFinanceAccountId }?.second
+                            Text(chosen?.let { "Learner " + it.optString("learnerId") + " • $" + "%.2f".format(it.optLong("outstandingCents") / 100.0) } ?: "Choose pay-later account")
+                        }
+                        DropdownMenu(expanded = financeAccountPickerExpanded, onDismissRequest = { financeAccountPickerExpanded = false }) {
+                            payableAccounts.forEach { (_, account) ->
+                                DropdownMenuItem(
+                                    text = { Text("Learner " + account.optString("learnerId") + " • $" + "%.2f".format(account.optLong("outstandingCents") / 100.0) + " outstanding") },
+                                    onClick = { selectedFinanceAccountId = account.optString("_record_id"); financeAccountPickerExpanded = false }
+                                )
+                            }
+                        }
+                    }
+                    OutlinedTextField(value = cashierRepaymentAmount, onValueChange = { cashierRepaymentAmount = it.filter { ch -> ch.isDigit() || ch == '.' }.take(12) }, label = { Text("Repayment received (USD)") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), modifier = Modifier.fillMaxWidth())
+                    Text("A numbered receipt is queued first. The account balance is reduced only after the matching receipt is accepted by the server.", color = Muted, style = MaterialTheme.typography.bodySmall)
+                    Button(onClick = {
+                        scope.launch {
+                            loading = true
+                            cashierRepaymentMessage = ""
+                            try {
+                                val account = payableAccounts.firstOrNull { it.second.optString("_record_id") == selectedFinanceAccountId }?.second
+                                    ?: error("Choose an outstanding pay-later account.")
+                                val branchId = account.optString("_branch_id").ifBlank { user.branchId.orEmpty() }
+                                val accountId = account.optString("_record_id")
+                                val outstanding = account.optLong("outstandingCents")
+                                val repayment = java.math.BigDecimal(cashierRepaymentAmount).movePointRight(2).setScale(0, java.math.RoundingMode.HALF_UP).longValueExact()
+                                require(repayment > 0L && repayment <= outstanding) { "Enter an amount greater than zero and no more than the outstanding balance." }
+                                val receiptId = java.util.UUID.randomUUID().toString()
+                                val receiptNo = "TT-" + java.time.LocalDate.now().format(java.time.format.DateTimeFormatter.BASIC_ISO_DATE) + "-" + receiptId.take(8).uppercase()
+                                val receipt = org.json.JSONObject()
+                                    .put("receiptNo", receiptNo).put("totalCents", repayment)
+                                    .put("learnerId", account.optString("learnerId"))
+                                    .put("date", java.time.LocalDate.now().toString())
+                                    .put("paymentMethod", "Cash").put("forText", "Pay-later repayment").put("status", "Paid")
+                                val updatedAccount = org.json.JSONObject(account.toString())
+                                    .put("outstandingCents", outstanding - repayment)
+                                    .put("lastRepaymentReceiptId", receiptId)
+                                    .put("lastRepaymentAmountCents", repayment)
+                                    .put("lastRepaymentAt", java.time.Instant.now().toString())
+                                withContext(Dispatchers.IO) {
+                                    val repository = TinyToesOfflineRepository(context)
+                                    repository.enqueue("receipt", receiptId, branchId, data = receipt)
+                                    repository.enqueue("credit_account", accountId, branchId, data = updatedAccount)
+                                }
+                                financeRows = financeRows.map { (type, row) ->
+                                    if (type == "credit_account" && row.optString("_record_id") == accountId) type to updatedAccount else type to row
+                                }
+                                selectedFinanceAccountId = ""
+                                cashierRepaymentAmount = ""
+                                cashierRepaymentMessage = "Receipt " + receiptNo + " and repayment update saved on this device. The receipt is queued before the balance update."
+                            } catch (e: Exception) {
+                                cashierRepaymentMessage = e.message ?: "Could not record repayment."
+                            }
+                            loading = false
+                        }
+                    }, enabled = !loading && selectedFinanceAccountId.isNotBlank() && cashierRepaymentAmount.isNotBlank()) { Text("Save repayment and issue receipt") }
+                    if (cashierRepaymentMessage.isNotBlank()) Text(cashierRepaymentMessage, color = if (cashierRepaymentMessage.startsWith("Receipt ")) Color(0xFF047857) else Color(0xFFB45309))
+                } else {
                 Text("Learner fee credit", color = DeepPlum, fontWeight = FontWeight.Bold)
                 Box {
                     OutlinedButton(onClick = { learnerPickerExpanded = true }, modifier = Modifier.fillMaxWidth()) {
@@ -683,6 +753,7 @@ private fun NativeWorkspaceShell(user: SignedInUser, notificationRoute: String, 
                     }
                 }, enabled = !loading && financeLearnerId.isNotBlank() && financeAmount.isNotBlank()) { Text("Create pay-later account") }
                 if (financeMessage.isNotBlank()) Text(financeMessage, color = Color(0xFF047857))
+                }
                 Text("Existing balances", color = DeepPlum, fontWeight = FontWeight.Bold)
                 financeRows.forEach { (type, row) ->
                     val cents = if (type == "fee_credit") row.optLong("remainingCents", row.optLong("amountCents")) else row.optLong("outstandingCents", row.optLong("originalAmountCents"))
