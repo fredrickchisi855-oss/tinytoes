@@ -253,6 +253,13 @@ class TinyToesApi(context: Context) {
     fun revokePickupQr(pickupRecordId: String): JSONObject =
         post("/api/pickup-qr/revoke", JSONObject().put("pickup_record_id", pickupRecordId))
 
+    fun voidSettings(): JSONObject = get("/api/void-settings")
+
+    fun updateVoidSettings(autoLimitMinor: Long?): JSONObject {
+        val payload = JSONObject().put("auto_limit_minor", autoLimitMinor ?: JSONObject.NULL)
+        return patch("/api/void-settings", payload)
+    }
+
     fun voidRequests(): JSONObject = get("/api/void-requests")
 
     fun decideVoidRequest(requestId: String, approved: Boolean, reason: String): JSONObject {
