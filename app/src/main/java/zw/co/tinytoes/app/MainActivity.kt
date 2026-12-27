@@ -1920,7 +1920,7 @@ private fun NativeWorkspaceShell(user: SignedInUser, notificationRoute: String, 
                 Text("${staffInScope.size} staff account(s)", color = DeepPlum, fontWeight = FontWeight.SemiBold)
                 staffInScope.forEach { member ->
                     NativeInfoCard(member.fullName, "@${member.username} • ${member.role.replace('_', ' ')}\n${branches.firstOrNull { it.id == member.branchId }?.name ?: "All branches"} • ${if (member.active) "Active" else "Inactive"}")
-                    if (member.id != user.id) {
+                    if (member.id != user.id && (member.role != "owner" || user.role == "owner")) {
                         TextButton(onClick = {
                             scope.launch {
                                 loading = true
