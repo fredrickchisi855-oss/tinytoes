@@ -152,7 +152,6 @@ class TinyToesApi(context: Context) {
             parse(items)
         } catch (error: IOException) {
             if (error is ApiException && error.statusCode !in 500..599) throw error
-            val currentUserId = cachedUserId().orEmpty()
             if (preferences.getString("branches_user_scope", "").orEmpty() != cachedUserScopeKey().orEmpty()) throw error
             val saved = preferences.getString("branches", null) ?: throw error
             parse(org.json.JSONArray(saved))
