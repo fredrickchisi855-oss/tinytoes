@@ -5,5 +5,6 @@ data class NativeAttendanceRecord(
     val fullName: String,
     val className: String,
     val status: String,
-    val notes: String = ""
+    val notes: String = "",
+    val date: String = ""
 )
