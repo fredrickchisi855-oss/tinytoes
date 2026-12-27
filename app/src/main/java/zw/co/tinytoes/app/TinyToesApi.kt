@@ -67,7 +67,7 @@ private class SecureSessionCookieJar(context: Context) : CookieJar {
     }
 }
 
-private class ApiException(val statusCode: Int, message: String) : IOException(message)
+internal class ApiException(val statusCode: Int, message: String) : IOException(message)
 
 class TinyToesApi(context: Context) {
     companion object {
