@@ -353,9 +353,9 @@ export default {async fetch(req,env){
    if(prior)return send({error:"This pickup has already been confirmed"},409);
    const now=new Date().toISOString(),updated={...data,status:"Collected",pickupReleasedAt:now,pickupReleasedBy:u.id};
    const results=await env.DB.batch([
-    env.DB.prepare("UPDATE app_records SET data_json=?,revision=revision+1,updated_at=?,updated_by=? WHERE entity_type='reception_record' AND record_id=? AND branch_id=? AND revision=? AND deleted_at IS NULL").bind(JSON.stringify(updated),now,u.id,row.pickup_record_id,row.branch_id,Number(row.revision||0)),
-    env.DB.prepare("UPDATE pickup_qr_tokens SET revoked_at=? WHERE token_hash=? AND revoked_at IS NULL").bind(now,tokenHash),
-    env.DB.prepare("INSERT INTO pickup_scan_events (id,token_hash,branch_id,learner_id,pickup_record_id,scanned_by_user_id,scan_type,result,created_at) VALUES (?,?,?,?,?,?, 'release_confirmation','release_confirmed',?)").bind(crypto.randomUUID(),tokenHash,row.branch_id,row.learner_id,row.pickup_record_id,u.id,now)
+    env.DB.prepare("UPDATE app_records SET data_json=?,revision=revision+1,updated_at=?,updated_by=? WHERE entity_type='reception_record' AND record_id=? AND branch_id=? AND revision=? AND deleted_at IS NULL AND EXISTS (SELECT 1 FROM pickup_qr_tokens WHERE token_hash=? AND revoked_at IS NULL AND expires_at>?)").bind(JSON.stringify(updated),now,u.id,row.pickup_record_id,row.branch_id,Number(row.revision||0),tokenHash,now),
+    env.DB.prepare("UPDATE pickup_qr_tokens SET revoked_at=? WHERE token_hash=? AND revoked_at IS NULL AND EXISTS (SELECT 1 FROM app_records WHERE entity_type='reception_record' AND record_id=? AND json_extract(data_json,'$.pickupReleasedAt')=?)").bind(now,tokenHash,row.pickup_record_id,now),
+    env.DB.prepare("INSERT INTO pickup_scan_events (id,token_hash,branch_id,learner_id,pickup_record_id,scanned_by_user_id,scan_type,result,created_at) SELECT ?,?,?,?,?,?,'release_confirmation','release_confirmed',? WHERE EXISTS (SELECT 1 FROM app_records WHERE entity_type='reception_record' AND record_id=? AND json_extract(data_json,'$.pickupReleasedAt')=?)").bind(crypto.randomUUID(),tokenHash,row.branch_id,row.learner_id,row.pickup_record_id,u.id,now,row.pickup_record_id,now)
    ]);
    if(Number(results[0]?.meta?.changes||0)!==1)return send({error:"Pickup record changed on another device. Refresh and verify again; release was not confirmed."},409);
    await audit(env,u,row.branch_id,"pickup.release_confirmed","authorized_pickup",row.pickup_record_id,{learner_id:row.learner_id,verified_scan_id:verified.id});
