@@ -524,6 +524,9 @@ private fun NativeWorkspaceShell(user: SignedInUser, notificationRoute: String, 
                         org.json.JSONObject(data.toString()).put("_record_id", row.optString("record_id"))
                     }.sortedByDescending { it.optString("date") }
                 }
+                "My Class" -> {
+                    learners = withContext(Dispatchers.IO) { api.learners() }
+                }
                 "Learners" -> learners = withContext(Dispatchers.IO) { api.learners() }
                 "Staff Accounts", "Parent Portal Accounts" -> {
                     staff = withContext(Dispatchers.IO) { api.staffUsers() }
@@ -586,6 +589,7 @@ private fun NativeWorkspaceShell(user: SignedInUser, notificationRoute: String, 
     val menu = buildList {
         add("Home")
         if (canSeeBranches) add("Branches")
+        if (user.role in setOf("owner", "administrator", "branch_manager", "teacher")) add("My Class")
         if (canSeeLearners) add("Learners")
         if (canSeeStaff) add("Staff Accounts")
         if (admin) add("Parent Portal Accounts")
@@ -1110,6 +1114,32 @@ private fun NativeWorkspaceShell(user: SignedInUser, notificationRoute: String, 
                     NativeInfoCard(if (type == "fee_credit") "Fee credit • " + row.optString("learnerId") else "Pay later • " + row.optString("learnerId"), "$" + "%.2f".format(cents / 100.0))
                 }
                 if (financeRows.isEmpty()) Text("No synced fee credits or pay-later accounts.", color = Muted)
+            } else if (section == "My Class") {
+                val rosterBranch = if (admin) selectedBranch else user.branchId
+                val roster = learners.filter { learner ->
+                    learner.status.equals("active", true) &&
+                        (rosterBranch.isNullOrBlank() || learner.branchId == rosterBranch)
+                }.sortedWith(compareBy<NativeLearner> { it.className.orEmpty() }.thenBy { it.fullName })
+                Text("Class Roster", color = DeepPlum, fontWeight = FontWeight.Bold)
+                Text("Active learners in the ${if (admin) "selected" else "assigned"} branch. Learner records are loaded from the existing school system.", color = Muted, style = MaterialTheme.typography.bodySmall)
+                Text("${roster.size} active learner(s)", color = DeepPlum, fontWeight = FontWeight.SemiBold)
+                roster.groupBy { it.className?.takeIf { name -> name.isNotBlank() } ?: "Class not assigned" }
+                    .toSortedMap()
+                    .forEach { (className, classLearners) ->
+                        Text(className + " • " + classLearners.size, color = Plum, fontWeight = FontWeight.Bold)
+                        classLearners.forEach { learner ->
+                            NativeInfoCard(
+                                learner.fullName,
+                                listOfNotNull(
+                                    learner.dateOfBirth?.takeIf { it.isNotBlank() }?.let { "Date of birth: $it" },
+                                    learner.guardianName?.takeIf { it.isNotBlank() }?.let { "Guardian: $it" },
+                                    "Status: ${learner.status}"
+                                ).joinToString("\n")
+                            )
+                        }
+                    }
+                if (roster.isEmpty()) Text("No active learners were found for this branch.", color = Muted)
+                Button(onClick = { scope.launch { loadSection("My Class") } }, enabled = !loading) { Text("Refresh class roster") }
             } else if (section == "Learners") {
                 if (user.role in setOf("owner", "administrator", "branch_manager", "receptionist")) {
                     Text("Register a learner", color = DeepPlum, fontWeight = FontWeight.Bold)
