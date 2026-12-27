@@ -56,7 +56,7 @@ class MainActivity : ComponentActivity() {
         requestNotificationPermissionIfNeeded()
         // Keep Android system bars outside the WebView viewport. This prevents
         // the clock, battery and Wi-Fi indicators from drawing over the school header.
-        WindowCompat.setDecorFitsSystemWindows(window, false)
+        WindowCompat.setDecorFitsSystemWindows(window, true)
         window.statusBarColor = android.graphics.Color.WHITE
         window.navigationBarColor = android.graphics.Color.WHITE
         WindowInsetsControllerCompat(window, window.decorView).apply {
@@ -139,13 +139,7 @@ class MainActivity : ComponentActivity() {
         }
 
         setContentView(webView)
-        // Keep the WebView below Android status icons and above navigation controls.
-        ViewCompat.setOnApplyWindowInsetsListener(webView) { view, windowInsets ->
-            val bars = windowInsets.getInsets(WindowInsetsCompat.Type.systemBars())
-            view.setPadding(bars.left, bars.top, bars.right, bars.bottom)
-            windowInsets
-        }
-        ViewCompat.requestApplyInsets(webView)
+        // Android now applies system-bar insets to the app window; the WebView starts below the status bar.
         if (savedInstanceState == null) webView.loadUrl(productionUrl) else webView.restoreState(savedInstanceState)
 
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
