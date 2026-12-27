@@ -5,7 +5,7 @@
   "scope": "/",
   "display": "standalone",
   "background_color": "#f4f5f8",
-  "theme_color": "#3c1b4c",
+  "theme_color": "#8f252c",
   "icons": [
     {
       "src": "/tinytoes-icon.svg",
