@@ -20,6 +20,8 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
+import org.json.JSONArray
+import org.json.JSONObject
 
 object TinyToesPush {
     private const val CHANNEL_ID = "tinytoes_school_alerts"
@@ -82,6 +84,18 @@ object TinyToesPush {
         val body = message.data["body"]?.takeIf { it.isNotBlank() } ?: "You have a new school update."
         val route = if (title.contains("weekly branch performance", ignoreCase = true)) "weekly_branch_performance" else message.data["route"].orEmpty()
         val eventId = message.data["eventId"].orEmpty()
+        val alertPrefs = context.getSharedPreferences("tinytoes_activity_alerts", Context.MODE_PRIVATE)
+        val savedAlerts = runCatching { JSONArray(alertPrefs.getString("items", "[]")) }.getOrDefault(JSONArray())
+        if (eventId.isBlank() || (0 until savedAlerts.length()).none { savedAlerts.optJSONObject(it)?.optString("eventId") == eventId }) {
+            savedAlerts.put(JSONObject()
+                .put("eventId", eventId)
+                .put("title", title)
+                .put("body", body)
+                .put("route", route)
+                .put("receivedAt", java.time.Instant.now().toString()))
+            while (savedAlerts.length() > 100) savedAlerts.remove(0)
+            alertPrefs.edit().putString("items", savedAlerts.toString()).apply()
+        }
         val intent = Intent(context, MainActivity::class.java)
             .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
             .putExtra("notification_route", route)
