@@ -217,6 +217,7 @@ private fun NativeWorkspaceShell(user: SignedInUser, onSignOut: () -> Unit) {
     var learnerSaveMessage by remember { mutableStateOf("") }
     var performanceSummary by remember { mutableStateOf("") }
     var receptionRows by remember { mutableStateOf<List<org.json.JSONObject>>(emptyList()) }
+    var receptionActivityRows by remember { mutableStateOf<List<org.json.JSONObject>>(emptyList()) }
     var qrToken by remember { mutableStateOf("") }
     var qrExpiry by remember { mutableStateOf("") }
     var qrLearnerName by remember { mutableStateOf("") }
@@ -255,8 +256,8 @@ private fun NativeWorkspaceShell(user: SignedInUser, onSignOut: () -> Unit) {
                 }
                 "Reception & Pickup" -> {
                     val branch = if (admin) selectedBranch.ifBlank { null } else user.branchId
-                    receptionRows = withContext(Dispatchers.IO) { api.receptionRecords(branch) }
-                        .filter { it.optString("kind") == "authorized_pickup" && it.optString("status") == "Approved" }
+                    receptionActivityRows = withContext(Dispatchers.IO) { api.receptionRecords(branch) }
+                    receptionRows = receptionActivityRows.filter { it.optString("kind") == "authorized_pickup" && it.optString("status") == "Approved" }
                 }
                 "Branch Performance" -> {
                     val result = withContext(Dispatchers.IO) { api.branchPerformance() }
@@ -452,6 +453,12 @@ private fun NativeWorkspaceShell(user: SignedInUser, onSignOut: () -> Unit) {
                     }, enabled = !loading) { Text("Save attendance") }
                 }
             } else if (section == "Reception & Pickup") {
+                Text("Reception activity summary", color = DeepPlum, fontWeight = FontWeight.Bold)
+                val receptionCount: (String) -> Int = { key -> receptionActivityRows.count { it.optString("kind").contains(key, ignoreCase = true) } }
+                val pendingAdmin = receptionActivityRows.count { it.optString("adminStatus").ifBlank { it.optString("admin_status") }.lowercase() in setOf("pending", "pending_admin", "needs_admin") }
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) { NativeMetricCard("Visitors", receptionCount("visitor").toString(), Modifier.weight(1f)); NativeMetricCard("Enquiries", receptionCount("enquir").toString(), Modifier.weight(1f)) }
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) { NativeMetricCard("Appointments", receptionCount("appointment").toString(), Modifier.weight(1f)); NativeMetricCard("Calls", receptionCount("call").toString(), Modifier.weight(1f)) }
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) { NativeMetricCard("Collections", receptionCount("collection").toString(), Modifier.weight(1f)); NativeMetricCard("Pending admin", pendingAdmin.toString(), Modifier.weight(1f)) }
                 Text("Approved pickup authorisations", color = DeepPlum, fontWeight = FontWeight.Bold)
                 Text("Generate QR codes for approved authorisations. Default validity is 24 hours. A valid PIN check never replaces staff confirmation.", color = Muted, style = MaterialTheme.typography.bodySmall)
                 Button(onClick = { scope.launch { loadSection("Reception & Pickup") } }, enabled = !loading) { Text("Refresh pickup register") }
@@ -552,5 +559,15 @@ private fun NativeQrImage(token: String) {
         Image(bitmap.asImageBitmap(), contentDescription = "Pickup authorisation QR code", modifier = Modifier.fillMaxWidth().heightIn(max = 300.dp))
     } else {
         Text("QR image could not be generated on this device.", color = Color(0xFFB42318))
+    }
+}
+
+@Composable
+private fun NativeMetricCard(label: String, value: String, modifier: Modifier = Modifier) {
+    Card(modifier = modifier, colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(12.dp)) {
+        Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(value, color = DeepPlum, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+            Text(label, color = Muted, style = MaterialTheme.typography.labelSmall)
+        }
     }
 }
