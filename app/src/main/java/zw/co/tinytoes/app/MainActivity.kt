@@ -1281,7 +1281,7 @@ private fun NativeWorkspaceShell(user: SignedInUser, notificationRoute: String, 
                     ).joinToString("\n").ifBlank { "Please contact the school office for more information." })
                 }
                 Button(onClick = { scope.launch { loadSection("School Info") } }, enabled = !loading) { Text("Refresh school information") }
-            } else if (section == "My Child") {            } else if (section == "My Child") {
+            } else if (section == "My Child") {
                 val child = learners.firstOrNull()
                 Text("Your child’s school profile", color = DeepPlum, fontWeight = FontWeight.Bold)
                 Text("This profile is loaded from the learner record linked to your parent account.", color = Muted, style = MaterialTheme.typography.bodySmall)
