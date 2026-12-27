@@ -260,6 +260,7 @@ private fun NativeWorkspaceShell(user: SignedInUser, notificationRoute: String, 
     var pickupPinInput by remember { mutableStateOf("") }
     var pickupVerifyResult by remember { mutableStateOf("") }
     var pickupVerifiedIdentity by remember { mutableStateOf("") }
+    var pickupCanConfirmRelease by remember { mutableStateOf(false) }
     var expenseDate by remember { mutableStateOf(java.time.LocalDate.now().toString()) }
     var expenseFromDate by remember { mutableStateOf(java.time.LocalDate.now().withDayOfMonth(1).toString()) }
     var expenseToDate by remember { mutableStateOf(java.time.LocalDate.now().toString()) }
@@ -861,6 +862,7 @@ private fun NativeWorkspaceShell(user: SignedInUser, notificationRoute: String, 
                             val result = withContext(Dispatchers.IO) { api.verifyPickupQr(pickupTokenInput, pickupPinInput) }
                             pickupVerifyResult = result.optString("message", "PIN verified. Staff confirmation is still required.")
 pickupVerifiedIdentity = if (result.optBoolean("verified") && !result.optBoolean("release_authorized")) "Learner: " + result.optString("learner_name") + "\nCollector: " + result.optString("collector_name") + "\nRelationship: " + result.optString("relationship") + "\nRelease status: NOT AUTHORISED" else ""
+                             pickupCanConfirmRelease = result.optBoolean("verified") && !result.optBoolean("release_authorized")
                         } catch (e: Exception) {
                             pickupVerifyResult = e.message ?: "Pickup verification failed."
                             pickupVerifiedIdentity = ""
@@ -869,6 +871,25 @@ pickupVerifiedIdentity = if (result.optBoolean("verified") && !result.optBoolean
                     }
                 }, enabled = !loading && pickupTokenInput.length >= 30 && pickupPinInput.length == 6) { Text("Verify pickup PIN") }
                 if (pickupVerifyResult.isNotBlank()) NativeInfoCard("Pickup verification", pickupVerifyResult + if (pickupVerifiedIdentity.isNotBlank()) "\n" + pickupVerifiedIdentity else "")
+                if (pickupCanConfirmRelease) {
+                    Text("Only tap after physically checking that the learner is being handed to the verified collector.", color = Muted, style = MaterialTheme.typography.bodySmall)
+                    Button(onClick = {
+                        scope.launch {
+                            loading = true
+                            try {
+                                val result = withContext(Dispatchers.IO) { api.confirmPickupRelease(pickupTokenInput) }
+                                pickupVerifyResult = result.optString("message", "Collection confirmed and recorded.")
+                                pickupVerifiedIdentity += "\nRelease status: COLLECTED — CONFIRMED"
+                                pickupCanConfirmRelease = false
+                                pickupTokenInput = ""
+                                pickupPinInput = ""
+                            } catch (e: Exception) {
+                                pickupVerifyResult = e.message ?: "Could not confirm learner release."
+                            }
+                            loading = false
+                        }
+                    }, enabled = !loading && pickupTokenInput.length >= 30) { Text("Confirm learner has been released") }
+                }
                 if (qrToken.isNotBlank()) {
                     NativeInfoCard("Pickup QR for $qrLearnerName", "Expires: $qrExpiry\nStaff must still confirm collection before learner release.")
                     NativeQrImage(qrToken)
