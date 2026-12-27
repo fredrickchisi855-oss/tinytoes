@@ -683,7 +683,7 @@ private fun NativeWorkspaceShell(user: SignedInUser, notificationRoute: String, 
                             if (type !in setOf("receipt", "fee_credit", "credit_account") || row.optString("deleted_at").isNotBlank()) return@mapNotNull null
                             val data = row.optJSONObject("data") ?: return@mapNotNull null
                             if (data.optString("learnerId") != childId) return@mapNotNull null
-                            type to org.json.JSONObject(data.toString()).put("_record_id", row.optString("record_id"))
+                            type to org.json.JSONObject(data.toString()).put("_record_id", row.optString("record_id")).put("_branch_id", row.optString("branch_id"))
                         }.sortedByDescending { it.second.optString("date").ifBlank { it.second.optString("createdAt") } }
                     }
                 }
@@ -1333,6 +1333,11 @@ private fun NativeWorkspaceShell(user: SignedInUser, notificationRoute: String, 
                             if (receipt.optBoolean("pending_offline")) "Waiting to sync" else null
                         ).joinToString("\n")
                     )
+                    Button(onClick = {
+                        pendingReceiptPdf = receipt
+                        val fileName = receipt.optString("receiptNo").ifBlank { receipt.optString("receiptNumber").ifBlank { "tinytoes-receipt" } }
+                        receiptPdfLauncher.launch(fileName + ".pdf")
+                    }, enabled = !loading) { Text("Download PDF receipt") }
                     if (receipt.optString("status") !in setOf("Voided", "Void Requested")) {
                         TextButton(onClick = {
                             scope.launch {
@@ -1519,7 +1524,13 @@ private fun NativeWorkspaceShell(user: SignedInUser, notificationRoute: String, 
                                 ("Amount: $" + "%.2f".format(receipt.optLong("totalCents", receipt.optLong("amount_minor")) / 100.0))
                             ).joinToString("\n")
                         )
+                        Button(onClick = {
+                            pendingReceiptPdf = receipt
+                            val fileName = receipt.optString("receiptNumber").ifBlank { receipt.optString("receiptNo").ifBlank { "tinytoes-receipt" } }
+                            receiptPdfLauncher.launch(fileName + ".pdf")
+                        }, enabled = !loading) { Text("Download PDF slip") }
                     }
+                    if (receiptPdfMessage.isNotBlank()) Text(receiptPdfMessage, color = Plum)
                     Text("Credits and pay-later", color = DeepPlum, fontWeight = FontWeight.Bold)
                     if (credits.isEmpty() && accounts.isEmpty()) Text("No fee credits or pay-later accounts are recorded.", color = Muted)
                     credits.forEach { (_, item) -> NativeInfoCard("Fee credit", "Remaining: $" + "%.2f".format(item.optLong("remainingCents") / 100.0)) }
