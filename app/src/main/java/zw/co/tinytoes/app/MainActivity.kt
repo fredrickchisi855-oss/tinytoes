@@ -1439,6 +1439,18 @@ private fun NativeWorkspaceShell(user: SignedInUser, notificationRoute: String, 
                                     )
                                 }
                             }
+                            OutlinedTextField(
+                                value = row.notes,
+                                onValueChange = { value ->
+                                    attendanceRows = attendanceRows.toMutableList().also {
+                                        it[index] = row.copy(notes = value)
+                                    }
+                                },
+                                label = { Text("Attendance note (optional)") },
+                                modifier = Modifier.fillMaxWidth(),
+                                minLines = 1,
+                                maxLines = 2
+                            )
                         }
                     }
                 }
@@ -1448,19 +1460,24 @@ private fun NativeWorkspaceShell(user: SignedInUser, notificationRoute: String, 
                             loading = true
                             error = ""
                             try {
-                                val payload = org.json.JSONObject()
-                                    .put("date", attendanceDate)
-                                    .put("branch_id", selectedBranch)
-                                    .put("records", org.json.JSONArray().apply {
-                                        attendanceRows.forEach { item ->
-                                            put(org.json.JSONObject()
-                                                .put("learner_id", item.learnerId)
-                                                .put("status", item.status)
-                                                .put("notes", item.notes))
-                                        }
-                                    })
-                                withContext(Dispatchers.IO) { api.saveAttendance(payload) }
-                                attendanceSummary = "Attendance saved for ${attendanceRows.size} learners."
+                                val parsedDate = java.time.LocalDate.parse(attendanceDate)
+                                val branchId = if (admin) selectedBranch else user.branchId.orEmpty()
+                                require(branchId.isNotBlank()) { "Select a branch before saving attendance." }
+                                val repository = TinyToesOfflineRepository(context)
+                                withContext(Dispatchers.IO) {
+                                    attendanceRows.forEach { item ->
+                                        val recordId = "attendance_${item.learnerId}_${parsedDate}"
+                                        val data = org.json.JSONObject()
+                                            .put("id", recordId)
+                                            .put("branchId", branchId)
+                                            .put("learnerId", item.learnerId)
+                                            .put("date", parsedDate.toString())
+                                            .put("status", item.status)
+                                            .put("notes", item.notes)
+                                        repository.enqueue("attendance", recordId, branchId, data = data)
+                                    }
+                                }
+                                attendanceSummary = "Attendance for ${attendanceRows.size} learners saved on this device and queued for automatic synchronisation."
                             } catch (e: Exception) {
                                 error = e.message ?: "Could not save attendance."
                             }
