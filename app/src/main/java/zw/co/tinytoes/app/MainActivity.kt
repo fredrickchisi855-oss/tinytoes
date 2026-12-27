@@ -795,9 +795,8 @@ private fun NativeWorkspaceShell(user: SignedInUser, notificationRoute: String, 
                                     notes = row.optString("attendance_notes")
                                 )
                             }
-                        } catch (networkError: ApiException) {
-                            throw networkError
                         } catch (networkError: java.io.IOException) {
+                            if (networkError is ApiException && networkError.statusCode !in 500..599) throw networkError
                             val cachedLearners = loadLearnersWithCache().filter { it.branchId == branch && it.status.equals("active", true) }
                             val cachedRows = pullRecordsWithCache(branch).optJSONArray("records")
                             val byLearner = (0 until (cachedRows?.length() ?: 0)).mapNotNull { index ->
