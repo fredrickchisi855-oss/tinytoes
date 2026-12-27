@@ -304,6 +304,7 @@ private fun NativeWorkspaceShell(user: SignedInUser, notificationRoute: String, 
     var parentAccountMessage by remember { mutableStateOf("") }
     var financeRows by remember { mutableStateOf<List<Pair<String, org.json.JSONObject>>>(emptyList()) }
     var reportRows by remember { mutableStateOf<List<Pair<String, org.json.JSONObject>>>(emptyList()) }
+    var paymentBalanceRows by remember { mutableStateOf<List<Pair<String, org.json.JSONObject>>>(emptyList()) }
     var pdfExportMessage by remember { mutableStateOf("") }
     var pendingPdfRange by remember { mutableStateOf<Pair<String, String>?>(null) }
     val pickupScanLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
@@ -355,6 +356,21 @@ private fun NativeWorkspaceShell(user: SignedInUser, notificationRoute: String, 
                         val row = records?.optJSONObject(i) ?: return@mapNotNull null
                         if (row.optString("entity_type") != "transport" || row.optString("deleted_at").isNotBlank()) return@mapNotNull null
                         row.optJSONObject("data")
+                    }
+                }
+                "Payment Balances" -> {
+                    branches = withContext(Dispatchers.IO) { api.branches() }
+                    val branch = if (admin) selectedBranch else user.branchId
+                    val pulled = withContext(Dispatchers.IO) { api.pullRecords(branch) }
+                    val records = pulled.optJSONArray("records")
+                    paymentBalanceRows = (0 until (records?.length() ?: 0)).mapNotNull { i ->
+                        val row = records?.optJSONObject(i) ?: return@mapNotNull null
+                        if (row.optString("entity_type") != "receipt" || row.optString("deleted_at").isNotBlank()) return@mapNotNull null
+                        val data = row.optJSONObject("data") ?: return@mapNotNull null
+                        if (data.optString("status") == "Voided") return@mapNotNull null
+                        "receipt" to org.json.JSONObject(data.toString())
+                            .put("_record_id", row.optString("record_id"))
+                            .put("_branch_id", row.optString("branch_id"))
                     }
                 }
                 "Reports & Balances" -> {
@@ -476,6 +492,7 @@ private fun NativeWorkspaceShell(user: SignedInUser, notificationRoute: String, 
         if (canSeeAttendance) add("Attendance")
         if (canSeePerformance) add("Branch Performance")
         if (user.role in setOf("owner", "administrator", "accountant")) add("Reports & Balances")
+        if (admin) add("Payment Balances")
         if (user.role in setOf("owner", "administrator", "accountant")) add("Expense Management")
         if (user.role in setOf("owner", "administrator", "accountant", "branch_manager")) add("Transport Management")
         if (user.role in setOf("owner", "administrator", "accountant", "cashier")) add("Fee Credits & Pay Later")
@@ -559,6 +576,38 @@ private fun NativeWorkspaceShell(user: SignedInUser, notificationRoute: String, 
                     }
                 }
                 Text("Branch records are retained. Deactivation does not delete historical school records.", color = Muted, style = MaterialTheme.typography.bodySmall)
+            } else if (section == "Payment Balances") {
+                val validReceipts = paymentBalanceRows.map { it.second }
+                val total = validReceipts.sumOf { it.optLong("totalCents", it.optLong("amount_minor")) }
+                val virtual = validReceipts.filter { !it.optString("paymentMethod", "Cash").equals("Cash", true) }
+                val virtualTotal = virtual.sumOf { it.optLong("totalCents", it.optLong("amount_minor")) }
+                Text("Payment Methods & Branch Balances", color = DeepPlum, fontWeight = FontWeight.Bold)
+                Text("School-recorded collections only. These are not live balances fetched from EcoCash, banks or payment providers.", color = Muted, style = MaterialTheme.typography.bodySmall)
+                NativeInfoCard("All recorded collections", "$" + "%.2f".format(total / 100.0) + "\n" + validReceipts.size + " valid receipts")
+                NativeInfoCard("Non-cash / virtual methods", "$" + "%.2f".format(virtualTotal / 100.0) + "\n" + virtual.size + " receipts")
+                val methods = (listOf("Cash", "EcoCash", "Bank/Swipe") + validReceipts.map { it.optString("paymentMethod").ifBlank { "Cash" } }).distinct()
+                Text("Collections by payment method", color = DeepPlum, fontWeight = FontWeight.Bold)
+                methods.forEach { method ->
+                    val rows = validReceipts.filter { it.optString("paymentMethod").ifBlank { "Cash" }.equals(method, true) }
+                    val amount = rows.sumOf { it.optLong("totalCents", it.optLong("amount_minor")) }
+                    NativeInfoCard(method, "$" + "%.2f".format(amount / 100.0) + "\n" + rows.size + " receipts")
+                }
+                Text("Balances by branch", color = DeepPlum, fontWeight = FontWeight.Bold)
+                val visibleBranches = branches.filter { it.status.equals("active", true) && (selectedBranch.isBlank() || selectedBranch == "all" || it.id == selectedBranch) }
+                visibleBranches.forEach { branch ->
+                    val rows = validReceipts.filter { it.optString("_branch_id").ifBlank { it.optString("branchId") }.equals(branch.id, true) }
+                    val amount = rows.sumOf { it.optLong("totalCents", it.optLong("amount_minor")) }
+                    NativeInfoCard(branch.name, "$" + "%.2f".format(amount / 100.0) + "\n" + rows.size + " valid receipts")
+                    methods.forEach { method ->
+                        val methodRows = rows.filter { it.optString("paymentMethod").ifBlank { "Cash" }.equals(method, true) }
+                        if (methodRows.isNotEmpty()) {
+                            val methodAmount = methodRows.sumOf { it.optLong("totalCents", it.optLong("amount_minor")) }
+                            Text("  " + method + ": $" + "%.2f".format(methodAmount / 100.0) + " (" + methodRows.size + " receipts)", color = Muted, style = MaterialTheme.typography.bodySmall)
+                        }
+                    }
+                }
+                if (validReceipts.isEmpty()) Text("No valid synced receipts were found for this branch scope.", color = Muted)
+                Button(onClick = { scope.launch { loadSection("Payment Balances") } }, enabled = !loading) { Text("Refresh payment balances") }
             } else if (section == "Reports & Balances") {
                 val expenses = reportRows.filter { it.first == "expense" }
                 val receipts = reportRows.filter { it.first == "receipt" && it.second.optString("status") != "Voided" }
