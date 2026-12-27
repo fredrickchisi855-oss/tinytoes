@@ -351,6 +351,11 @@ private fun NativeWorkspaceShell(user: SignedInUser, notificationRoute: String, 
     var parentAccountMessage by remember { mutableStateOf("") }
     var financeRows by remember { mutableStateOf<List<Pair<String, org.json.JSONObject>>>(emptyList()) }
     var reportRows by remember { mutableStateOf<List<Pair<String, org.json.JSONObject>>>(emptyList()) }
+    var ledgerRows by remember { mutableStateOf<List<Pair<String, org.json.JSONObject>>>(emptyList()) }
+    var ledgerFromDate by remember { mutableStateOf(java.time.LocalDate.now().withDayOfMonth(1).toString()) }
+    var ledgerToDate by remember { mutableStateOf(java.time.LocalDate.now().toString()) }
+    var ledgerMessage by remember { mutableStateOf("") }
+    var pendingCsvContent by remember { mutableStateOf("") }
     var paymentBalanceRows by remember { mutableStateOf<List<Pair<String, org.json.JSONObject>>>(emptyList()) }
     var managementRows by remember { mutableStateOf<List<Pair<String, org.json.JSONObject>>>(emptyList()) }
     var lessonRows by remember { mutableStateOf<List<org.json.JSONObject>>(emptyList()) }
@@ -415,6 +420,18 @@ private fun NativeWorkspaceShell(user: SignedInUser, notificationRoute: String, 
                 .onFailure { receiptPdfMessage = "Could not save receipt PDF: " + (it.message ?: "unknown error") }
         } else if (uri == null) {
             receiptPdfMessage = "Receipt PDF export cancelled."
+        }
+    }
+    
+    val csvLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/csv")) { uri: Uri? ->
+        if (uri != null) {
+            runCatching {
+                val output = context.contentResolver.openOutputStream(uri) ?: error("Could not open the selected file.")
+                output.bufferedWriter().use { it.write(pendingCsvContent) }
+            }.onSuccess { ledgerMessage = "Financial CSV saved successfully." }
+                .onFailure { ledgerMessage = "Could not save financial CSV: " + (it.message ?: "unknown error") }
+        } else {
+            ledgerMessage = "CSV export cancelled."
         }
     }
 
@@ -511,6 +528,19 @@ private fun NativeWorkspaceShell(user: SignedInUser, notificationRoute: String, 
                     syncLastSuccess = context.getSharedPreferences("tinytoes_sync_state", android.content.Context.MODE_PRIVATE)
                         .getString("last_server_time", "").orEmpty()
                     syncMessage = ""
+                }
+                "Financial CSV" -> {
+                    val branch = if (admin) selectedBranch.takeIf { it.isNotBlank() && it != "all" } else user.branchId
+                    val pulled = withContext(Dispatchers.IO) { pullRecordsWithCache(branch) }
+                    val records = pulled.optJSONArray("records")
+                    ledgerRows = (0 until (records?.length() ?: 0)).mapNotNull { index ->
+                        val row = records?.optJSONObject(index) ?: return@mapNotNull null
+                        val type = row.optString("entity_type")
+                        if (type !in setOf("receipt", "expense", "expense_recovery", "fee_credit", "credit_account", "transport") || row.optString("deleted_at").isNotBlank()) return@mapNotNull null
+                        val data = row.optJSONObject("data") ?: return@mapNotNull null
+                        type to org.json.JSONObject(data.toString()).put("_record_id", row.optString("record_id")).put("_branch_id", row.optString("branch_id"))
+                    }.sortedByDescending { it.second.optString("date").ifBlank { it.second.optString("createdAt") } }
+                    ledgerMessage = ""
                 }
                 "Void Rules" -> {
                     val result = withContext(Dispatchers.IO) { api.voidSettings() }
@@ -944,6 +974,7 @@ private fun NativeWorkspaceShell(user: SignedInUser, notificationRoute: String, 
         if (user.role in setOf("owner", "administrator", "teacher", "parent")) add("Parent Messages")
         if (canSeePerformance) add("Branch Performance")
         if (user.role in setOf("owner", "administrator", "accountant")) add("Reports & Balances")
+        if (user.role in setOf("owner", "administrator", "accountant")) add("Financial CSV")
         if (admin) add("Payment Balances")
         if (admin) add("Void Rules")
         if (user.role in setOf("owner", "administrator", "branch_manager", "accountant")) add("Receipt Void Requests")
@@ -1384,6 +1415,44 @@ private fun NativeWorkspaceShell(user: SignedInUser, notificationRoute: String, 
                     syncMessage = "Sync requested. Pending changes will be retained until the server accepts them."
                 }, enabled = !loading) { Text("Sync now") }
                 Button(onClick = { scope.launch { loadSection("Sync") } }, enabled = !loading) { Text("Refresh sync status") }
+            } else if (section == "Financial CSV") {
+                val validRange = runCatching {
+                    java.time.LocalDate.parse(ledgerFromDate) <= java.time.LocalDate.parse(ledgerToDate)
+                }.getOrDefault(false)
+                val filteredLedger = ledgerRows.filter { (_, row) ->
+                    val date = row.optString("date").ifBlank { row.optString("createdAt").take(10) }
+                    date >= ledgerFromDate && date <= ledgerToDate
+                }
+                Text("Financial ledger CSV export", color = DeepPlum, fontWeight = FontWeight.Bold)
+                Text("Exports synced financial records for the selected date range. This is a financial ledger export, not the server's internal audit log.", color = Muted, style = MaterialTheme.typography.bodySmall)
+                OutlinedTextField(value = ledgerFromDate, onValueChange = { ledgerFromDate = it }, label = { Text("From date (YYYY-MM-DD)") }, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(value = ledgerToDate, onValueChange = { ledgerToDate = it }, label = { Text("To date (YYYY-MM-DD)") }, modifier = Modifier.fillMaxWidth())
+                NativeInfoCard("Records in range", if (validRange) filteredLedger.size.toString() else "Invalid date range")
+                if (ledgerMessage.isNotBlank()) Text(ledgerMessage, color = Plum)
+                Button(onClick = {
+                    if (!validRange) {
+                        ledgerMessage = "Enter valid dates and make sure the start date is not after the end date."
+                    } else {
+                        val csvRows = mutableListOf(listOf("Type", "Date", "Branch", "Record ID", "Description", "Amount USD", "Payment Method", "Status", "Recorded By"))
+                        filteredLedger.forEach { (type, row) ->
+                            val date = row.optString("date").ifBlank { row.optString("createdAt").take(10) }
+                            val branchName = branches.firstOrNull { it.id == row.optString("_branch_id") }?.name.orEmpty()
+                            val description = row.optString("description").ifBlank { row.optString("routeName").ifBlank { row.optString("receivedFrom") } }
+                            val cents = when (type) {
+                                "receipt" -> row.optLong("totalCents", row.optLong("amount_minor"))
+                                "expense", "expense_recovery" -> row.optLong("amountCents", row.optLong("amount_minor"))
+                                "fee_credit" -> row.optLong("remainingCents")
+                                "credit_account" -> row.optLong("outstandingCents")
+                                else -> 0L
+                            }
+                            csvRows.add(listOf(type, date, branchName, row.optString("_record_id"), description, "%.2f".format(cents / 100.0), row.optString("paymentMethod"), row.optString("status"), row.optString("recordedBy")))
+                        }
+                        fun csvCell(value: String): String = "\"" + value.replace("\"", "\"\"") + "\""
+                        pendingCsvContent = csvRows.joinToString("\\n") { row -> row.joinToString(",") { csvCell(it) } }
+                        csvLauncher.launch("tinytoes-financial-ledger-" + ledgerFromDate + "-to-" + ledgerToDate + ".csv")
+                    }
+                }, enabled = !loading && validRange) { Text("Download financial CSV") }
+                Button(onClick = { scope.launch { loadSection("Financial CSV") } }, enabled = !loading) { Text("Refresh financial records") }
             } else if (section == "Void Rules") {
                 Text("Receipt void approval rules", color = DeepPlum, fontWeight = FontWeight.Bold)
                 Text("Set the maximum receipt amount that can be automatically voided. Requests above this limit require an authorised administrator or branch manager to review.", color = Muted, style = MaterialTheme.typography.bodySmall)
