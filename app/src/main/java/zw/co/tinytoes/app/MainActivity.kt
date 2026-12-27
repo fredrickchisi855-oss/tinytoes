@@ -261,6 +261,8 @@ private fun NativeWorkspaceShell(user: SignedInUser, notificationRoute: String, 
     var performancePeriod by remember { mutableStateOf("") }
     var weeklyReviews by remember { mutableStateOf<List<org.json.JSONObject>>(emptyList()) }
     var receptionRows by remember { mutableStateOf<List<org.json.JSONObject>>(emptyList()) }
+    var receptionSummaryDate by remember { mutableStateOf(java.time.LocalDate.now().toString()) }
+    var receptionRegisterFilter by remember { mutableStateOf("All") }
     var receptionActivityRows by remember { mutableStateOf<List<org.json.JSONObject>>(emptyList()) }
     var qrToken by remember { mutableStateOf("") }
     var qrExpiry by remember { mutableStateOf("") }
@@ -1980,8 +1982,12 @@ private fun NativeWorkspaceShell(user: SignedInUser, notificationRoute: String, 
                 }
             } else if (section == "Reception & Pickup") {
                 Text("Reception activity summary", color = DeepPlum, fontWeight = FontWeight.Bold)
-                val receptionCount: (String) -> Int = { key -> receptionActivityRows.count { it.optString("kind").contains(key, ignoreCase = true) } }
-                val pendingAdmin = receptionActivityRows.count { it.optString("adminStatus").ifBlank { it.optString("admin_status") }.lowercase() in setOf("pending", "pending_admin", "needs_admin") }
+                OutlinedTextField(value = receptionSummaryDate, onValueChange = { receptionSummaryDate = it }, label = { Text("Summary date (YYYY-MM-DD)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                val dailyReceptionRows = receptionActivityRows.filter { row ->
+                    row.optString("date").ifBlank { row.optString("createdAt").ifBlank { row.optString("created_at") } }.take(10) == receptionSummaryDate
+                }
+                val receptionCount: (String) -> Int = { key -> dailyReceptionRows.count { it.optString("kind").contains(key, ignoreCase = true) } }
+                val pendingAdmin = dailyReceptionRows.count { it.optString("adminStatus").ifBlank { it.optString("admin_status") }.lowercase() in setOf("pending", "pending_admin", "needs_admin") }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) { NativeMetricCard("Visitors", receptionCount("visitor").toString(), Modifier.weight(1f)); NativeMetricCard("Enquiries", receptionCount("enquir").toString(), Modifier.weight(1f)) }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) { NativeMetricCard("Appointments", receptionCount("appointment").toString(), Modifier.weight(1f)); NativeMetricCard("Calls", receptionCount("call").toString(), Modifier.weight(1f)) }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) { NativeMetricCard("Collections", receptionCount("collection").toString(), Modifier.weight(1f)); NativeMetricCard("Pending admin", pendingAdmin.toString(), Modifier.weight(1f)) }
