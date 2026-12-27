@@ -114,6 +114,7 @@ private fun TinyToesNativeRoot(notificationRoute: String, onNotificationRouteCon
             Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(16.dp)) {
                 Image(painterResource(R.drawable.tinytoes_logo), "Tiny Toes school logo", Modifier.fillMaxWidth(0.58f).heightIn(max = 250.dp))
                 Text("Tiny Toes Daycare & Pre-School", color = DeepPlum, fontWeight = FontWeight.Bold)
+                Text("Where Little Minds Grow", color = Muted, style = MaterialTheme.typography.bodySmall, fontStyle = androidx.compose.ui.text.font.FontStyle.Italic)
                 CircularProgressIndicator(color = Plum, modifier = Modifier.size(24.dp), strokeWidth = 2.dp)
             }
         }
@@ -141,7 +142,9 @@ private fun TinyToesNativeRoot(notificationRoute: String, onNotificationRouteCon
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center
             ) {
-                Image(painterResource(R.drawable.tinytoes_logo), "Tiny Toes school logo", Modifier.fillMaxWidth(0.72f).heightIn(max = 220.dp))
+                Image(painterResource(R.drawable.tinytoes_logo), "Tiny Toes official school logo", Modifier.size(104.dp))
+                Text("Tiny Toes Daycare & Pre-School", color = DeepPlum, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
+                Text("Where Little Minds Grow", color = Muted, style = MaterialTheme.typography.bodySmall, fontStyle = androidx.compose.ui.text.font.FontStyle.Italic)
                 Spacer(Modifier.height(22.dp))
                 Text("Welcome Back", style = MaterialTheme.typography.headlineSmall, color = DeepPlum, fontWeight = FontWeight.ExtraBold)
                 Text("Sign in to your Tiny Toes account", color = Muted, style = MaterialTheme.typography.bodyMedium)
@@ -911,9 +914,12 @@ private fun NativeWorkspaceShell(user: SignedInUser, notificationRoute: String, 
     }
 
     Column(Modifier.fillMaxSize().background(Surface)) {
-        Column(Modifier.fillMaxWidth().background(Plum).padding(horizontal = 20.dp, vertical = 16.dp)) {
-            Text("TINY TOES DAYCARE & PRE-SCHOOL", color = Color.White, fontWeight = FontWeight.ExtraBold, style = MaterialTheme.typography.titleMedium)
-            Text("\"Where Little Minds Grow\"", color = Color(0xFFFCE7E7), style = MaterialTheme.typography.bodySmall)
+        Row(Modifier.fillMaxWidth().background(Plum).padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Image(painterResource(R.drawable.tinytoes_logo), "Tiny Toes official school logo", Modifier.size(46.dp))
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text("Tiny Toes Daycare & Pre-School", color = Color.White, fontWeight = FontWeight.ExtraBold, style = MaterialTheme.typography.titleMedium)
+                Text("Where Little Minds Grow", color = Color(0xFFFCE7E7), style = MaterialTheme.typography.bodySmall, fontStyle = androidx.compose.ui.text.font.FontStyle.Italic)
+            }
         }
         Row(Modifier.fillMaxWidth().background(Color.White).horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             menu.forEach { item ->
