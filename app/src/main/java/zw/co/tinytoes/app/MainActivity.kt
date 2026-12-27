@@ -248,6 +248,12 @@ private fun NativeWorkspaceShell(user: SignedInUser, notificationRoute: String, 
     var guardianNameInput by remember { mutableStateOf("") }
     var guardianPhoneInput by remember { mutableStateOf("") }
     var learnerSaveMessage by remember { mutableStateOf("") }
+    var academicLearnerId by remember { mutableStateOf("") }
+    var academicYearInput by remember { mutableStateOf(java.time.LocalDate.now().year.toString()) }
+    var academicTermInput by remember { mutableStateOf("1") }
+    var academicFeeInputs by remember { mutableStateOf(listOf("0", "0", "0", "0", "0")) }
+    var academicMessage by remember { mutableStateOf("") }
+    var academicRecords by remember { mutableStateOf<Map<String, org.json.JSONObject>>(emptyMap()) }
     var performanceBranches by remember { mutableStateOf<List<org.json.JSONObject>>(emptyList()) }
     var performancePeriod by remember { mutableStateOf("") }
     var weeklyReviews by remember { mutableStateOf<List<org.json.JSONObject>>(emptyList()) }
@@ -360,6 +366,19 @@ private fun NativeWorkspaceShell(user: SignedInUser, notificationRoute: String, 
                         type to org.json.JSONObject(data.toString()).put("_record_id", row.optString("record_id"))
                     }
                 }
+                "Academic Terms" -> {
+                    val branch = if (admin) selectedBranch else user.branchId
+                    learners = withContext(Dispatchers.IO) { api.learners() }
+                    val pulled = withContext(Dispatchers.IO) { api.pullRecords(branch) }
+                    val records = pulled.optJSONArray("records")
+                    academicRecords = (0 until (records?.length() ?: 0)).mapNotNull { i ->
+                        val row = records?.optJSONObject(i) ?: return@mapNotNull null
+                        if (row.optString("entity_type") != "learner" || row.optString("deleted_at").isNotBlank()) return@mapNotNull null
+                        val data = row.optJSONObject("data") ?: return@mapNotNull null
+                        row.optString("record_id") to org.json.JSONObject(data.toString())
+                    }.toMap()
+                    if (academicLearnerId.isBlank()) academicLearnerId = learners.firstOrNull { it.status.equals("active", true) && (admin.not() || it.branchId == branch) }?.id.orEmpty()
+                }
                 "Fee Credits & Pay Later" -> {
                     val branch = if (admin) selectedBranch else user.branchId
                     learners = withContext(Dispatchers.IO) { api.learners() }
@@ -438,6 +457,7 @@ private fun NativeWorkspaceShell(user: SignedInUser, notificationRoute: String, 
         if (canSeeLearners) add("Learners")
         if (canSeeStaff) add("Staff Accounts")
         if (admin) add("Parent Portal Accounts")
+        if (admin || user.role == "accountant") add("Academic Terms")
         if (canSeeAttendance) add("Attendance")
         if (canSeePerformance) add("Branch Performance")
         if (user.role in setOf("owner", "administrator", "accountant")) add("Reports & Balances")
@@ -540,6 +560,63 @@ private fun NativeWorkspaceShell(user: SignedInUser, notificationRoute: String, 
                 NativeInfoCard("Fee credit remaining", "$" + "%.2f".format(feeOutstanding / 100.0) + "\n" + feeCredits.size + " fee-credit records")
                 NativeInfoCard("Pay-later outstanding", "$" + "%.2f".format(payLaterOutstanding / 100.0) + "\n" + payLater.size + " accounts")
                 Button(onClick = { scope.launch { loadSection("Reports & Balances") } }, enabled = !loading) { Text("Refresh report") }
+            } else if (section == "Academic Terms") {
+                Text("Active academic period", color = DeepPlum, fontWeight = FontWeight.Bold)
+                OutlinedTextField(value = academicYearInput, onValueChange = { academicYearInput = it.filter(Char::isDigit).take(4) }, label = { Text("Academic year") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.fillMaxWidth())
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    (1..3).forEach { term ->
+                        FilterChip(selected = academicTermInput == term.toString(), onClick = { academicTermInput = term.toString() }, label = { Text("Term $term") })
+                    }
+                }
+                Divider(color = Border)
+                Text("Set learner term fee schedule", color = DeepPlum, fontWeight = FontWeight.Bold)
+                var learnerMenuExpanded by remember { mutableStateOf(false) }
+                Box {
+                    OutlinedButton(onClick = { learnerMenuExpanded = true }, modifier = Modifier.fillMaxWidth()) {
+                        Text(learners.firstOrNull { it.id == academicLearnerId }?.fullName ?: "Choose active learner")
+                    }
+                    DropdownMenu(expanded = learnerMenuExpanded, onDismissRequest = { learnerMenuExpanded = false }) {
+                        learners.filter { it.status.equals("active", true) && (admin.not() || it.branchId == selectedBranch) }.forEach { learner ->
+                            DropdownMenuItem(text = { Text(learner.fullName) }, onClick = { academicLearnerId = learner.id; learnerMenuExpanded = false })
+                        }
+                    }
+                }
+                val feeLabels = listOf("School fees", "Uniforms", "Registration", "Meals", "Sports fee")
+                feeLabels.forEachIndexed { index, label ->
+                    OutlinedTextField(value = academicFeeInputs[index], onValueChange = { value -> academicFeeInputs = academicFeeInputs.toMutableList().also { it[index] = value.filter { c -> c.isDigit() || c == '.' }.take(10) } }, label = { Text("$label (USD)") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), modifier = Modifier.fillMaxWidth())
+                }
+                Button(onClick = {
+                    scope.launch {
+                        loading = true
+                        error = ""
+                        academicMessage = ""
+                        try {
+                            val year = academicYearInput.toInt()
+                            val term = academicTermInput.toInt()
+                            require(year in 2026..2100 && term in 1..3) { "Choose a valid academic year and term." }
+                            val learner = learners.firstOrNull { it.id == academicLearnerId && it.status.equals("active", true) } ?: error("Choose an active learner.")
+                            val branchId = learner.branchId ?: selectedBranch
+                            require(branchId.isNotBlank()) { "Learner branch is missing." }
+                            val cents = academicFeeInputs.map { raw -> java.math.BigDecimal(raw.ifBlank { "0" }).multiply(java.math.BigDecimal(100)).setScale(0, java.math.RoundingMode.HALF_UP).longValueExact().also { require(it >= 0) } }
+                            val categories = org.json.JSONObject().put("schoolFees", cents[0]).put("uniforms", cents[1]).put("registrations", cents[2]).put("meals", cents[3]).put("sportsFee", cents[4])
+                            val total = cents.sum()
+                            val data = org.json.JSONObject(academicRecords[learner.id]?.toString() ?: "{}")
+                                .put("id", learner.id).put("full_name", learner.fullName).put("branch_id", branchId)
+                            val schedules = data.optJSONObject("termFeesByPeriod") ?: org.json.JSONObject()
+                            val key = "$year-T$term"
+                            val previous = schedules.optJSONObject(key) ?: org.json.JSONObject()
+                            previous.put("termFeeCents", total).put("categoryFeesCents", categories)
+                            schedules.put(key, previous)
+                            data.put("termFeesByPeriod", schedules)
+                            withContext(Dispatchers.IO) { TinyToesOfflineRepository(context).enqueue("learner", learner.id, branchId, data = data) }
+                            academicRecords = academicRecords + (learner.id to data)
+                            academicMessage = "Fee schedule saved locally and queued for secure sync. Total: $" + "%.2f".format(total / 100.0)
+                        } catch (e: Exception) { error = e.message ?: "Could not save the term schedule." }
+                        loading = false
+                    }
+                }, enabled = !loading && academicLearnerId.isNotBlank()) { Text("Save term fee schedule") }
+                if (academicMessage.isNotBlank()) Text(academicMessage, color = Color(0xFF047857))
+                Text("Schedules are saved against the selected learner and year/term. Existing receipts and payments are not changed.", color = Muted, style = MaterialTheme.typography.bodySmall)
             } else if (section == "Expense Management") {
                 Text("Record an expense", color = DeepPlum, fontWeight = FontWeight.Bold)
                 OutlinedTextField(value = expenseDate, onValueChange = { expenseDate = it }, label = { Text("Date (YYYY-MM-DD)") }, modifier = Modifier.fillMaxWidth())
