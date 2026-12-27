@@ -2408,7 +2408,7 @@ private fun NativeWorkspaceShell(user: SignedInUser, notificationRoute: String, 
                                     } catch (e: Exception) { error = e.message ?: "Could not issue pickup QR." }
                                     loading = false
                                 }
-                            }, enabled = !loading && recordId.isNotBlank()) { Text("Generate 24-hour QR") }
+                            }, enabled = !loading && recordId.isNotBlank()) { Text("Generate QR") }
                             OutlinedButton(onClick = {
                                 scope.launch {
                                     loading = true
