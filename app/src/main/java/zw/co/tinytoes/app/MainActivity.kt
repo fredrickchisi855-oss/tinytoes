@@ -550,7 +550,8 @@ private fun NativeWorkspaceShell(user: SignedInUser, notificationRoute: String, 
                             if (data.optString("learnerId") != childId) return@mapNotNull null
                             NativeAttendanceRecord(
                                 learnerId = childId,
-                                learnerName = learners.firstOrNull()?.fullName.orEmpty(),
+                                fullName = learners.firstOrNull()?.fullName.orEmpty(),
+                                className = learners.firstOrNull()?.className.orEmpty(),
                                 date = data.optString("date"),
                                 status = data.optString("status"),
                                 notes = data.optString("notes")
