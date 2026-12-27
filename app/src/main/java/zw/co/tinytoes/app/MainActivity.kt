@@ -2294,6 +2294,73 @@ private fun NativeMetricCard(label: String, value: String, modifier: Modifier = 
 }
 
 
+private fun writeReceiptPdf(
+    context: android.content.Context,
+    uri: Uri,
+    receipt: org.json.JSONObject,
+    learnerName: String,
+    branchName: String
+) {
+    val document = PdfDocument()
+    try {
+        val pageWidth = 595
+        val pageHeight = 842
+        val page = document.startPage(PdfDocument.PageInfo.Builder(pageWidth, pageHeight, 1).create())
+        val canvas = page.canvas
+        val titlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = android.graphics.Color.rgb(100, 24, 32)
+            textSize = 22f
+            typeface = android.graphics.Typeface.create("sans-serif", android.graphics.Typeface.BOLD)
+        }
+        val labelPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = android.graphics.Color.DKGRAY
+            textSize = 11f
+            typeface = android.graphics.Typeface.create("sans-serif", android.graphics.Typeface.BOLD)
+        }
+        val valuePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = android.graphics.Color.BLACK
+            textSize = 12f
+        }
+        var y = 72f
+        canvas.drawText("TINY TOES DAYCARE & PRE-SCHOOL", 48f, y, titlePaint)
+        y += 28f
+        if (branchName.isNotBlank()) {
+            canvas.drawText(branchName, 48f, y, valuePaint)
+            y += 22f
+        }
+        canvas.drawLine(48f, y, 547f, y, valuePaint)
+        y += 34f
+        canvas.drawText("PAYMENT RECEIPT", 48f, y, titlePaint)
+        y += 38f
+        fun line(label: String, value: String) {
+            canvas.drawText(label, 48f, y, labelPaint)
+            canvas.drawText(value.take(64), 190f, y, valuePaint)
+            y += 27f
+        }
+        line("Receipt number", receipt.optString("receiptNo").ifBlank { receipt.optString("receiptNumber") })
+        line("Date", receipt.optString("date"))
+        line("Learner", learnerName.ifBlank { receipt.optString("learnerId") })
+        line("Received from", receipt.optString("receivedFrom"))
+        line("Payment purpose", receipt.optString("forText").ifBlank { receipt.optString("description") })
+        line("Payment method", receipt.optString("paymentMethod"))
+        line("Recorded by", receipt.optString("recordedBy"))
+        line("Status", receipt.optString("status").ifBlank { "Paid" })
+        y += 16f
+        canvas.drawLine(48f, y, 547f, y, valuePaint)
+        y += 38f
+        val amount = receipt.optLong("totalCents", receipt.optLong("amount_minor")) / 100.0
+        canvas.drawText("TOTAL RECEIVED: $" + "%.2f".format(java.util.Locale.US, amount), 48f, y, titlePaint)
+        y += 54f
+        canvas.drawText("Thank you for your payment.", 48f, y, valuePaint)
+        canvas.drawText("Keep this receipt for your records.", 48f, y + 22f, valuePaint)
+        document.finishPage(page)
+        context.contentResolver.openOutputStream(uri)?.use { output -> document.writeTo(output) }
+            ?: error("Could not open the selected destination.")
+    } finally {
+        document.close()
+    }
+}
+
 private fun writeExpenseReportPdf(
     context: android.content.Context,
     uri: Uri,
