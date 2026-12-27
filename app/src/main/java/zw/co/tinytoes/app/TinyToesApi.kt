@@ -169,6 +169,11 @@ class TinyToesApi(context: Context) {
         return post("/api/pickup-qr/verify", JSONObject().put("token", token.trim()).put("pin", pin))
     }
 
+    fun confirmPickupRelease(token: String): JSONObject {
+        require(token.length in 30..100) { "Scan a valid pickup QR before confirming release." }
+        return post("/api/pickup-qr/confirm-release", JSONObject().put("token", token.trim()))
+    }
+
     fun revokePickupQr(pickupRecordId: String): JSONObject =
         post("/api/pickup-qr/revoke", JSONObject().put("pickup_record_id", pickupRecordId))
 
