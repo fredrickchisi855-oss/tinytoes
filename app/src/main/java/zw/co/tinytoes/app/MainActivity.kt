@@ -17,6 +17,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
@@ -142,7 +143,7 @@ private fun TinyToesNativeRoot(notificationRoute: String, onNotificationRouteCon
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center
             ) {
-                Image(painterResource(R.drawable.tinytoes_logo), "Tiny Toes official school logo", Modifier.size(104.dp))
+                Image(painterResource(R.drawable.tinytoes_logo), "Tiny Toes official school logo", Modifier.size(104.dp).clip(androidx.compose.foundation.shape.CircleShape))
                 Text("Tiny Toes Daycare & Pre-School", color = DeepPlum, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
                 Text("Where Little Minds Grow", color = Muted, style = MaterialTheme.typography.bodySmall, fontStyle = androidx.compose.ui.text.font.FontStyle.Italic)
                 Spacer(Modifier.height(22.dp))
@@ -915,7 +916,7 @@ private fun NativeWorkspaceShell(user: SignedInUser, notificationRoute: String, 
 
     Column(Modifier.fillMaxSize().background(Surface)) {
         Row(Modifier.fillMaxWidth().background(Plum).padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Image(painterResource(R.drawable.tinytoes_logo), "Tiny Toes official school logo", Modifier.size(46.dp))
+            Image(painterResource(R.drawable.tinytoes_logo), "Tiny Toes official school logo", Modifier.size(46.dp).clip(androidx.compose.foundation.shape.CircleShape))
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text("Tiny Toes Daycare & Pre-School", color = Color.White, fontWeight = FontWeight.ExtraBold, style = MaterialTheme.typography.titleMedium)
                 Text("Where Little Minds Grow", color = Color(0xFFFCE7E7), style = MaterialTheme.typography.bodySmall, fontStyle = androidx.compose.ui.text.font.FontStyle.Italic)
