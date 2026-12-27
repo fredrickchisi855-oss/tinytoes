@@ -1806,6 +1806,8 @@ private fun NativeWorkspaceShell(user: SignedInUser, notificationRoute: String, 
                                 row.optString("date").takeIf { it.isNotBlank() }?.let { "Service date: $it" },
                                 row.optString("vehicle").takeIf { it.isNotBlank() }?.let { "Vehicle: $it" },
                                 row.optString("driver").takeIf { it.isNotBlank() }?.let { "Driver: $it" },
+                                row.optString("pickupTime").takeIf { it.isNotBlank() }?.let { "Pickup: $it" },
+                                row.optString("dropoffTime").takeIf { it.isNotBlank() }?.let { "Drop-off: $it" },
                                 row.optString("details").takeIf { it.isNotBlank() }
                             ).joinToString("\n")
                         )
