@@ -1,10 +1,10 @@
 image: gradle:8.9-jdk17
 
 stages:
-  - build
+  - validate
 
-android_native_debug_apk:
-  stage: build
+android_native_compile_validation:
+  stage: validate
   rules:
     - if: '$CI_COMMIT_BRANCH == "native-android-rebuild"'
   before_script:
@@ -22,9 +22,4 @@ android_native_debug_apk:
   script:
     - export ANDROID_HOME="$CI_PROJECT_DIR/android-sdk"
     - export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools:$PATH"
-    - gradle --no-daemon assembleDebug
-  artifacts:
-    name: "tinytoes-native-android-$CI_COMMIT_SHORT_SHA"
-    paths:
-      - app/build/outputs/apk/debug/app-debug.apk
-    expire_in: 30 days
+    - gradle --no-daemon :app:compileDebugKotlin :app:testDebugUnitTest
