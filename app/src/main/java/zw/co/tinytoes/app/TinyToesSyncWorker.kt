@@ -16,10 +16,18 @@ class TinyToesSyncWorker(context: Context, params: WorkerParameters) : Coroutine
         return try {
             val db = TinyToesDatabase.get(applicationContext)
             val api = TinyToesApi(applicationContext)
+            val currentUser = api.me() ?: throw java.io.IOException("The signed-in school session is no longer valid.")
+            val syncPrefs = applicationContext.getSharedPreferences("tinytoes_sync_state", Context.MODE_PRIVATE)
+            val previousCacheOwner = syncPrefs.getString("cache_owner_user_id", null)
+            db.outboxDao().assignLegacyUser(previousCacheOwner ?: currentUser.id)
+            if (previousCacheOwner != currentUser.id) {
+                db.serverRecordDao().clearAll()
+            }
+            syncPrefs.edit().putString("cache_owner_user_id", currentUser.id).apply()
 
-            // Push first so a new local learner can exist before dependent records sync.
+            // Push only this account's queued work, preserving other accounts' offline changes.
             while (true) {
-                val batch = db.outboxDao().pending(200)
+                val batch = db.outboxDao().pendingForUser(currentUser.id, 200)
                 if (batch.isEmpty()) break
                 val payload = JSONArray()
                 batch.forEach { op ->
@@ -46,7 +54,6 @@ class TinyToesSyncWorker(context: Context, params: WorkerParameters) : Coroutine
             // Pull incrementally from the last fully completed server snapshot.
             // Cursor pages are followed within the same run; the checkpoint is only
             // advanced after every page has been saved successfully.
-            val syncPrefs = applicationContext.getSharedPreferences("tinytoes_sync_state", Context.MODE_PRIVATE)
             val lastServerTime = syncPrefs.getString("last_server_time", null)
             var cursor: JSONObject? = null
             var pages = 0
