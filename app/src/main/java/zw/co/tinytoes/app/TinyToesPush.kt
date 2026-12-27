@@ -82,7 +82,12 @@ object TinyToesPush {
         createChannel(context)
         val title = message.data["title"]?.takeIf { it.isNotBlank() } ?: "Tiny Toes"
         val body = message.data["body"]?.takeIf { it.isNotBlank() } ?: "You have a new school update."
-        val route = if (title.contains("weekly branch performance", ignoreCase = true)) "weekly_branch_performance" else message.data["route"].orEmpty()
+        val route = when {
+            title.contains("weekly branch performance", ignoreCase = true) -> "weekly_branch_performance"
+            title.contains("attendance update", ignoreCase = true) -> "parent_attendance"
+            title.contains("learner care update", ignoreCase = true) -> "parent_child"
+            else -> message.data["route"].orEmpty()
+        }
         val eventId = message.data["eventId"].orEmpty()
         val alertPrefs = context.getSharedPreferences("tinytoes_activity_alerts", Context.MODE_PRIVATE)
         val savedAlerts = runCatching { JSONArray(alertPrefs.getString("items", "[]")) }.getOrDefault(JSONArray())
