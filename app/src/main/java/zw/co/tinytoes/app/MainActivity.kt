@@ -247,6 +247,9 @@ private fun NativeWorkspaceShell(user: SignedInUser, notificationRoute: String, 
     }
     var loading by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf("") }
+    var syncPendingCount by remember { mutableStateOf(0) }
+    var syncLastSuccess by remember { mutableStateOf("") }
+    var syncMessage by remember { mutableStateOf("") }
     var attendanceDate by remember { mutableStateOf(java.time.LocalDate.now().toString()) }
     var attendanceSummary by remember { mutableStateOf("") }
     var attendanceRows by remember { mutableStateOf<List<NativeAttendanceRecord>>(emptyList()) }
@@ -479,6 +482,13 @@ private fun NativeWorkspaceShell(user: SignedInUser, notificationRoute: String, 
         error = ""
         try {
             when (target) {
+                "Sync" -> {
+                    val repository = TinyToesOfflineRepository(context)
+                    syncPendingCount = withContext(Dispatchers.IO) { repository.pendingCount() }
+                    syncLastSuccess = context.getSharedPreferences("tinytoes_sync_state", android.content.Context.MODE_PRIVATE)
+                        .getString("last_server_time", "").orEmpty()
+                    syncMessage = ""
+                }
                 "Activity Alerts" -> {
                     val prefs = context.getSharedPreferences("tinytoes_activity_alerts", android.content.Context.MODE_PRIVATE)
                     val saved = runCatching { org.json.JSONArray(prefs.getString("items", "[]")) }.getOrDefault(org.json.JSONArray())
@@ -838,6 +848,7 @@ private fun NativeWorkspaceShell(user: SignedInUser, notificationRoute: String, 
 
     val menu = buildList {
         add("Home")
+        add("Sync")
         if (admin) add("Activity Alerts")
         if (user.role == "parent") add("My Child")
         if (user.role == "parent") add("My Transport")
@@ -1241,6 +1252,17 @@ private fun NativeWorkspaceShell(user: SignedInUser, notificationRoute: String, 
                     )
                 }
                 if (transportRows.isEmpty()) Text("No synced transport entries are available yet.", color = Muted)
+            } else if (section == "Sync") {
+                Text("Offline data and synchronisation", color = DeepPlum, fontWeight = FontWeight.Bold)
+                Text("Your changes are saved on this device first. When a connection is available, Tiny Toes sends pending changes to the existing school server and refreshes the local cache.", color = Muted, style = MaterialTheme.typography.bodySmall)
+                NativeMetricCard("Pending operations", syncPendingCount.toString(), Modifier.fillMaxWidth())
+                NativeInfoCard("Last successful server sync", syncLastSuccess.ifBlank { "No completed sync recorded on this device yet." })
+                if (syncMessage.isNotBlank()) Text(syncMessage, color = Plum)
+                Button(onClick = {
+                    TinyToesSync.syncNow(context)
+                    syncMessage = "Sync requested. Pending changes will be retained until the server accepts them."
+                }, enabled = !loading) { Text("Sync now") }
+                Button(onClick = { scope.launch { loadSection("Sync") } }, enabled = !loading) { Text("Refresh sync status") }
             } else if (section == "Activity Alerts") {
                 Text("Admin activity alerts", color = DeepPlum, fontWeight = FontWeight.Bold)
                 Text("Recent Firebase alerts received on this device about staff and user activity. The school server remains the source of truth for records.", color = Muted, style = MaterialTheme.typography.bodySmall)
