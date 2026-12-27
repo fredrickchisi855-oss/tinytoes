@@ -107,7 +107,7 @@
         ...(controller ? { signal: controller.signal } : {})
       });
       const data = await response.json().catch(() => ({}));
-      if (!response.ok) { const error = new Error(data.error || data.message || `Request failed (${response.status})`); error.status = response.status; throw error; }
+      if (!response.ok) { const base = data.error || data.message || `Request failed (${response.status})`; const detail = data.detail ? ` — ${String(data.detail).slice(0,180)}` : ''; const error = new Error(`${base}${detail}`); error.status = response.status; error.serverDetail = data.detail || ''; throw error; }
       return data;
     } catch (error) {
       if (error && error.name === 'AbortError') throw new Error('The Tiny Toes server did not respond in time. Check your connection and try again. Your saved school records remain on this device.');
