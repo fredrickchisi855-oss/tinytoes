@@ -125,7 +125,9 @@ private fun TinyToesNativeRoot(notificationRoute: String, onNotificationRouteCon
     if (restoreError.isNotBlank()) {
         Box(Modifier.fillMaxSize().background(Color.White).padding(28.dp), contentAlignment = Alignment.Center) {
             Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                Image(painterResource(R.drawable.tinytoes_logo), "Tiny Toes school logo", Modifier.fillMaxWidth(0.62f).heightIn(max = 200.dp))
+                Image(painterResource(R.drawable.tinytoes_logo), "Tiny Toes official school logo", Modifier.size(96.dp).clip(androidx.compose.foundation.shape.CircleShape))
+                Text("Tiny Toes Daycare & Pre-School", color = DeepPlum, fontWeight = FontWeight.Bold)
+                Text("Where Little Minds Grow", color = Muted, style = MaterialTheme.typography.bodySmall, fontStyle = androidx.compose.ui.text.font.FontStyle.Italic)
                 Text("Connection problem", color = DeepPlum, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                 Text(restoreError, color = Muted, style = MaterialTheme.typography.bodyMedium)
                 Button(onClick = { scope.launch { restoreSession() } }) { Text("Retry") }
