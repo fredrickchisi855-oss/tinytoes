@@ -285,6 +285,11 @@ class TinyToesApi(context: Context) {
         return post("/api/push/register", JSONObject().put("token", token).put("platform", "android"))
     }
 
+    fun unregisterAndroidPushToken(token: String): JSONObject {
+        require(token.length in 20..4096) { "A valid Firebase push token is required." }
+        return post("/api/push/unregister", JSONObject().put("token", token))
+    }
+
     fun logout() {
         try { post("/api/logout", JSONObject()) } finally { cookieJar.clear() }
     }
