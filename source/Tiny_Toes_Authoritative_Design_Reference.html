@@ -305,7 +305,9 @@
       box-shadow: var(--shadow-sm);
     }
 
-    /* The sticky header remains in normal document flow; do not add a second header spacer. */
+    /* Keep the compact sticky header out of the way of content navigation. */
+    html { scroll-padding-top: 60px; }
+    .btn, button { scroll-margin-top: 60px; }
     #roleMainContainer {
       padding-top: 0;
     }
@@ -313,7 +315,9 @@
     .top-header-inner {
       max-width: 680px;
       margin: 0 auto;
-      padding: 10px 14px;
+      height: 52px;
+      min-height: 52px;
+      padding: 6px 14px;
       display: flex;
       align-items: center;
       justify-content: space-between;
@@ -1263,7 +1267,7 @@
 
     @media (min-width: 900px) {
       .container { padding-top: 22px; padding-bottom: 22px; }
-      .top-header-inner { padding-top: 12px; padding-bottom: 12px; }
+      .top-header-inner { height: 52px; min-height: 52px; padding-top: 6px; padding-bottom: 6px; }
     }
 
     @media (max-width: 768px) {
@@ -1336,7 +1340,7 @@
 </head>
 <body>
   <div id="tinyToesSplash" role="status" aria-label="Loading Tiny Toes Daycare and Pre-School">
-    <img src="data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20512%20512%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22g%22%20x2%3D%220%22%20y2%3D%221%22%3E%3Cstop%20stop-color%3D%22%23a65a5d%22%2F%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%238f0000%22%2F%3E%3C%2FlinearGradient%3E%3CclipPath%20id%3D%22c%22%3E%3Ccircle%20cx%3D%22256%22%20cy%3D%22250%22%20r%3D%22238%22%2F%3E%3C%2FclipPath%3E%3C%2Fdefs%3E%3Ccircle%20cx%3D%22256%22%20cy%3D%22250%22%20r%3D%22238%22%20fill%3D%22url(%23g)%22%2F%3E%3Cg%20clip-path%3D%22url(%23c)%22%3E%3Cpath%20d%3D%22M0%20226%20Q256%20330%20512%20226%20V512%20H0Z%22%20fill%3D%22%239c0000%22%2F%3E%3Cpath%20d%3D%22M256%2082%2090%20326h69l97-144%2097%20144h69Z%22%20fill%3D%22%23fff%22%2F%3E%3Cpath%20d%3D%22M163%20326%20Q256%20236%20349%20326%20H302%20Q256%20278%20210%20326Z%22%20fill%3D%22%23a65a5d%22%2F%3E%3Cpath%20d%3D%22M256%20302%20126%20470h260Z%22%20fill%3D%22%23fff%22%2F%3E%3C%2Fg%3E%3Cpath%20d%3D%22M168%20475%20Q256%20410%20344%20475%20Q256%20515%20168%20475Z%22%20fill%3D%22%23999%22%2F%3E%3C%2Fsvg%3E" alt="Tiny Toes school logo" fetchpriority="high" />
+    <img src="./tinytoes-official-logo.jpg" alt="Tiny Toes official logo" fetchpriority="high" />
     <div class="splash-name">Tiny Toes Daycare &amp; Pre-School</div>
   </div>
   <script>
@@ -1351,7 +1355,7 @@
 
   <!-- Reusable SVG Crest Template -->
   <template id="schoolEmblemTpl">
-    <img src="./tinytoes-official-logo.jpg" alt="Tiny Toes official logo" width="42" height="42" style="display:block;flex:0 0 42px;width:42px;height:42px;object-fit:contain;border-radius:50%;" />
+    <img src="./tinytoes-official-logo.jpg" alt="Tiny Toes official logo" width="36" height="36" style="display:block;flex:0 0 36px;width:36px;height:36px;object-fit:contain;border-radius:50%;" />
   </template>
 
   <!-- =======================================================================
@@ -1419,7 +1423,7 @@
       <div class="top-header-inner" style="justify-content:space-between;gap:10px;">
         <div class="flex-center min-w-0" style="gap:10px;flex:1;">
           <button type="button" id="roleMenuTrigger" class="menu-trigger" onclick="toggleRoleMenu()" aria-label="Open navigation menu" aria-expanded="false" title="Menu">☰</button>
-          <div data-emblem-slot style="flex:0 0 52px;"></div>
+          <div data-emblem-slot style="flex:0 0 38px;width:38px;height:38px;display:flex;align-items:center;justify-content:center;"></div>
           <div class="min-w-0" style="flex:1;">
             <h1 id="hdrSchoolName" class="school-title truncate">Tiny Toes Daycare &amp; Pre-School</h1>
             <p id="hdrSchoolTagline" class="school-sub truncate">"Where Little Minds Grow"</p>
