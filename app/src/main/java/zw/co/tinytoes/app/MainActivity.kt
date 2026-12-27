@@ -321,6 +321,9 @@ private fun NativeWorkspaceShell(user: SignedInUser, notificationRoute: String, 
     var cashierReceiptAmount by remember { mutableStateOf("") }
     var cashierReceiptPurpose by remember { mutableStateOf("School Fees") }
     var cashierReceiptMethod by remember { mutableStateOf("Cash") }
+    var cashierReceiptAssignTerm by remember { mutableStateOf(false) }
+    var cashierReceiptAcademicYear by remember { mutableStateOf(java.time.LocalDate.now().year.toString()) }
+    var cashierReceiptAcademicTerm by remember { mutableStateOf("1") }
     var cashierReceiptMessage by remember { mutableStateOf("") }
     var cashierReceiptRows by remember { mutableStateOf<List<org.json.JSONObject>>(emptyList()) }
     var cashierVoidReason by remember { mutableStateOf("") }
@@ -1318,6 +1321,18 @@ private fun NativeWorkspaceShell(user: SignedInUser, notificationRoute: String, 
                     OutlinedTextField(value = cashierReceiptDate, onValueChange = { cashierReceiptDate = it }, label = { Text("Payment date (YYYY-MM-DD)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                     OutlinedTextField(value = cashierReceiptAmount, onValueChange = { cashierReceiptAmount = it.filter { ch -> ch.isDigit() || ch == '.' }.take(12) }, label = { Text("Amount received (USD)") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), modifier = Modifier.fillMaxWidth())
                     OutlinedTextField(value = cashierReceiptPurpose, onValueChange = { cashierReceiptPurpose = it.take(120) }, label = { Text("Payment purpose") }, modifier = Modifier.fillMaxWidth())
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Checkbox(checked = cashierReceiptAssignTerm, onCheckedChange = { cashierReceiptAssignTerm = it })
+                        Text("Assign payment to an academic term", color = Ink)
+                    }
+                    if (cashierReceiptAssignTerm) {
+                        OutlinedTextField(value = cashierReceiptAcademicYear, onValueChange = { cashierReceiptAcademicYear = it.filter(Char::isDigit).take(4) }, label = { Text("Academic year") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.fillMaxWidth())
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            (1..3).forEach { term ->
+                                FilterChip(selected = cashierReceiptAcademicTerm == term.toString(), onClick = { cashierReceiptAcademicTerm = term.toString() }, label = { Text("Term $term") })
+                            }
+                        }
+                    }
                     Text("Payment method", color = DeepPlum, fontWeight = FontWeight.SemiBold)
                     listOf("Cash", "EcoCash", "Bank/Swipe", "POS/Card", "Other").forEach { method ->
                         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -1352,6 +1367,12 @@ private fun NativeWorkspaceShell(user: SignedInUser, notificationRoute: String, 
                                     .put("description", cashierReceiptPurpose.trim())
                                     .put("status", "Paid")
                                     .put("recordedBy", user.name)
+                                if (cashierReceiptAssignTerm) {
+                                    val academicYear = cashierReceiptAcademicYear.toIntOrNull() ?: error("Enter a valid academic year.")
+                                    val academicTerm = cashierReceiptAcademicTerm.toIntOrNull() ?: error("Choose an academic term.")
+                                    require(academicYear in 2026..2100 && academicTerm in 1..3) { "Choose a valid academic year and term." }
+                                    data.put("academicYear", academicYear).put("academicTerm", academicTerm)
+                                }
                                 withContext(Dispatchers.IO) {
                                     TinyToesOfflineRepository(context).enqueue("receipt", id, branchId, data = data)
                                 }
