@@ -1,5 +1,5 @@
 'use strict';
-const CACHE_NAME = 'tinytoes-shell-v8';
+const CACHE_NAME = 'tinytoes-shell-v9';
 const SHELL_URLS = ['/', '/index.html', '/tinytoes-api.js', '/manifest.webmanifest', '/tinytoes-icon.svg', '/tinytoes-official-logo.jpg'];
 
 self.addEventListener('install', event => {
@@ -72,7 +72,7 @@ self.addEventListener('push', event => {
     const body = notification.body || data.body || 'You have a new school update.';
     await self.registration.showNotification(title, {
       body,
-      icon: './tinytoes-icon.svg',
+      icon: './tinytoes-official-logo.jpg',
       badge: './tinytoes-icon.svg',
       tag: data.eventId || data.tag || 'tinytoes-update',
       data: { url: data.url || './', route: data.route || '' },
