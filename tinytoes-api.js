@@ -110,7 +110,10 @@
       if (!response.ok) { const error = new Error(data.error || data.message || `Request failed (${response.status})`); error.status = response.status; throw error; }
       return data;
     } catch (error) {
-      if (error && error.name === 'AbortError') throw new Error('The Tiny Toes server did not respond in time. Check your connection and try again. Your saved school records remain on this device.');
+      if (error && error.name === 'AbortError') throw new Error('The Tiny Toes server request timed out at ' + path + '. Check the connection and try again. Saved school records and pending work remain on this device.');
+      if (error instanceof TypeError || (error && /failed to fetch|networkerror|load failed/i.test(error.message || ''))) {
+        throw new Error('Could not reach the Tiny Toes server for ' + path + '. Check the internet connection or server availability. Saved school records and pending work remain on this device.');
+      }
       throw error;
     } finally {
       if (timeoutId) clearTimeout(timeoutId);
