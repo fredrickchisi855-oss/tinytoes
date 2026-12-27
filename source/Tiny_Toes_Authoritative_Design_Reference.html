@@ -1314,7 +1314,7 @@
 
   
     /* TinyToes fixed header: reserve the Android status-bar area and mask all scrolling content. */
-    :root { --tt-safe-top: max(env(safe-area-inset-top, 0px), 24px); --tt-header-height: 56px; }
+    :root { --tt-safe-top: env(safe-area-inset-top, 0px); --tt-header-height: 56px; }
     html, body { background:var(--surface)!important; overscroll-behavior-y:none; }
     body::before { content:''; position:fixed; top:0; left:0; right:0; height:var(--tt-safe-top); z-index:4999; background:#7d2028; pointer-events:none; }
     .top-header { position:fixed!important; top:var(--tt-safe-top)!important; left:0!important; right:0!important; width:100%!important; height:var(--tt-header-height)!important; min-height:var(--tt-header-height)!important; z-index:5000!important; isolation:isolate!important; opacity:1!important; background:#7d2028!important; background-image:linear-gradient(135deg,#8f252c 0%,#641820 100%)!important; background-clip:padding-box!important; box-shadow:0 3px 12px rgba(20,10,12,.22)!important; padding:0!important; transform:translateZ(0); contain:paint; }
