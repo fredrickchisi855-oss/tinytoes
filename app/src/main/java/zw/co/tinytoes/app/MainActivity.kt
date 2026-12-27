@@ -8,6 +8,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -865,7 +866,7 @@ private fun NativeWorkspaceShell(user: SignedInUser, notificationRoute: String, 
             Text("TINY TOES DAYCARE & PRE-SCHOOL", color = Color.White, fontWeight = FontWeight.ExtraBold, style = MaterialTheme.typography.titleMedium)
             Text("\"Where Little Minds Grow\"", color = Color(0xFFFCE7E7), style = MaterialTheme.typography.bodySmall)
         }
-        Row(Modifier.fillMaxWidth().background(Color.White).padding(horizontal = 12.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        Row(Modifier.fillMaxWidth().background(Color.White).horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             menu.forEach { item ->
                 TextButton(onClick = { scope.launch { loadSection(item) } }) {
                     Text(item, color = if (section == item) Plum else Muted, fontWeight = if (section == item) FontWeight.Bold else FontWeight.Normal)
