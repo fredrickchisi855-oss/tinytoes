@@ -1861,7 +1861,7 @@ private fun NativeWorkspaceShell(user: SignedInUser, notificationRoute: String, 
                 if (careLogRows.isEmpty()) Text("No care logs have been recorded for this branch.", color = Muted)
                 Button(onClick = { scope.launch { loadSection("Care & Meals") } }, enabled = !loading) { Text("Refresh care logs") }
             } else if (section == "Parent Messages") {
-                val availableLearners = if (user.role == "parent") learners.take(1) else learners.filter { user.role in setOf("owner", "administrator") || it.branchId == user.branchId }
+                val availableLearners = if (user.role == "parent") learners.take(1) else learners.filter { if (admin) selectedBranch.isBlank() || selectedBranch == "all" || it.branchId == selectedBranch else it.branchId == user.branchId }
                 val isParent = user.role == "parent"
                 Text(if (isParent) "Message the School" else "Parent–Teacher Messaging", color = DeepPlum, fontWeight = FontWeight.Bold)
                 Text("Private conversations are linked to a learner and visible only to that learner's parent account and authorised school staff.", color = Muted, style = MaterialTheme.typography.bodySmall)
