@@ -70,6 +70,8 @@ private class SecureSessionCookieJar(context: Context) : CookieJar {
 internal class ApiException(val statusCode: Int, message: String) : IOException(message)
 
 class TinyToesApi(context: Context) {
+    private val appContext = context.applicationContext
+
     companion object {
         private const val BASE_URL = "https://tinytoes-management-api-preview.tinytoes-preschool.workers.dev"
     }
@@ -132,7 +134,7 @@ class TinyToesApi(context: Context) {
                     email = item.optString("email")
                 )
             }
-        val preferences = context.applicationContext.getSharedPreferences("tinytoes_reference_cache", Context.MODE_PRIVATE)
+        val preferences = appContext.getSharedPreferences("tinytoes_reference_cache", Context.MODE_PRIVATE)
         return try {
             val response = get("/api/branches")
             val items = response.optJSONArray("branches") ?: org.json.JSONArray()
