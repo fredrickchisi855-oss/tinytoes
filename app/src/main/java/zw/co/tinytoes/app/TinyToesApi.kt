@@ -237,6 +237,16 @@ class TinyToesApi(context: Context) {
     fun revokePickupQr(pickupRecordId: String): JSONObject =
         post("/api/pickup-qr/revoke", JSONObject().put("pickup_record_id", pickupRecordId))
 
+    fun voidRequests(): JSONObject = get("/api/void-requests")
+
+    fun decideVoidRequest(requestId: String, approved: Boolean, reason: String): JSONObject {
+        require(requestId.isNotBlank()) { "Select a receipt void request first." }
+        return post(
+            "/api/void-requests/" + java.net.URLEncoder.encode(requestId, "UTF-8") + "/decision",
+            JSONObject().put("approved", approved).put("reason", reason.trim())
+        )
+    }
+
     fun branchPerformance(): JSONObject = get("/api/admin/branch-performance")
 
     fun weeklyBranchReviews(): JSONObject = get("/api/admin/weekly-reviews")
