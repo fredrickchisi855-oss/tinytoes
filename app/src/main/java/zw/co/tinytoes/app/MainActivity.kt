@@ -313,6 +313,10 @@ private fun NativeWorkspaceShell(user: SignedInUser, notificationRoute: String, 
     var lessonObjectivesInput by remember { mutableStateOf("") }
     var lessonMaterialsInput by remember { mutableStateOf("") }
     var lessonMessage by remember { mutableStateOf("") }
+    var parentMessageRows by remember { mutableStateOf<List<org.json.JSONObject>>(emptyList()) }
+    var messageLearnerId by remember { mutableStateOf("") }
+    var messageBodyInput by remember { mutableStateOf("") }
+    var parentMessageStatus by remember { mutableStateOf("") }
     var pdfExportMessage by remember { mutableStateOf("") }
     var pendingPdfRange by remember { mutableStateOf<Pair<String, String>?>(null) }
     val pickupScanLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
@@ -448,6 +452,22 @@ private fun NativeWorkspaceShell(user: SignedInUser, notificationRoute: String, 
                         type to data
                     }
                 }
+                "Parent Messages" -> {
+                    learners = withContext(Dispatchers.IO) { api.learners() }
+                    val branch = if (admin) selectedBranch else user.branchId
+                    val allowedIds = learners.map { it.id }.toSet()
+                    if (user.role == "parent") messageLearnerId = learners.firstOrNull()?.id.orEmpty()
+                    else if (messageLearnerId !in allowedIds) messageLearnerId = learners.firstOrNull()?.id.orEmpty()
+                    val pulled = withContext(Dispatchers.IO) { api.pullRecords(branch) }
+                    val records = pulled.optJSONArray("records")
+                    parentMessageRows = (0 until (records?.length() ?: 0)).mapNotNull { i ->
+                        val row = records?.optJSONObject(i) ?: return@mapNotNull null
+                        if (row.optString("entity_type") != "parent_message" || row.optString("deleted_at").isNotBlank()) return@mapNotNull null
+                        val data = row.optJSONObject("data") ?: return@mapNotNull null
+                        if (data.optString("learnerId") !in allowedIds) return@mapNotNull null
+                        org.json.JSONObject(data.toString()).put("_record_id", row.optString("record_id"))
+                    }.sortedBy { it.optString("sentAt") }
+                }
                 "Lesson Planner" -> {
                     val branch = if (admin) selectedBranch else user.branchId
                     learners = withContext(Dispatchers.IO) { api.learners() }
@@ -528,6 +548,7 @@ private fun NativeWorkspaceShell(user: SignedInUser, notificationRoute: String, 
         if (admin || user.role == "accountant") { add("Academic Terms"); add("Term Balances") }
         if (canSeeAttendance) add("Attendance")
         if (user.role in setOf("owner", "administrator", "branch_manager", "teacher")) add("Lesson Planner")
+        if (user.role in setOf("owner", "administrator", "branch_manager", "teacher", "parent")) add("Parent Messages")
         if (canSeePerformance) add("Branch Performance")
         if (user.role in setOf("owner", "administrator", "accountant")) add("Reports & Balances")
         if (admin) add("Payment Balances")
@@ -1145,6 +1166,50 @@ private fun NativeWorkspaceShell(user: SignedInUser, notificationRoute: String, 
                     NativeInfoCard(member.fullName, "@${member.username} • ${if (member.active) "Active" else "Inactive"}")
                 }
                 if (staff.none { it.role == "parent" }) Text("No parent portal accounts have been created yet.", color = Muted)
+            } else if (section == "Parent Messages") {
+                val availableLearners = if (user.role == "parent") learners.take(1) else learners.filter { user.role in setOf("owner", "administrator") || it.branchId == user.branchId }
+                val isParent = user.role == "parent"
+                Text(if (isParent) "Message the School" else "Parent–Teacher Messaging", color = DeepPlum, fontWeight = FontWeight.Bold)
+                Text("Private conversations are linked to a learner and visible only to that learner's parent account and authorised school staff.", color = Muted, style = MaterialTheme.typography.bodySmall)
+                if (!isParent && availableLearners.isNotEmpty()) {
+                    Text("Learner", color = DeepPlum, fontWeight = FontWeight.SemiBold)
+                    availableLearners.forEach { learner ->
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            RadioButton(selected = messageLearnerId == learner.id, onClick = { messageLearnerId = learner.id })
+                            Text(learner.fullName + " • " + (learner.className ?: ""), color = Ink)
+                        }
+                    }
+                } else if (isParent) {
+                    Text("Linked learner: " + (availableLearners.firstOrNull()?.fullName ?: "No linked learner account was returned"), color = Ink)
+                }
+                OutlinedTextField(value = messageBodyInput, onValueChange = { if (it.length <= 1500) messageBodyInput = it }, label = { Text("Write your message") }, modifier = Modifier.fillMaxWidth(), minLines = 3)
+                if (parentMessageStatus.isNotBlank()) Text(parentMessageStatus, color = Plum)
+                Button(onClick = {
+                    val learner = availableLearners.firstOrNull { it.id == messageLearnerId }
+                    val body = messageBodyInput.trim()
+                    if (learner == null || body.isBlank()) parentMessageStatus = "Select a linked learner and enter a message."
+                    else scope.launch {
+                        val id = "msg-" + java.util.UUID.randomUUID().toString()
+                        val data = org.json.JSONObject().put("id", id).put("branchId", learner.branchId ?: user.branchId.orEmpty())
+                            .put("learnerId", learner.id).put("body", body).put("senderName", user.name)
+                            .put("senderRole", if (isParent) "parent" else if (admin) "administrator" else "teacher")
+                            .put("sentAt", java.time.Instant.now().toString())
+                        runCatching { withContext(Dispatchers.IO) { TinyToesOfflineRepository(context).enqueue("parent_message", id, learner.branchId ?: user.branchId.orEmpty(), data = data) } }
+                            .onSuccess {
+                                parentMessageRows = parentMessageRows + org.json.JSONObject(data.toString())
+                                messageBodyInput = ""
+                                parentMessageStatus = "Message saved and queued for secure sync."
+                            }.onFailure { parentMessageStatus = it.message ?: "Message could not be saved." }
+                    }
+                }, enabled = availableLearners.isNotEmpty() && messageBodyInput.isNotBlank()) { Text("Send message") }
+                Text("Conversation", color = DeepPlum, fontWeight = FontWeight.Bold)
+                val visibleMessages = parentMessageRows.filter { it.optString("learnerId") in availableLearners.map { learner -> learner.id }.toSet() }
+                visibleMessages.forEach { row ->
+                    val from = row.optString("senderName").ifBlank { if (row.optString("senderRole") == "parent") "Parent" else "School" }
+                    NativeInfoCard(from, row.optString("sentAt") + "\n" + row.optString("body"))
+                }
+                if (visibleMessages.isEmpty()) Text("No messages yet.", color = Muted)
+                Button(onClick = { scope.launch { loadSection("Parent Messages") } }, enabled = !loading) { Text("Refresh conversation") }
             } else if (section == "Lesson Planner") {
                 Text("Create and review class lesson plans. Plans are saved locally and synchronised when connectivity returns.", color = Muted, style = MaterialTheme.typography.bodySmall)
                 OutlinedTextField(value = lessonDateInput, onValueChange = { lessonDateInput = it }, label = { Text("Lesson date (YYYY-MM-DD)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
