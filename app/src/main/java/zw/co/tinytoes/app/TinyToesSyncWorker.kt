@@ -22,6 +22,7 @@ class TinyToesSyncWorker(context: Context, params: WorkerParameters) : Coroutine
             db.outboxDao().assignLegacyUser(previousCacheOwner ?: currentUser.id)
             if (previousCacheOwner != currentUser.id) {
                 db.serverRecordDao().clearAll()
+                syncPrefs.edit().remove("last_server_time").apply()
             }
             syncPrefs.edit().putString("cache_owner_user_id", currentUser.id).apply()
 
