@@ -270,10 +270,8 @@ class MainActivity : ComponentActivity() {
                     val folder = File(getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS), "TinyToes").apply { mkdirs() }
                     FileOutputStream(File(folder, safeName)).use { it.write(bytes) }
                 }
-                runOnUiThread { Toast.makeText(this@MainActivity, "Saved to Downloads/TinyToes", Toast.LENGTH_LONG).show() }
                 true
             } catch (error: Exception) {
-                runOnUiThread { Toast.makeText(this@MainActivity, "Download failed: ${error.message ?: "storage error"}", Toast.LENGTH_LONG).show() }
                 false
             }
         }
