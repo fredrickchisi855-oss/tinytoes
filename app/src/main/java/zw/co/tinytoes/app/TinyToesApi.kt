@@ -120,18 +120,29 @@ class TinyToesApi(context: Context) {
     }
 
     fun branches(): List<NativeBranch> {
-        val response = get("/api/branches")
-        val items = response.optJSONArray("branches") ?: return emptyList()
-        return (0 until items.length()).mapNotNull { index ->
-            val item = items.optJSONObject(index) ?: return@mapNotNull null
-            NativeBranch(
-                id = item.optString("id"),
-                name = item.optString("name").ifBlank { "Unnamed branch" },
-                status = item.optString("status").ifBlank { "active" },
-                address = item.optString("address"),
-                phone = item.optString("phone"),
-                email = item.optString("email")
-            )
+        fun parse(items: org.json.JSONArray): List<NativeBranch> =
+            (0 until items.length()).mapNotNull { index ->
+                val item = items.optJSONObject(index) ?: return@mapNotNull null
+                NativeBranch(
+                    id = item.optString("id"),
+                    name = item.optString("name").ifBlank { "Unnamed branch" },
+                    status = item.optString("status").ifBlank { "active" },
+                    address = item.optString("address"),
+                    phone = item.optString("phone"),
+                    email = item.optString("email")
+                )
+            }
+        val preferences = context.applicationContext.getSharedPreferences("tinytoes_reference_cache", Context.MODE_PRIVATE)
+        return try {
+            val response = get("/api/branches")
+            val items = response.optJSONArray("branches") ?: org.json.JSONArray()
+            preferences.edit().putString("branches", items.toString()).apply()
+            parse(items)
+        } catch (error: ApiException) {
+            throw error
+        } catch (error: IOException) {
+            val saved = preferences.getString("branches", null) ?: throw error
+            parse(org.json.JSONArray(saved))
         }
     }
 
