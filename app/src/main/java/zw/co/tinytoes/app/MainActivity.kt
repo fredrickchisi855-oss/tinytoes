@@ -496,6 +496,7 @@ private fun NativeWorkspaceShell(user: SignedInUser, notificationRoute: String, 
                 .onSuccess { branches = it; if (selectedBranch.isBlank()) selectedBranch = it.firstOrNull()?.id.orEmpty() }
                 .onFailure { error = it.message ?: "Could not load branches." }
             loading = false
+            if (admin) loadSection("Home")
         }
     }
 
