@@ -286,6 +286,13 @@ private fun NativeWorkspaceShell(user: SignedInUser, notificationRoute: String, 
     var financeAccountPickerExpanded by remember { mutableStateOf(false) }
     var cashierRepaymentAmount by remember { mutableStateOf("") }
     var cashierRepaymentMessage by remember { mutableStateOf("") }
+    var parentFullName by remember { mutableStateOf("") }
+    var parentUsername by remember { mutableStateOf("") }
+    var parentPassword by remember { mutableStateOf("") }
+    var parentEmail by remember { mutableStateOf("") }
+    var parentLearnerId by remember { mutableStateOf("") }
+    var parentLearnerPickerExpanded by remember { mutableStateOf(false) }
+    var parentAccountMessage by remember { mutableStateOf("") }
     var financeRows by remember { mutableStateOf<List<Pair<String, org.json.JSONObject>>>(emptyList()) }
     var pdfExportMessage by remember { mutableStateOf("") }
     var pendingPdfRange by remember { mutableStateOf<Pair<String, String>?>(null) }
@@ -355,7 +362,10 @@ private fun NativeWorkspaceShell(user: SignedInUser, notificationRoute: String, 
                     }
                 }
                 "Learners" -> learners = withContext(Dispatchers.IO) { api.learners() }
-                "Staff Accounts" -> staff = withContext(Dispatchers.IO) { api.staffUsers() }
+                "Staff Accounts", "Parent Portal Accounts" -> {
+                    staff = withContext(Dispatchers.IO) { api.staffUsers() }
+                    if (target == "Parent Portal Accounts") learners = withContext(Dispatchers.IO) { api.learners() }
+                }
                 "Attendance" -> {
                     val branch = selectedBranch.ifBlank { branches.firstOrNull()?.id.orEmpty() }
                     if (branch.isBlank()) error = "Choose a branch before viewing attendance."
@@ -414,6 +424,7 @@ private fun NativeWorkspaceShell(user: SignedInUser, notificationRoute: String, 
         if (canSeeBranches) add("Branches")
         if (canSeeLearners) add("Learners")
         if (canSeeStaff) add("Staff Accounts")
+        if (admin) add("Parent Portal Accounts")
         if (canSeeAttendance) add("Attendance")
         if (canSeePerformance) add("Branch Performance")
         if (user.role in setOf("owner", "administrator", "accountant")) add("Expense Management")
@@ -805,10 +816,66 @@ private fun NativeWorkspaceShell(user: SignedInUser, notificationRoute: String, 
                 }
                 if (learners.isEmpty() && !loading) Text("No learner records were returned.", color = Muted)
             } else if (section == "Staff Accounts") {
-                Text("${staff.size} staff accounts", color = Muted)
-                staff.forEach { member ->
+                Text("${staff.count { it.role != "parent" }} staff accounts", color = Muted)
+                staff.filter { it.role != "parent" }.forEach { member ->
                     NativeInfoCard(member.fullName, "@${member.username} • ${member.role}\n${if (member.active) "Active" else "Inactive"}")
                 }
+            } else if (section == "Parent Portal Accounts") {
+                Text("Create parent portal account", color = DeepPlum, fontWeight = FontWeight.Bold)
+                Text("Each parent login must be linked to one active learner in the selected branch.", color = Muted, style = MaterialTheme.typography.bodySmall)
+                OutlinedTextField(value = parentFullName, onValueChange = { parentFullName = it }, label = { Text("Parent full name") }, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(value = parentUsername, onValueChange = { parentUsername = it }, label = { Text("Username") }, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(value = parentEmail, onValueChange = { parentEmail = it }, label = { Text("Email (optional)") }, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(value = parentPassword, onValueChange = { parentPassword = it }, label = { Text("Temporary password (minimum 8 characters)") }, visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation(), modifier = Modifier.fillMaxWidth())
+                if (branches.isNotEmpty()) Text("Branch: ${branches.firstOrNull { it.id == selectedBranch }?.name ?: "Select a branch"}", color = Muted)
+                Box {
+                    OutlinedButton(onClick = { parentLearnerPickerExpanded = true }, modifier = Modifier.fillMaxWidth()) {
+                        Text(learners.firstOrNull { it.id == parentLearnerId }?.fullName ?: "Link active learner")
+                    }
+                    DropdownMenu(expanded = parentLearnerPickerExpanded, onDismissRequest = { parentLearnerPickerExpanded = false }) {
+                        learners.filter { it.status.equals("active", true) && it.branchId == selectedBranch }.forEach { learner ->
+                            DropdownMenuItem(text = { Text(learner.fullName) }, onClick = { parentLearnerId = learner.id; parentLearnerPickerExpanded = false })
+                        }
+                    }
+                }
+                Button(onClick = {
+                    scope.launch {
+                        loading = true
+                        parentAccountMessage = ""
+                        try {
+                            require(selectedBranch.isNotBlank()) { "Select an active branch first." }
+                            require(parentFullName.isNotBlank() && parentUsername.isNotBlank()) { "Enter the parent's name and username." }
+                            require(parentPassword.length >= 8) { "Temporary password must be at least 8 characters." }
+                            require(parentLearnerId.isNotBlank()) { "Link this account to an active learner." }
+                            val payload = org.json.JSONObject()
+                                .put("full_name", parentFullName.trim())
+                                .put("username", parentUsername.trim())
+                                .put("password", parentPassword)
+                                .put("email", parentEmail.trim().ifBlank { org.json.JSONObject.NULL })
+                                .put("role", "parent")
+                                .put("branch_id", selectedBranch)
+                                .put("learner_id", parentLearnerId)
+                            withContext(Dispatchers.IO) { api.createUser(payload) }
+                            parentFullName = ""
+                            parentUsername = ""
+                            parentPassword = ""
+                            parentEmail = ""
+                            parentLearnerId = ""
+                            staff = withContext(Dispatchers.IO) { api.staffUsers() }
+                            parentAccountMessage = "Parent portal account created and linked to the selected learner."
+                        } catch (e: Exception) {
+                            parentAccountMessage = e.message ?: "Could not create parent account."
+                        }
+                        loading = false
+                    }
+                }, enabled = !loading && parentFullName.isNotBlank() && parentUsername.isNotBlank() && parentPassword.length >= 8 && parentLearnerId.isNotBlank()) { Text("Create parent account") }
+                if (parentAccountMessage.isNotBlank()) Text(parentAccountMessage, color = if (parentAccountMessage.startsWith("Parent portal")) Color(0xFF047857) else Color(0xFFB45309))
+                Divider(color = Border)
+                Text("Parent Portal Accounts (${staff.count { it.role == "parent" }})", color = DeepPlum, fontWeight = FontWeight.Bold)
+                staff.filter { it.role == "parent" }.forEach { member ->
+                    NativeInfoCard(member.fullName, "@${member.username} • ${if (member.active) "Active" else "Inactive"}")
+                }
+                if (staff.none { it.role == "parent" }) Text("No parent portal accounts have been created yet.", color = Muted)
             } else if (section == "Attendance") {
                 OutlinedTextField(
                     value = attendanceDate, onValueChange = { attendanceDate = it },
