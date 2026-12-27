@@ -89,6 +89,7 @@ object TinyToesPush {
             else -> message.data["route"].orEmpty()
         }
         val eventId = message.data["eventId"].orEmpty()
+        TinyToesSync.syncNow(context)
         val alertPrefs = context.getSharedPreferences("tinytoes_activity_alerts", Context.MODE_PRIVATE)
         val savedAlerts = runCatching { JSONArray(alertPrefs.getString("items", "[]")) }.getOrDefault(JSONArray())
         if (eventId.isBlank() || (0 until savedAlerts.length()).none { savedAlerts.optJSONObject(it)?.optString("eventId") == eventId }) {
