@@ -1448,7 +1448,7 @@ private fun NativeWorkspaceShell(user: SignedInUser, notificationRoute: String, 
                             csvRows.add(listOf(type, date, branchName, row.optString("_record_id"), description, "%.2f".format(cents / 100.0), row.optString("paymentMethod"), row.optString("status"), row.optString("recordedBy")))
                         }
                         fun csvCell(value: String): String = "\"" + value.replace("\"", "\"\"") + "\""
-                        pendingCsvContent = csvRows.joinToString("\\n") { row -> row.joinToString(",") { csvCell(it) } }
+                        pendingCsvContent = csvRows.joinToString("\n") { row -> row.joinToString(",") { csvCell(it) } }
                         csvLauncher.launch("tinytoes-financial-ledger-" + ledgerFromDate + "-to-" + ledgerToDate + ".csv")
                     }
                 }, enabled = !loading && validRange) { Text("Download financial CSV") }
