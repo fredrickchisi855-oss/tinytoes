@@ -54,7 +54,7 @@ data class CachedServerRecord(
 )
 
 /** Durable write-ahead queue. opId is stable across retries for server idempotency. */
-@Entity(tableName = "sync_outbox", indices = [Index(value = ["createdAt"])])
+@Entity(tableName = "sync_outbox", indices = [Index(value = ["createdAt"]), Index(value = ["userId", "createdAt"])])
 data class PendingOperation(
     @PrimaryKey val opId: String,
     val entityType: String,
@@ -62,7 +62,8 @@ data class PendingOperation(
     val branchId: String?,
     val action: String,
     val dataJson: String,
-    val createdAt: String
+    val createdAt: String,
+    val userId: String = ""
 )
 
 @Dao
@@ -96,6 +97,9 @@ interface ServerRecordDao {
 
     @Query("SELECT * FROM server_records WHERE entityType = :type AND recordId = :id")
     suspend fun find(type: String, id: String): CachedServerRecord?
+
+    @Query("DELETE FROM server_records")
+    suspend fun clearAll()
 }
 
 @Dao
@@ -106,6 +110,15 @@ interface OutboxDao {
     @Query("SELECT * FROM sync_outbox ORDER BY createdAt LIMIT :limit")
     suspend fun pending(limit: Int = 200): List<PendingOperation>
 
+    @Query("SELECT * FROM sync_outbox WHERE userId = :userId ORDER BY createdAt LIMIT :limit")
+    suspend fun pendingForUser(userId: String, limit: Int = 200): List<PendingOperation>
+
+    @Query("UPDATE sync_outbox SET userId = :userId WHERE userId = ''")
+    suspend fun assignLegacyUser(userId: String)
+
+    @Query("SELECT COUNT(*) FROM sync_outbox WHERE userId = :userId")
+    suspend fun countForUser(userId: String): Int
+
     @Query("DELETE FROM sync_outbox WHERE opId IN (:opIds)")
     suspend fun remove(opIds: List<String>)
 
@@ -115,7 +128,7 @@ interface OutboxDao {
 
 @Database(
     entities = [Learner::class, Receipt::class, SchoolSettings::class, CachedServerRecord::class, PendingOperation::class],
-    version = 3,
+    version = 4,
     exportSchema = true
 )
 abstract class TinyToesDatabase : RoomDatabase() {
@@ -170,6 +183,13 @@ abstract class TinyToesDatabase : RoomDatabase() {
             }
         }
 
+        val MIGRATION_3_4 = object : Migration(3, 4) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE sync_outbox ADD COLUMN userId TEXT NOT NULL DEFAULT ''")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_sync_outbox_userId_createdAt ON sync_outbox(userId, createdAt)")
+            }
+        }
+
         @Volatile private var INSTANCE: TinyToesDatabase? = null
 
         fun get(context: android.content.Context): TinyToesDatabase =
@@ -178,7 +198,7 @@ abstract class TinyToesDatabase : RoomDatabase() {
                     context.applicationContext,
                     TinyToesDatabase::class.java,
                     "tinytoes-native.db"
-                ).addMigrations(MIGRATION_1_2, MIGRATION_2_3).build().also { INSTANCE = it }
+                ).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4).build().also { INSTANCE = it }
             }
     }
 }
