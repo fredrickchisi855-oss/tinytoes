@@ -113,9 +113,8 @@ class TinyToesApi(context: Context) {
     fun meOrCached(): SignedInUser? {
         return try {
             me()
-        } catch (error: ApiException) {
-            throw error
         } catch (error: IOException) {
+            if (error is ApiException && error.statusCode !in 500..599) throw error
             val cached = cookieJar.cachedUser() ?: throw error
             parseUser(cached)
         }
@@ -140,9 +139,8 @@ class TinyToesApi(context: Context) {
             val items = response.optJSONArray("branches") ?: org.json.JSONArray()
             preferences.edit().putString("branches", items.toString()).apply()
             parse(items)
-        } catch (error: ApiException) {
-            throw error
         } catch (error: IOException) {
+            if (error is ApiException && error.statusCode !in 500..599) throw error
             val saved = preferences.getString("branches", null) ?: throw error
             parse(org.json.JSONArray(saved))
         }
