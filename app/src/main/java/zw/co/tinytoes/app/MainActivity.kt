@@ -679,8 +679,8 @@ private fun NativeWorkspaceShell(user: SignedInUser, notificationRoute: String, 
                                     .put("lastRepaymentAmountCents", repayment)
                                     .put("lastRepaymentAt", java.time.Instant.now().toString())
                                 val syncAccount = org.json.JSONObject(updatedAccount.toString())
-                                    .remove("_record_id")
-                                    .remove("_branch_id")
+                                syncAccount.remove("_record_id")
+                                syncAccount.remove("_branch_id")
                                 withContext(Dispatchers.IO) {
                                     val repository = TinyToesOfflineRepository(context)
                                     repository.enqueue("receipt", receiptId, branchId, data = receipt)
