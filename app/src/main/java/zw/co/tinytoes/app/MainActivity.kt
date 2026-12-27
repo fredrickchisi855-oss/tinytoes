@@ -1271,6 +1271,9 @@ private fun NativeWorkspaceShell(user: SignedInUser, notificationRoute: String, 
                     }, enabled = !loading && cashierLearnerId.isNotBlank() && cashierReceiptAmount.isNotBlank()) { Text("Save and issue receipt") }
                 }
                 Text("Recent receipts", color = DeepPlum, fontWeight = FontWeight.Bold)
+                if (cashierReceiptRows.any { it.optString("status") !in setOf("Voided", "Void Requested") }) {
+                    OutlinedTextField(value = cashierVoidReason, onValueChange = { cashierVoidReason = it.take(500) }, label = { Text("Reason for void request") }, modifier = Modifier.fillMaxWidth())
+                }
                 cashierReceiptRows.forEach { receipt ->
                     val learner = learners.firstOrNull { it.id == receipt.optString("learnerId") }
                     NativeInfoCard(
@@ -1286,7 +1289,6 @@ private fun NativeWorkspaceShell(user: SignedInUser, notificationRoute: String, 
                         ).joinToString("\n")
                     )
                     if (receipt.optString("status") !in setOf("Voided", "Void Requested")) {
-                        OutlinedTextField(value = cashierVoidReason, onValueChange = { cashierVoidReason = it.take(500) }, label = { Text("Reason for void request") }, modifier = Modifier.fillMaxWidth())
                         TextButton(onClick = {
                             scope.launch {
                                 val reason = cashierVoidReason.trim()
