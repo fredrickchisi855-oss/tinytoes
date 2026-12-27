@@ -16,12 +16,14 @@ import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import com.google.firebase.messaging.FirebaseMessagingService
 import com.google.firebase.messaging.RemoteMessage
+import com.google.android.gms.tasks.Tasks
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import org.json.JSONArray
 import org.json.JSONObject
+import java.util.concurrent.TimeUnit
 
 object TinyToesPush {
     private const val CHANNEL_ID = "tinytoes_school_alerts"
@@ -61,6 +63,16 @@ object TinyToesPush {
                     runCatching { TinyToesApi(appContext).registerAndroidPushToken(token) }
                 }
             }
+    }
+
+    /** Unregisters the current device token before the user signs out. Call on an IO dispatcher. */
+    fun unregisterCurrentToken(context: Context, api: TinyToesApi) {
+        val messaging = com.google.firebase.messaging.FirebaseMessaging.getInstance()
+        val token = runCatching { Tasks.await(messaging.token, 8, TimeUnit.SECONDS) }.getOrNull()
+        if (!token.isNullOrBlank()) {
+            runCatching { api.unregisterAndroidPushToken(token) }
+        }
+        runCatching { Tasks.await(messaging.deleteToken(), 8, TimeUnit.SECONDS) }
     }
 
     internal fun createChannel(context: Context) {
