@@ -230,7 +230,7 @@ private fun NativeWorkspaceShell(user: SignedInUser, notificationRoute: String, 
             section = when (notificationRoute) {
                 "reception" -> "Reception & Pickup"
                 "branch_performance", "weekly_branch_performance" -> "Branch Performance"
-                "parent_messages" -> "Learners"
+                "parent_messages" -> "Parent Messages"
                 "receipts" -> "Home"
                 "alerts" -> "Home"
                 else -> "Home"
