@@ -19,6 +19,7 @@ import android.os.Environment
 import android.webkit.CookieManager
 import android.webkit.DownloadListener
 import android.webkit.WebChromeClient
+import android.webkit.PermissionRequest
 import android.webkit.WebResourceRequest
 import android.webkit.WebSettings
 import android.webkit.WebView
@@ -39,6 +40,7 @@ class MainActivity : ComponentActivity() {
     private lateinit var webView: WebView
     private var fileChooserCallback: android.webkit.ValueCallback<Array<Uri>>? = null
     private var pendingRoute: String? = null
+    private var pendingCameraRequest: PermissionRequest? = null
 
     private val productionUrl = "https://tinytoes-1sn.pages.dev/"
     private val allowedHost = "tinytoes-1sn.pages.dev"
@@ -54,6 +56,15 @@ class MainActivity : ComponentActivity() {
     }
 
     private val notificationPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { }
+    private val cameraPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        val request = pendingCameraRequest
+        pendingCameraRequest = null
+        if (granted && request != null && request.resources?.contains(PermissionRequest.RESOURCE_VIDEO_CAPTURE) == true) {
+            request.grant(arrayOf(PermissionRequest.RESOURCE_VIDEO_CAPTURE))
+        } else {
+            request?.deny()
+        }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -113,6 +124,23 @@ class MainActivity : ComponentActivity() {
             }
 
             webChromeClient = object : WebChromeClient() {
+                override fun onPermissionRequest(request: PermissionRequest) {
+                    runOnUiThread {
+                        val originHost = runCatching { Uri.parse(request.origin.toString()).host }.getOrNull()
+                        val trustedOrigin = originHost == allowedHost || originHost?.endsWith(".$allowedHost") == true
+                        val asksForCamera = request.resources?.contains(PermissionRequest.RESOURCE_VIDEO_CAPTURE) == true
+                        if (!trustedOrigin || !asksForCamera) {
+                            request.deny()
+                        } else if (ContextCompat.checkSelfPermission(this@MainActivity, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) {
+                            request.grant(arrayOf(PermissionRequest.RESOURCE_VIDEO_CAPTURE))
+                        } else {
+                            pendingCameraRequest?.deny()
+                            pendingCameraRequest = request
+                            cameraPermission.launch(Manifest.permission.CAMERA)
+                        }
+                    }
+                }
+
                 override fun onShowFileChooser(
                     view: WebView,
                     filePathCallback: android.webkit.ValueCallback<Array<Uri>>,
