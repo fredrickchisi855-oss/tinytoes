@@ -332,6 +332,9 @@ private fun NativeWorkspaceShell(user: SignedInUser, notificationRoute: String, 
     var voidRequestRows by remember { mutableStateOf<List<org.json.JSONObject>>(emptyList()) }
     var voidDecisionReason by remember { mutableStateOf("") }
     var voidRequestMessage by remember { mutableStateOf("") }
+    var voidSettingsUnlimited by remember { mutableStateOf(false) }
+    var voidSettingsLimitInput by remember { mutableStateOf("0.00") }
+    var voidSettingsMessage by remember { mutableStateOf("") }
     var staffFullName by remember { mutableStateOf("") }
     var staffUsername by remember { mutableStateOf("") }
     var staffPassword by remember { mutableStateOf("") }
@@ -507,6 +510,13 @@ private fun NativeWorkspaceShell(user: SignedInUser, notificationRoute: String, 
                     syncLastSuccess = context.getSharedPreferences("tinytoes_sync_state", android.content.Context.MODE_PRIVATE)
                         .getString("last_server_time", "").orEmpty()
                     syncMessage = ""
+                }
+                "Void Rules" -> {
+                    val result = withContext(Dispatchers.IO) { api.voidSettings() }
+                    voidSettingsUnlimited = result.optBoolean("unlimited", result.isNull("auto_limit_minor"))
+                    voidSettingsLimitInput = if (result.isNull("auto_limit_minor")) "" else
+                        "%.2f".format(result.optLong("auto_limit_minor") / 100.0)
+                    voidSettingsMessage = ""
                 }
                 "Receipt Void Requests" -> {
                     val result = withContext(Dispatchers.IO) { api.voidRequests() }
@@ -934,6 +944,7 @@ private fun NativeWorkspaceShell(user: SignedInUser, notificationRoute: String, 
         if (canSeePerformance) add("Branch Performance")
         if (user.role in setOf("owner", "administrator", "accountant")) add("Reports & Balances")
         if (admin) add("Payment Balances")
+        if (admin) add("Void Rules")
         if (user.role in setOf("owner", "administrator", "branch_manager", "accountant")) add("Receipt Void Requests")
         if (user.role in setOf("owner", "administrator", "accountant")) add("Expense Management")
         if (user.role in setOf("owner", "administrator", "accountant", "branch_manager")) add("Transport Management")
@@ -1372,6 +1383,46 @@ private fun NativeWorkspaceShell(user: SignedInUser, notificationRoute: String, 
                     syncMessage = "Sync requested. Pending changes will be retained until the server accepts them."
                 }, enabled = !loading) { Text("Sync now") }
                 Button(onClick = { scope.launch { loadSection("Sync") } }, enabled = !loading) { Text("Refresh sync status") }
+            } else if (section == "Void Rules") {
+                Text("Receipt void approval rules", color = DeepPlum, fontWeight = FontWeight.Bold)
+                Text("Set the maximum receipt amount that can be automatically voided. Requests above this limit require an authorised administrator or branch manager to review.", color = Muted, style = MaterialTheme.typography.bodySmall)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    RadioButton(selected = !voidSettingsUnlimited, onClick = { voidSettingsUnlimited = false })
+                    Text("Set automatic approval limit", color = Ink)
+                }
+                if (!voidSettingsUnlimited) {
+                    OutlinedTextField(value = voidSettingsLimitInput, onValueChange = { voidSettingsLimitInput = it.filter { ch -> ch.isDigit() || ch == '.' }.take(14) }, label = { Text("Automatic approval limit (USD)") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), modifier = Modifier.fillMaxWidth())
+                    Text("Use 0.00 to require manual review for every positive receipt amount.", color = Muted, style = MaterialTheme.typography.bodySmall)
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    RadioButton(selected = voidSettingsUnlimited, onClick = { voidSettingsUnlimited = true })
+                    Text("Unlimited automatic approval", color = Ink)
+                }
+                if (voidSettingsUnlimited) {
+                    NativeInfoCard("Important", "Unlimited mode can automatically approve every cashier void request. Use it only if this is the school's approved policy.")
+                }
+                if (voidSettingsMessage.isNotBlank()) Text(voidSettingsMessage, color = Plum)
+                Button(onClick = {
+                    scope.launch {
+                        loading = true
+                        try {
+                            val limit = if (voidSettingsUnlimited) null else {
+                                val cents = java.math.BigDecimal(voidSettingsLimitInput.trim())
+                                    .multiply(java.math.BigDecimal(100))
+                                    .setScale(0, java.math.RoundingMode.HALF_UP)
+                                    .longValueExact()
+                                require(cents in 0L..100000000L) { "Enter a limit between $0.00 and $1,000,000.00." }
+                                cents
+                            }
+                            withContext(Dispatchers.IO) { api.updateVoidSettings(limit) }
+                            voidSettingsMessage = "Receipt void rules saved."
+                        } catch (e: Exception) {
+                            voidSettingsMessage = e.message ?: "Could not save receipt void rules."
+                        }
+                        loading = false
+                    }
+                }, enabled = !loading && (voidSettingsUnlimited || voidSettingsLimitInput.isNotBlank())) { Text("Save void rules") }
+                Button(onClick = { scope.launch { loadSection("Void Rules") } }, enabled = !loading) { Text("Refresh void rules") }
             } else if (section == "Receipt Void Requests") {
                 val canDecideVoid = user.role in setOf("owner", "administrator", "branch_manager")
                 Text("Receipt void requests", color = DeepPlum, fontWeight = FontWeight.Bold)
