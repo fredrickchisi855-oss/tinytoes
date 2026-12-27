@@ -232,8 +232,12 @@ private fun NativeWorkspaceShell(user: SignedInUser, notificationRoute: String, 
                 "reception" -> "Reception & Pickup"
                 "branch_performance", "weekly_branch_performance" -> "Branch Performance"
                 "parent_messages" -> "Parent Messages"
-                "receipts" -> "Home"
-                "alerts" -> "Activity Alerts"
+                "receipts" -> when (user.role) {
+                    "parent" -> "My Fees & Slips"
+                    "cashier" -> "Cashier POS"
+                    else -> "Home"
+                }
+                "alerts" -> if (admin) "Activity Alerts" else "School Notices"
                 else -> "Home"
             }
             onNotificationRouteConsumed()
