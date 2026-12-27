@@ -1499,6 +1499,7 @@ private fun NativeWorkspaceShell(user: SignedInUser, notificationRoute: String, 
                     }
                 }
                 if (cashierReceiptRows.isEmpty()) Text("No receipts are available for this branch yet.", color = Muted)
+                if (receiptPdfMessage.isNotBlank()) Text(receiptPdfMessage, color = Plum)
                 if (cashierVoidMessage.isNotBlank()) Text(cashierVoidMessage, color = Plum)
                 Button(onClick = { scope.launch { loadSection("Cashier POS") } }, enabled = !loading) { Text("Refresh receipts") }
             } else if (section == "Fee Credits & Pay Later") {
