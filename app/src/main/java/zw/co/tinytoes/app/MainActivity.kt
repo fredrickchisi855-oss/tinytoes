@@ -363,11 +363,22 @@ private fun NativeWorkspaceShell(user: SignedInUser, notificationRoute: String, 
         } catch (error: java.io.IOException) {
             withContext(Dispatchers.IO) {
                 val cacheBranch = if (admin) selectedBranch.takeIf { it.isNotBlank() && it != "all" } else user.branchId
-                TinyToesOfflineRepository(context).cachedRecords("learner", cacheBranch).mapNotNull { record ->
-                    val data = runCatching { org.json.JSONObject(record.dataJson) }.getOrNull() ?: return@mapNotNull null
+                val repository = TinyToesOfflineRepository(context)
+                val learnerData = linkedMapOf<String, Pair<String?, org.json.JSONObject>>()
+                repository.cachedRecords("learner", cacheBranch).forEach { record ->
+                    val data = runCatching { org.json.JSONObject(record.dataJson) }.getOrNull() ?: return@forEach
+                    learnerData[record.recordId] = record.branchId to data
+                }
+                repository.pendingOperations().filter { it.entityType == "learner" }.forEach { operation ->
+                    if (!cacheBranch.isNullOrBlank() && operation.branchId != cacheBranch) return@forEach
+                    if (operation.action == "delete") learnerData.remove(operation.recordId)
+                    else learnerData[operation.recordId] = operation.branchId to org.json.JSONObject(operation.dataJson)
+                }
+                learnerData.mapNotNull { (recordId, cachedItem) ->
+                    val (cachedBranchId, data) = cachedItem
                     NativeLearner(
-                        id = data.optString("id").ifBlank { record.recordId },
-                        branchId = data.optString("branchId").ifBlank { data.optString("branch_id").ifBlank { record.branchId.orEmpty() } },
+                        id = data.optString("id").ifBlank { recordId },
+                        branchId = data.optString("branchId").ifBlank { data.optString("branch_id").ifBlank { cachedBranchId.orEmpty() } },
                         fullName = data.optString("fullName").ifBlank { data.optString("full_name").ifBlank { data.optString("name") } },
                         dateOfBirth = data.optString("dateOfBirth").ifBlank { data.optString("date_of_birth") }.takeIf { it.isNotBlank() && it != "null" },
                         guardianName = data.optString("guardianName").ifBlank { data.optString("guardian_name") }.takeIf { it.isNotBlank() && it != "null" },
