@@ -87,7 +87,7 @@ async function firebaseAccessToken(env){
  if(!response.ok||!data.access_token)throw new Error("Firebase OAuth token exchange failed");return {accessToken:data.access_token,projectId:account.project_id};
 }
 async function sendFirebaseMessage(env,token,payload){
- const auth=await firebaseAccessToken(env),response=await fetch("https://fcm.googleapis.com/v1/projects/"+encodeURIComponent(auth.projectId)+"/messages:send",{method:"POST",headers:{Authorization:"Bearer "+auth.accessToken,"Content-Type":"application/json"},body:JSON.stringify({message:{token,data:Object.fromEntries(Object.entries(payload||{}).map(([k,v])=>[k,String(v)])),android:{priority:"HIGH"},webpush:{headers:{Urgency:"high"}}}})});
+ const auth=await firebaseAccessToken(env),response=await fetch("https://fcm.googleapis.com/v1/projects/"+encodeURIComponent(auth.projectId)+"/messages:send",{method:"POST",headers:{Authorization:"Bearer "+auth.accessToken,"Content-Type":"application/json"},body:JSON.stringify({message:{token,data:Object.fromEntries(Object.entries(payload||{}).map(([k,v])=>[k,String(v)])),android:{priority:"HIGH",notification:{title:String(payload.title||"Tiny Toes"),body:String(payload.body||""),channel_id:"tinytoes_school_alerts",sound:"default",default_vibrate_timings:true}},webpush:{headers:{Urgency:"high"}}}})});
  const result=await response.json().catch(()=>({}));return {ok:response.ok,status:response.status,result};
 }
 
@@ -647,6 +647,17 @@ if(type==="transport"&&action==="upsert"){
      }
     }
     const merged={...oldData,...data},now=new Date().toISOString(),revision=(old?.revision||0)+1;
+    if(action==="upsert"&&type==="receipt"){
+     const requested=String(merged.receiptNo||merged.receipt_number||"").trim();
+     const collision=requested?await env.DB.prepare("SELECT id FROM receipts WHERE branch_id=? AND receipt_number=? AND id<>? LIMIT 1").bind(branchId,requested,recordId).first():null;
+     if(collision){
+      await env.DB.prepare("CREATE TABLE IF NOT EXISTS receipt_counters (branch_id TEXT PRIMARY KEY,next_number INTEGER NOT NULL DEFAULT 1)").run();
+      const counter=await env.DB.prepare("INSERT INTO receipt_counters (branch_id,next_number) VALUES (?,(SELECT COALESCE(MAX(CAST(receipt_number AS INTEGER)),0)+1 FROM receipts WHERE branch_id=?)) ON CONFLICT(branch_id) DO UPDATE SET next_number=MAX(receipt_counters.next_number+1,(SELECT COALESCE(MAX(CAST(receipt_number AS INTEGER)),0)+1 FROM receipts WHERE branch_id=?)) RETURNING next_number").bind(branchId,branchId,branchId).first();
+      const assigned=String(Number(counter?.next_number)||1).padStart(4,"0");
+      merged.receiptNo=assigned;merged.receipt_number=assigned;data.receiptNo=assigned;data.receipt_number=assigned;
+      skipped.push({op_id:opId,notice:"Receipt number "+requested+" was already used; assigned "+assigned+" instead."});
+     }
+    }
     for(const k of ["categoryFeesCents","categorySplitCents"])if(oldData[k]&&data[k]&&typeof data[k]==="object")merged[k]={...oldData[k],...data[k]};
     if(["fee_credit","credit_account"].includes(type)&&old){
      const expectedRevision=Number(old.revision||0);
