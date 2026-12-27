@@ -111,6 +111,15 @@ class TinyToesApi(context: Context) {
 
     fun cachedUserId(): String? = cookieJar.cachedUser()?.optString("id")?.takeIf { it.isNotBlank() && it != "null" }
 
+    fun cachedUserScopeKey(): String? {
+        val user = cookieJar.cachedUser() ?: return null
+        val id = user.optString("id")
+        if (id.isBlank() || id == "null") return null
+        val role = user.optString("role")
+        val branch = user.optString("branch_id").ifBlank { user.optString("branchId") }
+        return "$id|$role|$branch"
+    }
+
     /** Uses a recently verified encrypted profile only when the network is unavailable. */
     fun meOrCached(): SignedInUser? {
         return try {
@@ -139,12 +148,12 @@ class TinyToesApi(context: Context) {
         return try {
             val response = get("/api/branches")
             val items = response.optJSONArray("branches") ?: org.json.JSONArray()
-            preferences.edit().putString("branches", items.toString()).putString("branches_user_id", cachedUserId().orEmpty()).apply()
+            preferences.edit().putString("branches", items.toString()).putString("branches_user_scope", cachedUserScopeKey().orEmpty()).apply()
             parse(items)
         } catch (error: IOException) {
             if (error is ApiException && error.statusCode !in 500..599) throw error
             val currentUserId = cachedUserId().orEmpty()
-            if (preferences.getString("branches_user_id", "").orEmpty() != currentUserId) throw error
+            if (preferences.getString("branches_user_scope", "").orEmpty() != cachedUserScopeKey().orEmpty()) throw error
             val saved = preferences.getString("branches", null) ?: throw error
             parse(org.json.JSONArray(saved))
         }
