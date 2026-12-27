@@ -1235,6 +1235,7 @@ private fun NativeWorkspaceShell(user: SignedInUser, notificationRoute: String, 
                     if (cashierReceiptMessage.isNotBlank()) Text(cashierReceiptMessage, color = if (cashierReceiptMessage.startsWith("Receipt ")) Color(0xFF047857) else Color(0xFFB45309))
                     Button(onClick = {
                         scope.launch {
+                            loading = true
                             try {
                                 val learner = activeLearners.firstOrNull { it.id == cashierLearnerId } ?: error("Select an active learner in your assigned branch.")
                                 val date = java.time.LocalDate.parse(cashierReceiptDate)
@@ -1267,6 +1268,7 @@ private fun NativeWorkspaceShell(user: SignedInUser, notificationRoute: String, 
                             } catch (e: Exception) {
                                 cashierReceiptMessage = e.message ?: "Could not issue receipt."
                             }
+                            loading = false
                         }
                     }, enabled = !loading && cashierLearnerId.isNotBlank() && cashierReceiptAmount.isNotBlank()) { Text("Save and issue receipt") }
                 }
