@@ -231,6 +231,7 @@ private fun NativeWorkspaceShell(user: SignedInUser, onSignOut: () -> Unit) {
     var pickupTokenInput by remember { mutableStateOf("") }
     var pickupPinInput by remember { mutableStateOf("") }
     var pickupVerifyResult by remember { mutableStateOf("") }
+    var pickupVerifiedIdentity by remember { mutableStateOf("") }
     var expenseDate by remember { mutableStateOf(java.time.LocalDate.now().toString()) }
     var expenseFromDate by remember { mutableStateOf(java.time.LocalDate.now().withDayOfMonth(1).toString()) }
     var expenseToDate by remember { mutableStateOf(java.time.LocalDate.now().toString()) }
@@ -802,13 +803,15 @@ private fun NativeWorkspaceShell(user: SignedInUser, onSignOut: () -> Unit) {
                         try {
                             val result = withContext(Dispatchers.IO) { api.verifyPickupQr(pickupTokenInput, pickupPinInput) }
                             pickupVerifyResult = result.optString("message", "PIN verified. Staff confirmation is still required.")
+pickupVerifiedIdentity = if (result.optBoolean("verified") && !result.optBoolean("release_authorized")) "Learner: " + result.optString("learner_name") + "\nCollector: " + result.optString("collector_name") + "\nRelationship: " + result.optString("relationship") + "\nRelease status: NOT AUTHORISED" else ""
                         } catch (e: Exception) {
                             pickupVerifyResult = e.message ?: "Pickup verification failed."
+                            pickupVerifiedIdentity = ""
                         }
                         loading = false
                     }
                 }, enabled = !loading && pickupTokenInput.length >= 30 && pickupPinInput.length == 6) { Text("Verify pickup PIN") }
-                if (pickupVerifyResult.isNotBlank()) NativeInfoCard("Pickup verification", pickupVerifyResult)
+                if (pickupVerifyResult.isNotBlank()) NativeInfoCard("Pickup verification", pickupVerifyResult + if (pickupVerifiedIdentity.isNotBlank()) "\n" + pickupVerifiedIdentity else "")
                 if (qrToken.isNotBlank()) {
                     NativeInfoCard("Pickup QR for $qrLearnerName", "Expires: $qrExpiry\nStaff must still confirm collection before learner release.")
                     NativeQrImage(qrToken)
