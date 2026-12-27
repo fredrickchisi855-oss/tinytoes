@@ -676,7 +676,7 @@ private fun NativeWorkspaceShell(user: SignedInUser, notificationRoute: String, 
         if (user.role in setOf("owner", "administrator", "branch_manager", "teacher")) add("Care & Meals")
         if (user.role in setOf("owner", "administrator", "branch_manager", "teacher")) add("Lesson Planner")
         if (user.role in setOf("owner", "administrator", "branch_manager", "teacher")) add("Lesson Schedule")
-        if (user.role in setOf("owner", "administrator", "branch_manager", "teacher", "parent")) add("Parent Messages")
+        if (user.role in setOf("owner", "administrator", "teacher", "parent")) add("Parent Messages")
         if (canSeePerformance) add("Branch Performance")
         if (user.role in setOf("owner", "administrator", "accountant")) add("Reports & Balances")
         if (admin) add("Payment Balances")
