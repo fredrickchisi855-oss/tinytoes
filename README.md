@@ -26,6 +26,8 @@ The native app does not embed the website in a WebView and does not create a sec
 - Server records are cached locally after a successful synchronisation.
 - Screen reads use the cached records when network I/O fails.
 - Pending upserts and deletes are merged into offline reads so queued work remains visible.
+- Cached records and pending writes are isolated by signed-in user; a different account cannot read or sync another account's local queue.
+- Push tokens are unregistered and scheduled sync is stopped on sign-out.
 - Writes are stored in the local outbox before sync is requested.
 - The existing API remains authoritative for account, branch, and record permissions.
 - A fresh install still needs an internet connection for its first sign-in and initial data download.
