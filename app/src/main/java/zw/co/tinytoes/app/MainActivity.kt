@@ -697,19 +697,44 @@ private fun NativeWorkspaceShell(user: SignedInUser, notificationRoute: String, 
                     if (branch.isBlank()) error = "Choose a branch before viewing attendance."
                     else {
                         selectedBranch = branch
-                        val result = withContext(Dispatchers.IO) { api.attendance(attendanceDate, branch) }
-                        val rows = result.optJSONArray("records")
-                        attendanceRows = (0 until (rows?.length() ?: 0)).mapNotNull { index ->
-                            val row = rows?.optJSONObject(index) ?: return@mapNotNull null
-                            NativeAttendanceRecord(
-                                learnerId = row.optString("learner_id"),
-                                fullName = row.optString("full_name"),
-                                className = row.optString("class_name"),
-                                status = row.optString("attendance_status").ifBlank { "Not marked" },
-                                notes = row.optString("attendance_notes")
-                            )
+                        val resultRows = try {
+                            val result = withContext(Dispatchers.IO) { api.attendance(attendanceDate, branch) }
+                            val rows = result.optJSONArray("records")
+                            (0 until (rows?.length() ?: 0)).mapNotNull { index ->
+                                val row = rows?.optJSONObject(index) ?: return@mapNotNull null
+                                NativeAttendanceRecord(
+                                    learnerId = row.optString("learner_id"),
+                                    fullName = row.optString("full_name"),
+                                    className = row.optString("class_name"),
+                                    status = row.optString("attendance_status").ifBlank { "Not marked" },
+                                    notes = row.optString("attendance_notes")
+                                )
+                            }
+                        } catch (networkError: ApiException) {
+                            throw networkError
+                        } catch (networkError: java.io.IOException) {
+                            val cachedLearners = loadLearnersWithCache().filter { it.branchId == branch && it.status.equals("active", true) }
+                            val cachedRows = pullRecordsWithCache(branch).optJSONArray("records")
+                            val byLearner = (0 until (cachedRows?.length() ?: 0)).mapNotNull { index ->
+                                val row = cachedRows?.optJSONObject(index) ?: return@mapNotNull null
+                                if (row.optString("entity_type") != "attendance" || row.optString("deleted_at").isNotBlank()) return@mapNotNull null
+                                val data = row.optJSONObject("data") ?: return@mapNotNull null
+                                if (data.optString("date") != attendanceDate) return@mapNotNull null
+                                data.optString("learnerId") to data
+                            }.toMap()
+                            cachedLearners.map { learner ->
+                                val record = byLearner[learner.id]
+                                NativeAttendanceRecord(
+                                    learnerId = learner.id,
+                                    fullName = learner.fullName,
+                                    className = learner.className.orEmpty(),
+                                    status = record?.optString("status")?.ifBlank { "Not marked" } ?: "Not marked",
+                                    notes = record?.optString("notes").orEmpty()
+                                )
+                            }
                         }
-                        attendanceSummary = "${attendanceRows.size} learner records for $attendanceDate"
+                        attendanceRows = resultRows
+                        attendanceSummary = "${attendanceRows.size} learner records for $attendanceDate" + if (resultRows.isEmpty()) "" else " (cached if offline)"
                     }
                 }
                 "Reception & Pickup" -> {
