@@ -5,6 +5,12 @@ import android.app.DownloadManager
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.content.Intent
+import android.content.ContentValues
+import android.provider.MediaStore
+import android.util.Base64
+import android.webkit.JavascriptInterface
+import java.io.File
+import java.io.FileOutputStream
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
@@ -65,6 +71,7 @@ class MainActivity : ComponentActivity() {
         }
 
         webView = WebView(this).apply {
+            addJavascriptInterface(TinyToesDownloadBridge(), "TinyToesAndroid")
             setBackgroundColor(android.graphics.Color.WHITE)
             settings.javaScriptEnabled = true
             settings.domStorageEnabled = true
@@ -234,6 +241,36 @@ class MainActivity : ComponentActivity() {
             webView.destroy()
         }
         super.onDestroy()
+    }
+
+    private inner class TinyToesDownloadBridge {
+        @JavascriptInterface
+        fun saveBase64File(encoded: String, filename: String, mimeType: String): Boolean {
+            return try {
+                val bytes = Base64.decode(encoded, Base64.DEFAULT)
+                val safeName = filename.replace(Regex("[^A-Za-z0-9._-]"), "_").take(120).ifBlank { "TinyToes-download.pdf" }
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                    val values = ContentValues().apply {
+                        put(MediaStore.MediaColumns.DISPLAY_NAME, safeName)
+                        put(MediaStore.MediaColumns.MIME_TYPE, mimeType.ifBlank { "application/octet-stream" })
+                        put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS + "/TinyToes")
+                        put(MediaStore.MediaColumns.IS_PENDING, 1)
+                    }
+                    val uri = contentResolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values) ?: return false
+                    contentResolver.openOutputStream(uri)?.use { it.write(bytes) } ?: return false
+                    val ready = ContentValues().apply { put(MediaStore.MediaColumns.IS_PENDING, 0) }
+                    contentResolver.update(uri, ready, null, null)
+                } else {
+                    val folder = File(getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS), "TinyToes").apply { mkdirs() }
+                    FileOutputStream(File(folder, safeName)).use { it.write(bytes) }
+                }
+                runOnUiThread { Toast.makeText(this@MainActivity, "Saved to Downloads/TinyToes", Toast.LENGTH_LONG).show() }
+                true
+            } catch (error: Exception) {
+                runOnUiThread { Toast.makeText(this@MainActivity, "Download failed: ${error.message ?: "storage error"}", Toast.LENGTH_LONG).show() }
+                false
+            }
+        }
     }
 
     companion object {
