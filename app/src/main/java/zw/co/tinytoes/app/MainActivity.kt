@@ -1,13 +1,16 @@
 package zw.co.tinytoes.app
 
+import android.Manifest
 import android.app.DownloadManager
+import android.app.NotificationChannel
+import android.app.NotificationManager
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.os.Environment
-import android.view.Gravity
-import android.view.View
 import android.webkit.CookieManager
 import android.webkit.DownloadListener
 import android.webkit.WebChromeClient
@@ -15,23 +18,23 @@ import android.webkit.WebResourceRequest
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
-import android.widget.Button
-import android.widget.LinearLayout
-import android.widget.PopupMenu
-import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.app.ActivityCompat
+import androidx.core.app.NotificationCompat
+import androidx.core.content.ContextCompat
+import com.google.firebase.messaging.FirebaseMessaging
+import org.json.JSONObject
 
 class MainActivity : ComponentActivity() {
     private lateinit var webView: WebView
-    private lateinit var environmentLabel: TextView
     private var fileChooserCallback: android.webkit.ValueCallback<Array<Uri>>? = null
+    private var pendingRoute: String? = null
 
     private val productionUrl = "https://tinytoes-1sn.pages.dev/"
-    private val previewUrl = "https://integration-preview.tinytoes-1sn.pages.dev/"
-    private val prefs by lazy { getSharedPreferences("tinytoes_app", Context.MODE_PRIVATE) }
+    private val allowedHost = "tinytoes-1sn.pages.dev"
 
     private val filePicker = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         val callback = fileChooserCallback ?: return@registerForActivityResult
@@ -43,43 +46,19 @@ class MainActivity : ComponentActivity() {
         callback.onReceiveValue(results)
     }
 
+    private val notificationPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        pendingRoute = intent?.getStringExtra(EXTRA_ROUTE)
+        createNotificationChannel()
+        requestNotificationPermissionIfNeeded()
 
-        val root = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setBackgroundColor(android.graphics.Color.WHITE)
-        }
-        val topBar = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(14), dp(7), dp(8), dp(7))
-            setBackgroundColor(android.graphics.Color.WHITE)
-        }
-        val title = TextView(this).apply {
-            text = "Tiny Toes"
-            textSize = 18f
-            setTextColor(android.graphics.Color.rgb(60, 27, 76))
-            setTypeface(typeface, android.graphics.Typeface.BOLD)
-        }
-        environmentLabel = TextView(this).apply {
-            textSize = 11f
-            setPadding(dp(8), 0, dp(8), 0)
-            setTextColor(android.graphics.Color.DKGRAY)
-        }
-        val menuButton = Button(this).apply {
-            text = "⋮"
-            textSize = 22f
-            minWidth = dp(44)
-            setOnClickListener { showEnvironmentMenu(it) }
-        }
-        topBar.addView(title, LinearLayout.LayoutParams(0, dp(44), 1f))
-        topBar.addView(environmentLabel)
-        topBar.addView(menuButton, LinearLayout.LayoutParams(dp(48), dp(44)))
-        root.addView(topBar)
+        window.statusBarColor = android.graphics.Color.rgb(60, 27, 76)
+        window.navigationBarColor = android.graphics.Color.WHITE
 
         webView = WebView(this).apply {
-            setBackgroundColor(android.graphics.Color.rgb(245, 246, 249))
+            setBackgroundColor(android.graphics.Color.WHITE)
             settings.javaScriptEnabled = true
             settings.domStorageEnabled = true
             settings.databaseEnabled = true
@@ -90,9 +69,11 @@ class MainActivity : ComponentActivity() {
             settings.allowContentAccess = true
             settings.cacheMode = WebSettings.LOAD_DEFAULT
             settings.mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
+            settings.setSupportZoom(false)
             settings.userAgentString = settings.userAgentString + " TinyToesAndroid/1.0.0"
             CookieManager.getInstance().setAcceptCookie(true)
             CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
+
             webViewClient = object : WebViewClient() {
                 override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
                     val uri = request.url
@@ -101,11 +82,22 @@ class MainActivity : ComponentActivity() {
                             runCatching { startActivity(Intent(Intent.ACTION_VIEW, uri)) }
                             return true
                         }
-                        "http", "https" -> return false
+                        "https" -> {
+                            if (uri.host == allowedHost || uri.host?.endsWith(".$allowedHost") == true) return false
+                            runCatching { startActivity(Intent(Intent.ACTION_VIEW, uri)) }
+                            return true
+                        }
                         else -> return true
                     }
                 }
+
+                override fun onPageFinished(view: WebView, url: String?) {
+                    super.onPageFinished(view, url)
+                    registerNativeTokenWithWebSession()
+                    deliverPendingRoute()
+                }
             }
+
             webChromeClient = object : WebChromeClient() {
                 override fun onShowFileChooser(
                     view: WebView,
@@ -123,13 +115,17 @@ class MainActivity : ComponentActivity() {
                     }
                 }
             }
-            setDownloadListener(DownloadListener { url, userAgent, contentDisposition, mimeType, _ ->
+
+            setDownloadListener(DownloadListener { url, userAgent, _, mimeType, _ ->
                 try {
                     val request = DownloadManager.Request(Uri.parse(url))
                         .setMimeType(mimeType)
                         .addRequestHeader("User-Agent", userAgent)
                         .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
-                        .setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, "TinyToes-" + System.currentTimeMillis())
+                        .setDestinationInExternalPublicDir(
+                            Environment.DIRECTORY_DOWNLOADS,
+                            "TinyToes-" + System.currentTimeMillis()
+                        )
                     (getSystemService(DOWNLOAD_SERVICE) as DownloadManager).enqueue(request)
                     Toast.makeText(this@MainActivity, "Download started", Toast.LENGTH_SHORT).show()
                 } catch (_: Exception) {
@@ -137,12 +133,10 @@ class MainActivity : ComponentActivity() {
                 }
             })
         }
-        root.addView(webView, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f))
-        setContentView(root)
 
-        updateEnvironmentLabel()
-        val start = if (prefs.getBoolean("use_preview", false)) previewUrl else productionUrl
-        if (savedInstanceState == null) webView.loadUrl(start) else webView.restoreState(savedInstanceState)
+        setContentView(webView)
+        if (savedInstanceState == null) webView.loadUrl(productionUrl)
+        else webView.restoreState(savedInstanceState)
 
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
@@ -154,34 +148,90 @@ class MainActivity : ComponentActivity() {
         })
     }
 
-    private fun showEnvironmentMenu(anchor: View) {
-        PopupMenu(this, anchor).apply {
-            menu.add("Open Live Production").setOnMenuItemClickListener {
-                prefs.edit().putBoolean("use_preview", false).apply()
-                updateEnvironmentLabel()
-                webView.loadUrl(productionUrl)
-                true
-            }
-            menu.add("Open Preview / Testing").setOnMenuItemClickListener {
-                prefs.edit().putBoolean("use_preview", true).apply()
-                updateEnvironmentLabel()
-                webView.loadUrl(previewUrl)
-                true
-            }
-            menu.add("Refresh").setOnMenuItemClickListener {
-                webView.reload()
-                true
-            }
-            show()
+    override fun onResume() {
+        super.onResume()
+        if (::webView.isInitialized) registerNativeTokenWithWebSession()
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        pendingRoute = intent.getStringExtra(EXTRA_ROUTE)
+        deliverPendingRoute()
+    }
+
+    private fun registerNativeTokenWithWebSession() {
+        if (!::webView.isInitialized) return
+        FirebaseMessaging.getInstance().token.addOnSuccessListener { token ->
+            if (token.isNullOrBlank() || !::webView.isInitialized) return@addOnSuccessListener
+            val quotedToken = JSONObject.quote(token)
+            val script = """
+                (function() {
+                  window.__tinyToesAndroidToken = $quotedToken;
+                  const register = function() {
+                    const t = window.__tinyToesAndroidToken;
+                    if (t && window.TinyToesAPI && typeof window.TinyToesAPI.registerPushToken === 'function') {
+                      window.TinyToesAPI.registerPushToken(t, 'android').catch(function(){});
+                    }
+                  };
+                  if (!window.__tinyToesAndroidPushHooked) {
+                    window.addEventListener('tinytoes:session-ready', register);
+                    window.__tinyToesAndroidPushHooked = true;
+                  }
+                  register();
+                })();
+            """.trimIndent()
+            webView.evaluateJavascript(script, null)
         }
     }
 
-    private fun updateEnvironmentLabel() {
-        environmentLabel.text = if (prefs.getBoolean("use_preview", false)) "PREVIEW" else "LIVE"
+    private fun deliverPendingRoute() {
+        val route = pendingRoute ?: return
+        val allowed = setOf(
+            "dashboard", "learners", "attendance", "receipts", "reception",
+            "transport", "expenses", "alerts", "reports", "messages", "care",
+            "lesson-plans", "parent_messages"
+        )
+        if (route !in allowed || !::webView.isInitialized) return
+        pendingRoute = null
+        val quoted = JSONObject.quote(route)
+        webView.evaluateJavascript(
+            """
+            (function() {
+              const route = $quoted;
+              const open = function() {
+                if (typeof window.switchRoleTab === 'function') window.switchRoleTab(route);
+              };
+              if (!window.__tinyToesAndroidRouteHooked) {
+                window.addEventListener('tinytoes:session-ready', open);
+                window.__tinyToesAndroidRouteHooked = true;
+              }
+              open();
+            })();
+            """.trimIndent(),
+            null
+        )
+    }
+
+    private fun createNotificationChannel() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            val channel = NotificationChannel(
+                CHANNEL_ID, "TinyToes school alerts", NotificationManager.IMPORTANCE_HIGH
+            ).apply { description = "Important school and account activity alerts" }
+            getSystemService(NotificationManager::class.java).createNotificationChannel(channel)
+        }
+    }
+
+    private fun requestNotificationPermissionIfNeeded() {
+        if (Build.VERSION.SDK_INT >= 33 &&
+            ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+        ) {
+            notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+        }
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
-        webView.saveState(outState)
+        if (::webView.isInitialized) webView.saveState(outState)
         super.onSaveInstanceState(outState)
     }
 
@@ -195,5 +245,10 @@ class MainActivity : ComponentActivity() {
         super.onDestroy()
     }
 
-    private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
+    companion object {
+        const val CHANNEL_ID = "tinytoes_school_alerts"
+        const val EXTRA_TITLE = "tinytoes_notification_title"
+        const val EXTRA_BODY = "tinytoes_notification_body"
+        const val EXTRA_ROUTE = "tinytoes_notification_route"
+    }
 }
