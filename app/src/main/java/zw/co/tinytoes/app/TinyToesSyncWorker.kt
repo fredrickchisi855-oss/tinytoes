@@ -18,13 +18,15 @@ class TinyToesSyncWorker(context: Context, params: WorkerParameters) : Coroutine
             val api = TinyToesApi(applicationContext)
             val currentUser = api.me() ?: throw java.io.IOException("The signed-in school session is no longer valid.")
             val syncPrefs = applicationContext.getSharedPreferences("tinytoes_sync_state", Context.MODE_PRIVATE)
-            val previousCacheOwner = syncPrefs.getString("cache_owner_user_id", null)
+            val currentCacheScope = currentUser.id + "|" + currentUser.role + "|" + currentUser.branchId.orEmpty()
+            val previousCacheScope = syncPrefs.getString("cache_owner_scope", null)
+            val previousCacheOwner = previousCacheScope?.substringBefore("|")
             db.outboxDao().assignLegacyUser(previousCacheOwner ?: currentUser.id)
-            if (previousCacheOwner != currentUser.id) {
+            if (previousCacheScope != currentCacheScope) {
                 db.serverRecordDao().clearAll()
                 syncPrefs.edit().remove("last_server_time").apply()
             }
-            syncPrefs.edit().putString("cache_owner_user_id", currentUser.id).apply()
+            syncPrefs.edit().putString("cache_owner_scope", currentCacheScope).apply()
 
             // Push only this account's queued work, preserving other accounts' offline changes.
             while (true) {
