@@ -535,6 +535,9 @@ private fun NativeWorkspaceShell(user: SignedInUser, notificationRoute: String, 
                         org.json.JSONObject(data.toString()).put("_record_id", row.optString("record_id"))
                     }.sortedBy { it.optString("date") }
                 }
+                "My Child" -> {
+                    learners = withContext(Dispatchers.IO) { api.learners() }
+                }
                 "My Class" -> {
                     learners = withContext(Dispatchers.IO) { api.learners() }
                 }
@@ -599,6 +602,7 @@ private fun NativeWorkspaceShell(user: SignedInUser, notificationRoute: String, 
 
     val menu = buildList {
         add("Home")
+        if (user.role == "parent") add("My Child")
         if (canSeeBranches) add("Branches")
         if (user.role in setOf("owner", "administrator", "branch_manager", "teacher")) add("My Class")
         if (canSeeLearners) add("Learners")
@@ -1126,6 +1130,23 @@ private fun NativeWorkspaceShell(user: SignedInUser, notificationRoute: String, 
                     NativeInfoCard(if (type == "fee_credit") "Fee credit • " + row.optString("learnerId") else "Pay later • " + row.optString("learnerId"), "$" + "%.2f".format(cents / 100.0))
                 }
                 if (financeRows.isEmpty()) Text("No synced fee credits or pay-later accounts.", color = Muted)
+            } else if (section == "My Child") {
+                val child = learners.firstOrNull()
+                Text("Your child’s school profile", color = DeepPlum, fontWeight = FontWeight.Bold)
+                Text("This profile is loaded from the learner record linked to your parent account.", color = Muted, style = MaterialTheme.typography.bodySmall)
+                if (child == null) {
+                    NativeInfoCard("No linked learner", "Please contact the school office to link your parent account to your child’s learner record.")
+                } else {
+                    NativeInfoCard(child.fullName, listOfNotNull(
+                        child.className?.takeIf { it.isNotBlank() }?.let { "Class: $it" },
+                        child.dateOfBirth?.takeIf { it.isNotBlank() }?.let { "Date of birth: $it" },
+                        child.enrollmentDate?.takeIf { it.isNotBlank() }?.let { "Enrollment date: $it" },
+                        child.guardianName?.takeIf { it.isNotBlank() }?.let { "Parent / guardian: $it" },
+                        child.guardianPhone?.takeIf { it.isNotBlank() }?.let { "Contact: $it" },
+                        "Enrollment status: ${child.status}"
+                    ).joinToString("\n"))
+                }
+                Button(onClick = { scope.launch { loadSection("My Child") } }, enabled = !loading) { Text("Refresh child profile") }
             } else if (section == "My Class") {
                 val rosterBranch = if (admin) selectedBranch else user.branchId
                 val roster = learners.filter { learner ->
