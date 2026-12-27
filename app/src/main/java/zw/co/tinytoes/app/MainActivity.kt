@@ -1989,7 +1989,19 @@ private fun NativeWorkspaceShell(user: SignedInUser, notificationRoute: String, 
                 Divider(color = Border)
                 Text("Parent Portal Accounts (${staff.count { it.role == "parent" }})", color = DeepPlum, fontWeight = FontWeight.Bold)
                 staff.filter { it.role == "parent" }.forEach { member ->
-                    NativeInfoCard(member.fullName, "@${member.username} • ${if (member.active) "Active" else "Inactive"}")
+                    NativeInfoCard(member.fullName, "@${member.username} • ${branches.firstOrNull { it.id == member.branchId }?.name ?: "Branch unavailable"}\n${if (member.active) "Active" else "Inactive"}")
+                    TextButton(onClick = {
+                        scope.launch {
+                            loading = true
+                            runCatching { withContext(Dispatchers.IO) { api.updateUser(member.id, org.json.JSONObject().put("active", !member.active)) } }
+                                .onSuccess {
+                                    parentAccountMessage = if (member.active) "Parent portal account deactivated." else "Parent portal account reactivated."
+                                    staff = withContext(Dispatchers.IO) { api.staffUsers() }
+                                }
+                                .onFailure { parentAccountMessage = it.message ?: "Could not update parent account." }
+                            loading = false
+                        }
+                    }, enabled = !loading) { Text(if (member.active) "Deactivate account" else "Reactivate account") }
                 }
                 if (staff.none { it.role == "parent" }) Text("No parent portal accounts have been created yet.", color = Muted)
             } else if (section == "School Notices") {
