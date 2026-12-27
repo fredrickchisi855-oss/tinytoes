@@ -1416,7 +1416,7 @@ private fun NativeWorkspaceShell(user: SignedInUser, notificationRoute: String, 
                                     .multiply(java.math.BigDecimal(100))
                                     .setScale(0, java.math.RoundingMode.HALF_UP)
                                     .longValueExact()
-                                require(cents in 0L..100000000L) { "Enter a limit between \\$0.00 and \\$1,000,000.00." }
+                                require(cents in 0L..100000000L) { "Enter a limit between \$0.00 and \$1,000,000.00." }
                                 cents
                             }
                             withContext(Dispatchers.IO) { api.updateVoidSettings(limit) }
