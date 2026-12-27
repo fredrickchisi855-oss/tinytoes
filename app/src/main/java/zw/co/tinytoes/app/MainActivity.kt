@@ -1994,6 +1994,7 @@ private fun NativeWorkspaceShell(user: SignedInUser, notificationRoute: String, 
             } else if (section == "Parent Messages") {
                 val availableLearners = if (user.role == "parent") learners.take(1) else learners.filter { if (admin) selectedBranch.isBlank() || selectedBranch == "all" || it.branchId == selectedBranch else it.branchId == user.branchId }
                 val isParent = user.role == "parent"
+                val canSendMessage = user.role in setOf("owner", "administrator", "teacher", "parent")
                 Text(if (isParent) "Message the School" else "Parent–Teacher Messaging", color = DeepPlum, fontWeight = FontWeight.Bold)
                 Text("Private conversations are linked to a learner and visible only to that learner's parent account and authorised school staff.", color = Muted, style = MaterialTheme.typography.bodySmall)
                 if (!isParent && availableLearners.isNotEmpty()) {
@@ -2007,26 +2008,30 @@ private fun NativeWorkspaceShell(user: SignedInUser, notificationRoute: String, 
                 } else if (isParent) {
                     Text("Linked learner: " + (availableLearners.firstOrNull()?.fullName ?: "No linked learner account was returned"), color = Ink)
                 }
-                OutlinedTextField(value = messageBodyInput, onValueChange = { if (it.length <= 1500) messageBodyInput = it }, label = { Text("Write your message") }, modifier = Modifier.fillMaxWidth(), minLines = 3)
-                if (parentMessageStatus.isNotBlank()) Text(parentMessageStatus, color = Plum)
-                Button(onClick = {
-                    val learner = availableLearners.firstOrNull { it.id == messageLearnerId }
-                    val body = messageBodyInput.trim()
-                    if (learner == null || body.isBlank()) parentMessageStatus = "Select a linked learner and enter a message."
-                    else scope.launch {
-                        val id = "msg-" + java.util.UUID.randomUUID().toString()
-                        val data = org.json.JSONObject().put("id", id).put("branchId", learner.branchId ?: user.branchId.orEmpty())
-                            .put("learnerId", learner.id).put("body", body).put("senderName", user.name)
-                            .put("senderRole", if (isParent) "parent" else if (admin) "administrator" else "teacher")
-                            .put("sentAt", java.time.Instant.now().toString())
-                        runCatching { withContext(Dispatchers.IO) { TinyToesOfflineRepository(context).enqueue("parent_message", id, learner.branchId ?: user.branchId.orEmpty(), data = data) } }
-                            .onSuccess {
-                                parentMessageRows = parentMessageRows + org.json.JSONObject(data.toString())
-                                messageBodyInput = ""
-                                parentMessageStatus = "Message saved and queued for secure sync."
-                            }.onFailure { parentMessageStatus = it.message ?: "Message could not be saved." }
-                    }
-                }, enabled = availableLearners.isNotEmpty() && messageBodyInput.isNotBlank()) { Text("Send message") }
+                if (canSendMessage) {
+                    OutlinedTextField(value = messageBodyInput, onValueChange = { if (it.length <= 1500) messageBodyInput = it }, label = { Text("Write your message") }, modifier = Modifier.fillMaxWidth(), minLines = 3)
+                    if (parentMessageStatus.isNotBlank()) Text(parentMessageStatus, color = Plum)
+                    Button(onClick = {
+                        val learner = availableLearners.firstOrNull { it.id == messageLearnerId }
+                        val body = messageBodyInput.trim()
+                        if (learner == null || body.isBlank()) parentMessageStatus = "Select a linked learner and enter a message."
+                        else scope.launch {
+                            val id = "msg-" + java.util.UUID.randomUUID().toString()
+                            val data = org.json.JSONObject().put("id", id).put("branchId", learner.branchId ?: user.branchId.orEmpty())
+                                .put("learnerId", learner.id).put("body", body).put("senderName", user.name)
+                                .put("senderRole", if (isParent) "parent" else if (admin) "administrator" else "teacher")
+                                .put("sentAt", java.time.Instant.now().toString())
+                            runCatching { withContext(Dispatchers.IO) { TinyToesOfflineRepository(context).enqueue("parent_message", id, learner.branchId ?: user.branchId.orEmpty(), data = data) } }
+                                .onSuccess {
+                                    parentMessageRows = parentMessageRows + org.json.JSONObject(data.toString())
+                                    messageBodyInput = ""
+                                    parentMessageStatus = "Message saved and queued for secure sync."
+                                }.onFailure { parentMessageStatus = it.message ?: "Message could not be saved." }
+                        }
+                    }, enabled = availableLearners.isNotEmpty() && messageBodyInput.isNotBlank()) { Text("Send message") }
+                } else {
+                    Text("This role can review parent messages but cannot send replies. Use the assigned teacher or school administrator account to respond.", color = Muted, style = MaterialTheme.typography.bodySmall)
+                }
                 Text("Conversation", color = DeepPlum, fontWeight = FontWeight.Bold)
                 val visibleMessages = parentMessageRows.filter { it.optString("learnerId") in availableLearners.map { learner -> learner.id }.toSet() }
                 visibleMessages.forEach { row ->
