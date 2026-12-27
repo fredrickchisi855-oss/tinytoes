@@ -199,16 +199,6 @@ private fun NativeWorkspaceShell(user: SignedInUser, onSignOut: () -> Unit) {
     val context = androidx.compose.ui.platform.LocalContext.current
     val scope = rememberCoroutineScope()
     val api = remember { TinyToesApi(context) }
-    var pdfExportMessage by remember { mutableStateOf("") }
-    var pendingPdfRange by remember { mutableStateOf<Pair<String, String>?>(null) }
-    val pdfLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/pdf")) { uri: Uri? ->
-        val range = pendingPdfRange
-        if (uri != null && range != null) {
-            runCatching { writeExpenseReportPdf(context, uri, range.first, range.second, expenseRows) }
-                .onSuccess { pdfExportMessage = "PDF report saved successfully." }
-                .onFailure { pdfExportMessage = "Could not save PDF: ${it.message ?: "unknown error"}" }
-        } else if (uri == null) pdfExportMessage = "PDF export cancelled."
-    }
     val admin = user.role in setOf("owner", "administrator")
     val canSeeBranches = admin || user.role == "branch_manager"
     val canSeeLearners = user.role in setOf("owner", "administrator", "branch_manager", "accountant", "cashier", "teacher", "receptionist", "parent")
@@ -261,6 +251,16 @@ private fun NativeWorkspaceShell(user: SignedInUser, onSignOut: () -> Unit) {
     var financeDescription by remember { mutableStateOf("") }
     var financeMessage by remember { mutableStateOf("") }
     var financeRows by remember { mutableStateOf<List<Pair<String, org.json.JSONObject>>>(emptyList()) }
+    var pdfExportMessage by remember { mutableStateOf("") }
+    var pendingPdfRange by remember { mutableStateOf<Pair<String, String>?>(null) }
+    val pdfLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/pdf")) { uri: Uri? ->
+        val range = pendingPdfRange
+        if (uri != null && range != null) {
+            runCatching { writeExpenseReportPdf(context, uri, range.first, range.second, expenseRows) }
+                .onSuccess { pdfExportMessage = "PDF report saved successfully." }
+                .onFailure { pdfExportMessage = "Could not save PDF: ${it.message ?: "unknown error"}" }
+        } else if (uri == null) pdfExportMessage = "PDF export cancelled."
+    }
 
     suspend fun loadSection(target: String) {
         section = target
