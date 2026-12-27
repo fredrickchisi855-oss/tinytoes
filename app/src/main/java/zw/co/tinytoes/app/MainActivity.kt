@@ -455,11 +455,13 @@ private fun NativeWorkspaceShell(user: SignedInUser, onSignOut: () -> Unit) {
                         try {
                             val branchId = if (admin) selectedBranch else user.branchId.orEmpty()
                             require(branchId.isNotBlank()) { "Choose a branch first." }
-                            require(expenseDate.length == 10) { "Enter the date as YYYY-MM-DD." }
+                            require(runCatching { java.time.LocalDate.parse(expenseDate) }.isSuccess) { "Enter a real date as YYYY-MM-DD." }
+                            require(expenseDescription.isNotBlank() && expenseCategory.isNotBlank()) { "Enter both an expense description and category." }
                             val amountCents = java.math.BigDecimal(expenseAmount).movePointRight(2).setScale(0, java.math.RoundingMode.HALF_UP).longValueExact()
                             require(amountCents > 0) { "Enter an amount greater than zero." }
                             val data = org.json.JSONObject().put("date", expenseDate).put("description", expenseDescription.trim()).put("category", expenseCategory.trim()).put("amountCents", amountCents).put("branchId", branchId)
                             withContext(Dispatchers.IO) { TinyToesOfflineRepository(context).enqueue("expense", java.util.UUID.randomUUID().toString(), branchId, data = data) }
+                            expenseRows = listOf(data) + expenseRows
                             expenseDescription = ""
                             expenseCategory = ""
                             expenseAmount = ""
