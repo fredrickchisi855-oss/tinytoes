@@ -283,6 +283,7 @@ private fun NativeWorkspaceShell(user: SignedInUser, notificationRoute: String, 
     var receptionActivityRows by remember { mutableStateOf<List<org.json.JSONObject>>(emptyList()) }
     var qrToken by remember { mutableStateOf("") }
     var qrExpiry by remember { mutableStateOf("") }
+    var pickupQrValidityHours by remember { mutableStateOf("24") }
     var qrLearnerName by remember { mutableStateOf("") }
     var pickupTokenInput by remember { mutableStateOf("") }
     var pickupPinInput by remember { mutableStateOf("") }
@@ -2175,6 +2176,13 @@ private fun NativeWorkspaceShell(user: SignedInUser, notificationRoute: String, 
                         row.optString("details").ifBlank { row.optString("message").ifBlank { row.optString("purpose") } }.takeIf { it.isNotBlank() }
                     ).joinToString("\n"))
                 }
+                Text("Pickup QR settings", color = DeepPlum, fontWeight = FontWeight.Bold)
+                Text("QR validity applies to all branches. A six-digit PIN check and staff release confirmation remain mandatory.", color = Muted, style = MaterialTheme.typography.bodySmall)
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    listOf("1", "6", "12", "24", "48", "72").forEach { hours ->
+                        FilterChip(selected = pickupQrValidityHours == hours, onClick = { pickupQrValidityHours = hours }, label = { Text(hours + "h") })
+                    }
+                }
                 Text("Approved pickup authorisations", color = DeepPlum, fontWeight = FontWeight.Bold)
                 Text("Generate QR codes for approved authorisations. Default validity is 24 hours. A valid PIN check never replaces staff confirmation.", color = Muted, style = MaterialTheme.typography.bodySmall)
                 Button(onClick = { scope.launch { loadSection("Reception & Pickup") } }, enabled = !loading) { Text("Refresh pickup register") }
@@ -2193,7 +2201,7 @@ private fun NativeWorkspaceShell(user: SignedInUser, notificationRoute: String, 
                                     loading = true
                                     error = ""
                                     try {
-                                        val issued = withContext(Dispatchers.IO) { api.issuePickupQr(recordId, 24) }
+                                        val issued = withContext(Dispatchers.IO) { api.issuePickupQr(recordId, pickupQrValidityHours.toIntOrNull() ?: 24) }
                                         qrToken = issued.optString("token")
                                         qrExpiry = issued.optString("expires_at")
                                         qrLearnerName = issued.optString("learner_name", learner)
