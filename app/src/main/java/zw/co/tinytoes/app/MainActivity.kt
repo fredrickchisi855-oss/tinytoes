@@ -254,6 +254,7 @@ private fun NativeWorkspaceShell(user: SignedInUser, onSignOut: () -> Unit) {
     var transportMessage by remember { mutableStateOf("") }
     var transportRows by remember { mutableStateOf<List<org.json.JSONObject>>(emptyList()) }
     var financeLearnerId by remember { mutableStateOf("") }
+    var learnerPickerExpanded by remember { mutableStateOf(false) }
     var financeAmount by remember { mutableStateOf("") }
     var financeYear by remember { mutableStateOf(java.time.LocalDate.now().year.toString()) }
     var financeTerm by remember { mutableStateOf("1") }
@@ -290,6 +291,7 @@ private fun NativeWorkspaceShell(user: SignedInUser, onSignOut: () -> Unit) {
                 }
                 "Fee Credits & Pay Later" -> {
                     val branch = if (admin) selectedBranch else user.branchId
+                    learners = withContext(Dispatchers.IO) { api.learners() }
                     val pulled = withContext(Dispatchers.IO) { api.pullRecords(branch) }
                     val records = pulled.optJSONArray("records")
                     financeRows = (0 until (records?.length() ?: 0)).mapNotNull { i ->
@@ -536,7 +538,16 @@ private fun NativeWorkspaceShell(user: SignedInUser, onSignOut: () -> Unit) {
                 if (transportRows.isEmpty()) Text("No synced transport entries are available yet.", color = Muted)
             } else if (section == "Fee Credits & Pay Later") {
                 Text("Learner fee credit", color = DeepPlum, fontWeight = FontWeight.Bold)
-                OutlinedTextField(value = financeLearnerId, onValueChange = { financeLearnerId = it }, label = { Text("Learner ID") }, modifier = Modifier.fillMaxWidth())
+                Box {
+                    OutlinedButton(onClick = { learnerPickerExpanded = true }, modifier = Modifier.fillMaxWidth()) {
+                        Text(learners.firstOrNull { it.id == financeLearnerId }?.fullName ?: "Choose learner")
+                    }
+                    DropdownMenu(expanded = learnerPickerExpanded, onDismissRequest = { learnerPickerExpanded = false }) {
+                        learners.filter { it.status.equals("active", true) }.forEach { learner ->
+                            DropdownMenuItem(text = { Text(learner.fullName) }, onClick = { financeLearnerId = learner.id; learnerPickerExpanded = false })
+                        }
+                    }
+                }
                 OutlinedTextField(value = financeAmount, onValueChange = { financeAmount = it.filter { ch -> ch.isDigit() || ch == '.' }.take(12) }, label = { Text("Credit amount (USD)") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), modifier = Modifier.fillMaxWidth())
                 OutlinedTextField(value = financeYear, onValueChange = { financeYear = it.filter(Char::isDigit).take(4) }, label = { Text("Academic year") }, modifier = Modifier.fillMaxWidth())
                 OutlinedTextField(value = financeTerm, onValueChange = { financeTerm = it.filter(Char::isDigit).take(1) }, label = { Text("Academic term (1–3)") }, modifier = Modifier.fillMaxWidth())
@@ -557,7 +568,16 @@ private fun NativeWorkspaceShell(user: SignedInUser, onSignOut: () -> Unit) {
                 }, enabled = !loading && financeLearnerId.isNotBlank() && financeAmount.isNotBlank()) { Text("Save fee credit") }
                 Divider(color = Border)
                 Text("Pay-later account", color = DeepPlum, fontWeight = FontWeight.Bold)
-                OutlinedTextField(value = financeLearnerId, onValueChange = { financeLearnerId = it }, label = { Text("Learner ID") }, modifier = Modifier.fillMaxWidth())
+                Box {
+                    OutlinedButton(onClick = { learnerPickerExpanded = true }, modifier = Modifier.fillMaxWidth()) {
+                        Text(learners.firstOrNull { it.id == financeLearnerId }?.fullName ?: "Choose learner")
+                    }
+                    DropdownMenu(expanded = learnerPickerExpanded, onDismissRequest = { learnerPickerExpanded = false }) {
+                        learners.filter { it.status.equals("active", true) }.forEach { learner ->
+                            DropdownMenuItem(text = { Text(learner.fullName) }, onClick = { financeLearnerId = learner.id; learnerPickerExpanded = false })
+                        }
+                    }
+                }
                 OutlinedTextField(value = financeAmount, onValueChange = { financeAmount = it.filter { ch -> ch.isDigit() || ch == '.' }.take(12) }, label = { Text("Original amount (USD)") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), modifier = Modifier.fillMaxWidth())
                 Button(onClick = {
                     scope.launch {
