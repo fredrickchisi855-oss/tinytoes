@@ -63,7 +63,7 @@ data class PendingOperation(
     val action: String,
     val dataJson: String,
     val createdAt: String,
-    val userId: String = ""
+    @ColumnInfo(defaultValue = "''") val userId: String = ""
 )
 
 @Dao
