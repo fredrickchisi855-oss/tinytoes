@@ -2262,12 +2262,12 @@ private fun NativeWorkspaceShell(user: SignedInUser, notificationRoute: String, 
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) { NativeMetricCard("Appointments", receptionCount("appointment").toString(), Modifier.weight(1f)); NativeMetricCard("Calls", receptionCount("call").toString(), Modifier.weight(1f)) }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) { NativeMetricCard("Collections", receptionCount("collection").toString(), Modifier.weight(1f)); NativeMetricCard("Pending admin", pendingAdmin.toString(), Modifier.weight(1f)) }
                 Text("Reception register", color = DeepPlum, fontWeight = FontWeight.Bold)
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     listOf("All", "Visitors", "Enquiries", "Appointments").forEach { filter ->
                         FilterChip(selected = receptionRegisterFilter == filter, onClick = { receptionRegisterFilter = filter }, label = { Text(filter) })
                     }
                 }
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     listOf("Calls", "Collections", "Pickups").forEach { filter ->
                         FilterChip(selected = receptionRegisterFilter == filter, onClick = { receptionRegisterFilter = filter }, label = { Text(filter) })
                     }
@@ -2297,7 +2297,7 @@ private fun NativeWorkspaceShell(user: SignedInUser, notificationRoute: String, 
                 }
                 Text("Pickup QR settings", color = DeepPlum, fontWeight = FontWeight.Bold)
                 Text("This saved validity choice is used for QR tokens generated from this device across all branches. A six-digit PIN check and staff release confirmation remain mandatory.", color = Muted, style = MaterialTheme.typography.bodySmall)
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     listOf("1", "6", "12", "24", "48", "72").forEach { hours ->
                         FilterChip(selected = pickupQrValidityHours == hours, onClick = { pickupQrValidityHours = hours; context.getSharedPreferences("tinytoes_pickup_settings", android.content.Context.MODE_PRIVATE).edit().putString("validity_hours", hours).apply() }, label = { Text(hours + "h") })
                     }
