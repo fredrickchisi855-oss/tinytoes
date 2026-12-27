@@ -1328,6 +1328,8 @@
     .role-menu-panel { position:fixed!important; inset:0 auto 0 0!important; display:flex!important; flex-direction:column!important; width:min(88vw,340px)!important; height:100vh!important; height:100dvh!important; max-height:100vh!important; max-height:100dvh!important; box-sizing:border-box!important; padding-top:calc(var(--tt-safe-top) + 14px)!important; padding-bottom:max(18px,env(safe-area-inset-bottom,0px))!important; overflow:hidden!important; overscroll-behavior:contain!important; -webkit-overflow-scrolling:touch!important; z-index:6001!important; background:#fff!important; }
     .role-menu-heading,.role-menu-subtitle,.role-menu-footer { flex:0 0 auto!important; }
     .role-menu-list { flex:1 1 auto!important; min-height:0!important; max-height:none!important; overflow-y:auto!important; overflow-x:hidden!important; overscroll-behavior:contain!important; -webkit-overflow-scrolling:touch!important; padding-bottom:12px!important; }
+    /* Keep short role menus compact; prevent a single grid row from stretching to fill the drawer. */
+    .role-menu-list { align-content:start!important; grid-auto-rows:max-content!important; }
     @media(min-width:700px){ :root{ --tt-safe-top:env(safe-area-inset-top,0px); } }
 
   </style>
