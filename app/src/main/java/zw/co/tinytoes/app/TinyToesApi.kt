@@ -118,6 +118,8 @@ class TinyToesApi(context: Context) {
         return patch("/api/branches/" + java.net.URLEncoder.encode(branchId, "UTF-8"), data)
     }
 
+    fun createUser(data: JSONObject): JSONObject = post("/api/users", data)
+
     fun staffUsers(): List<NativeStaffUser> {
         val response = get("/api/users")
         val items = response.optJSONArray("users") ?: return emptyList()
