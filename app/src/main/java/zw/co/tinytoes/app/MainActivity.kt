@@ -232,7 +232,7 @@ private fun NativeWorkspaceShell(user: SignedInUser, notificationRoute: String, 
                 "branch_performance", "weekly_branch_performance" -> "Branch Performance"
                 "parent_messages" -> "Parent Messages"
                 "receipts" -> "Home"
-                "alerts" -> "Home"
+                "alerts" -> "Activity Alerts"
                 else -> "Home"
             }
             onNotificationRouteConsumed()
@@ -339,6 +339,7 @@ private fun NativeWorkspaceShell(user: SignedInUser, notificationRoute: String, 
     var careNoteInput by remember { mutableStateOf("") }
     var careLogStatus by remember { mutableStateOf("") }
     var parentMessageRows by remember { mutableStateOf<List<org.json.JSONObject>>(emptyList()) }
+    var activityAlertRows by remember { mutableStateOf<List<org.json.JSONObject>>(emptyList()) }
     var messageLearnerId by remember { mutableStateOf("") }
     var messageBodyInput by remember { mutableStateOf("") }
     var parentMessageStatus by remember { mutableStateOf("") }
@@ -456,6 +457,12 @@ private fun NativeWorkspaceShell(user: SignedInUser, notificationRoute: String, 
         error = ""
         try {
             when (target) {
+                "Activity Alerts" -> {
+                    val prefs = context.getSharedPreferences("tinytoes_activity_alerts", android.content.Context.MODE_PRIVATE)
+                    val saved = runCatching { org.json.JSONArray(prefs.getString("items", "[]")) }.getOrDefault(org.json.JSONArray())
+                    activityAlertRows = (0 until saved.length()).mapNotNull { index -> saved.optJSONObject(index) }
+                        .sortedByDescending { it.optString("receivedAt") }
+                }
                 "Branches" -> branches = withContext(Dispatchers.IO) { api.branches() }
                 "Expense Management" -> {
                     val branch = if (admin) selectedBranch else user.branchId
@@ -809,6 +816,7 @@ private fun NativeWorkspaceShell(user: SignedInUser, notificationRoute: String, 
 
     val menu = buildList {
         add("Home")
+        if (admin) add("Activity Alerts")
         if (user.role == "parent") add("My Child")
         if (user.role == "parent") add("My Transport")
         if (user.role == "parent") add("My Attendance")
@@ -1211,6 +1219,17 @@ private fun NativeWorkspaceShell(user: SignedInUser, notificationRoute: String, 
                     )
                 }
                 if (transportRows.isEmpty()) Text("No synced transport entries are available yet.", color = Muted)
+            } else if (section == "Activity Alerts") {
+                Text("Admin activity alerts", color = DeepPlum, fontWeight = FontWeight.Bold)
+                Text("Recent Firebase alerts received on this device about staff and user activity. The school server remains the source of truth for records.", color = Muted, style = MaterialTheme.typography.bodySmall)
+                if (activityAlertRows.isEmpty()) NativeInfoCard("No saved alerts", "New activity alerts will appear here when this device receives them.")
+                activityAlertRows.forEach { alert ->
+                    NativeInfoCard(
+                        alert.optString("title").ifBlank { "Tiny Toes alert" },
+                        alert.optString("body") + "\\n" + alert.optString("receivedAt")
+                    )
+                }
+                Button(onClick = { scope.launch { loadSection("Activity Alerts") } }, enabled = !loading) { Text("Refresh activity alerts") }
             } else if (section == "Cashier POS") {
                 val branchId = user.branchId.orEmpty()
                 val activeLearners = learners.filter { it.status.equals("active", true) && it.branchId == branchId }
