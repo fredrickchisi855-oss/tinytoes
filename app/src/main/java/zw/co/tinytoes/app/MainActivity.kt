@@ -295,6 +295,16 @@ private fun NativeWorkspaceShell(user: SignedInUser, notificationRoute: String, 
     var financeAccountPickerExpanded by remember { mutableStateOf(false) }
     var cashierRepaymentAmount by remember { mutableStateOf("") }
     var cashierRepaymentMessage by remember { mutableStateOf("") }
+    var cashierLearnerId by remember { mutableStateOf("") }
+    var cashierLearnerPickerExpanded by remember { mutableStateOf(false) }
+    var cashierReceiptDate by remember { mutableStateOf(java.time.LocalDate.now().toString()) }
+    var cashierReceiptAmount by remember { mutableStateOf("") }
+    var cashierReceiptPurpose by remember { mutableStateOf("School Fees") }
+    var cashierReceiptMethod by remember { mutableStateOf("Cash") }
+    var cashierReceiptMessage by remember { mutableStateOf("") }
+    var cashierReceiptRows by remember { mutableStateOf<List<org.json.JSONObject>>(emptyList()) }
+    var cashierVoidReason by remember { mutableStateOf("") }
+    var cashierVoidMessage by remember { mutableStateOf("") }
     var parentFullName by remember { mutableStateOf("") }
     var parentUsername by remember { mutableStateOf("") }
     var parentPassword by remember { mutableStateOf("") }
@@ -533,6 +543,23 @@ private fun NativeWorkspaceShell(user: SignedInUser, notificationRoute: String, 
                         row.optString("record_id") to org.json.JSONObject(data.toString())
                     }.toMap()
                     if (academicLearnerId.isBlank()) academicLearnerId = learners.firstOrNull { it.status.equals("active", true) && (admin.not() || it.branchId == branch) }?.id.orEmpty()
+                }
+                "Cashier POS" -> {
+                    learners = withContext(Dispatchers.IO) { loadLearnersWithCache() }
+                    val branch = user.branchId
+                    val pulled = withContext(Dispatchers.IO) { pullRecordsWithCache(branch) }
+                    val records = pulled.optJSONArray("records")
+                    cashierReceiptRows = (0 until (records?.length() ?: 0)).mapNotNull { i ->
+                        val row = records?.optJSONObject(i) ?: return@mapNotNull null
+                        if (row.optString("entity_type") != "receipt" || row.optString("deleted_at").isNotBlank()) return@mapNotNull null
+                        val data = row.optJSONObject("data") ?: return@mapNotNull null
+                        org.json.JSONObject(data.toString())
+                            .put("_record_id", row.optString("record_id"))
+                            .put("_branch_id", row.optString("branch_id"))
+                    }.sortedByDescending { it.optString("date") }
+                    if (cashierLearnerId.isBlank()) {
+                        cashierLearnerId = learners.firstOrNull { it.status.equals("active", true) && it.branchId == branch }?.id.orEmpty()
+                    }
                 }
                 "Fee Credits & Pay Later" -> {
                     val branch = if (admin) selectedBranch else user.branchId
@@ -796,6 +823,7 @@ private fun NativeWorkspaceShell(user: SignedInUser, notificationRoute: String, 
         if (admin) add("Payment Balances")
         if (user.role in setOf("owner", "administrator", "accountant")) add("Expense Management")
         if (user.role in setOf("owner", "administrator", "accountant", "branch_manager")) add("Transport Management")
+        if (user.role == "cashier") add("Cashier POS")
         if (user.role in setOf("owner", "administrator", "accountant", "cashier")) add("Fee Credits & Pay Later")
         if (admin || user.role in setOf("receptionist", "branch_manager", "teacher")) add("Reception & Pickup")
     }
