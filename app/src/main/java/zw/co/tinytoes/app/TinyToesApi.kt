@@ -189,6 +189,11 @@ class TinyToesApi(context: Context) {
 
     fun createUser(data: JSONObject): JSONObject = post("/api/users", data)
 
+    fun updateUser(userId: String, data: JSONObject): JSONObject {
+        require(userId.isNotBlank()) { "Select a user account first." }
+        return patch("/api/users/" + java.net.URLEncoder.encode(userId, "UTF-8"), data)
+    }
+
     fun staffUsers(): List<NativeStaffUser> {
         val response = get("/api/users")
         val items = response.optJSONArray("users") ?: return emptyList()
