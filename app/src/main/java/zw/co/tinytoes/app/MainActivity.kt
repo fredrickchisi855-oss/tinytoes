@@ -1267,11 +1267,19 @@ private fun NativeWorkspaceShell(user: SignedInUser, notificationRoute: String, 
                 Text("Admin activity alerts", color = DeepPlum, fontWeight = FontWeight.Bold)
                 Text("Recent Firebase alerts received on this device about staff and user activity. The school server remains the source of truth for records.", color = Muted, style = MaterialTheme.typography.bodySmall)
                 if (activityAlertRows.isEmpty()) NativeInfoCard("No saved alerts", "New activity alerts will appear here when this device receives them.")
-                activityAlertRows.forEach { alert ->
+                activityAlertRows.forEachIndexed { index, alert ->
                     NativeInfoCard(
                         alert.optString("title").ifBlank { "Tiny Toes alert" },
                         alert.optString("body") + "\\n" + alert.optString("receivedAt")
                     )
+                    TextButton(onClick = {
+                        val updated = activityAlertRows.filterIndexed { rowIndex, _ -> rowIndex != index }
+                        val saved = org.json.JSONArray()
+                        updated.forEach { saved.put(it) }
+                        context.getSharedPreferences("tinytoes_activity_alerts", android.content.Context.MODE_PRIVATE)
+                            .edit().putString("items", saved.toString()).apply()
+                        activityAlertRows = updated
+                    }) { Text("Delete alert") }
                 }
                 Button(onClick = { scope.launch { loadSection("Activity Alerts") } }, enabled = !loading) { Text("Refresh activity alerts") }
             } else if (section == "Cashier POS") {
