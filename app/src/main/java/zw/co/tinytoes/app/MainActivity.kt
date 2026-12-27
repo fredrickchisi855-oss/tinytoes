@@ -535,6 +535,29 @@ private fun NativeWorkspaceShell(user: SignedInUser, notificationRoute: String, 
                         org.json.JSONObject(data.toString()).put("_record_id", row.optString("record_id"))
                     }.sortedBy { it.optString("date") }
                 }
+                "My Attendance" -> {
+                    learners = withContext(Dispatchers.IO) { api.learners() }
+                    val childId = learners.firstOrNull()?.id.orEmpty()
+                    val branch = user.branchId
+                    if (childId.isBlank() || branch.isNullOrBlank()) attendanceRows = emptyList()
+                    else {
+                        val pulled = withContext(Dispatchers.IO) { api.pullRecords(branch) }
+                        val records = pulled.optJSONArray("records")
+                        attendanceRows = (0 until (records?.length() ?: 0)).mapNotNull { i ->
+                            val row = records?.optJSONObject(i) ?: return@mapNotNull null
+                            if (row.optString("entity_type") != "attendance" || row.optString("deleted_at").isNotBlank()) return@mapNotNull null
+                            val data = row.optJSONObject("data") ?: return@mapNotNull null
+                            if (data.optString("learnerId") != childId) return@mapNotNull null
+                            NativeAttendanceRecord(
+                                learnerId = childId,
+                                learnerName = learners.firstOrNull()?.fullName.orEmpty(),
+                                date = data.optString("date"),
+                                status = data.optString("status"),
+                                notes = data.optString("notes")
+                            )
+                        }.sortedByDescending { it.date }
+                    }
+                }
                 "My Transport" -> {
                     learners = withContext(Dispatchers.IO) { api.learners() }
                     val childId = learners.firstOrNull()?.id.orEmpty()
@@ -621,6 +644,7 @@ private fun NativeWorkspaceShell(user: SignedInUser, notificationRoute: String, 
         add("Home")
         if (user.role == "parent") add("My Child")
         if (user.role == "parent") add("My Transport")
+        if (user.role == "parent") add("My Attendance")
         if (canSeeBranches) add("Branches")
         if (user.role in setOf("owner", "administrator", "branch_manager", "teacher")) add("My Class")
         if (canSeeLearners) add("Learners")
@@ -1148,7 +1172,19 @@ private fun NativeWorkspaceShell(user: SignedInUser, notificationRoute: String, 
                     NativeInfoCard(if (type == "fee_credit") "Fee credit • " + row.optString("learnerId") else "Pay later • " + row.optString("learnerId"), "$" + "%.2f".format(cents / 100.0))
                 }
                 if (financeRows.isEmpty()) Text("No synced fee credits or pay-later accounts.", color = Muted)
-            } else if (section == "My Transport") {
+            } else if (section == "My Attendance") {
+                val child = learners.firstOrNull()
+                Text("Attendance history for your linked child", color = DeepPlum, fontWeight = FontWeight.Bold)
+                if (child == null) NativeInfoCard("No linked learner", "Please contact the school office to link your parent account.")
+                else if (attendanceRows.isEmpty()) NativeInfoCard("No attendance records available", "Attendance records for ${child.fullName} will appear here when published by the school.")
+                else attendanceRows.forEach { row ->
+                    NativeInfoCard(
+                        "${row.date.ifBlank { "Undated" }} · ${row.status.ifBlank { "Not specified" }}",
+                        listOfNotNull(row.notes.takeIf { it.isNotBlank() }?.let { "Note: $it" }).joinToString("\n").ifBlank { "Attendance record for ${child.fullName}" }
+                    )
+                }
+                Button(onClick = { scope.launch { loadSection("My Attendance") } }, enabled = !loading) { Text("Refresh attendance") }
+            } else if (section == "My Transport") {            } else if (section == "My Transport") {
                 val child = learners.firstOrNull()
                 Text("Transport information for your linked child", color = DeepPlum, fontWeight = FontWeight.Bold)
                 Text("Only transport entries explicitly linked to your child are shown.", color = Muted, style = MaterialTheme.typography.bodySmall)
