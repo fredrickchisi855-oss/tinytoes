@@ -462,7 +462,7 @@ private fun NativeWorkspaceShell(user: SignedInUser, notificationRoute: String, 
                 "Care & Meals" -> {
                     val branch = if (admin) selectedBranch else user.branchId
                     learners = withContext(Dispatchers.IO) { api.learners() }
-                    val allowedIds = learners.filter { admin || it.branchId == branch }.map { it.id }.toSet()
+                    val allowedIds = learners.filter { it.branchId == branch || (admin && branch.isBlank()) }.map { it.id }.toSet()
                     if (careLearnerId !in allowedIds) careLearnerId = allowedIds.firstOrNull().orEmpty()
                     val pulled = withContext(Dispatchers.IO) { api.pullRecords(branch) }
                     val records = pulled.optJSONArray("records")
@@ -1190,7 +1190,8 @@ private fun NativeWorkspaceShell(user: SignedInUser, notificationRoute: String, 
                 }
                 if (staff.none { it.role == "parent" }) Text("No parent portal accounts have been created yet.", color = Muted)
             } else if (section == "Care & Meals") {
-                val careLearners = learners.filter { admin || it.branchId == user.branchId }
+                val careBranch = if (admin) selectedBranch else user.branchId
+                val careLearners = learners.filter { it.branchId == careBranch || (admin && careBranch.isBlank()) }
                 Text("Daily Care Log", color = DeepPlum, fontWeight = FontWeight.Bold)
                 Text("Record meals, rest and daily wellbeing notes for each learner. Entries remain queued offline until they synchronise.", color = Muted, style = MaterialTheme.typography.bodySmall)
                 if (careLearners.isEmpty()) Text("No learners are available for this branch.", color = Muted)
