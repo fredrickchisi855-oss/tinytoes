@@ -36,6 +36,8 @@ The native app does not embed the website in a WebView and does not create a sec
 
 The GitLab CI job on `native-android-rebuild` is configured for compile and unit-test validation only. It does not publish an interim APK.
 
+The final signed APK is a separate manual GitLab job named `android_native_signed_release`; it is not run automatically. Configure these protected CI/CD variables before using it: `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, and `ANDROID_KEY_PASSWORD`. Keep a secure offline backup of the keystore and its passwords.
+
 The final release APK should be assembled only after:
 1. Android compile and unit-test validation succeeds.
 2. Native role flows are tested on supported Android versions and screen sizes.
