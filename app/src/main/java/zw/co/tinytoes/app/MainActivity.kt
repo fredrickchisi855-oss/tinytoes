@@ -294,6 +294,7 @@ private fun NativeWorkspaceShell(user: SignedInUser, notificationRoute: String, 
     var parentLearnerPickerExpanded by remember { mutableStateOf(false) }
     var parentAccountMessage by remember { mutableStateOf("") }
     var financeRows by remember { mutableStateOf<List<Pair<String, org.json.JSONObject>>>(emptyList()) }
+    var reportRows by remember { mutableStateOf<List<Pair<String, org.json.JSONObject>>>(emptyList()) }
     var pdfExportMessage by remember { mutableStateOf("") }
     var pendingPdfRange by remember { mutableStateOf<Pair<String, String>?>(null) }
     val pickupScanLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
@@ -345,6 +346,18 @@ private fun NativeWorkspaceShell(user: SignedInUser, notificationRoute: String, 
                         val row = records?.optJSONObject(i) ?: return@mapNotNull null
                         if (row.optString("entity_type") != "transport" || row.optString("deleted_at").isNotBlank()) return@mapNotNull null
                         row.optJSONObject("data")
+                    }
+                }
+                "Reports & Balances" -> {
+                    val branch = if (admin) selectedBranch else user.branchId
+                    val pulled = withContext(Dispatchers.IO) { api.pullRecords(branch) }
+                    val records = pulled.optJSONArray("records")
+                    reportRows = (0 until (records?.length() ?: 0)).mapNotNull { i ->
+                        val row = records?.optJSONObject(i) ?: return@mapNotNull null
+                        val type = row.optString("entity_type")
+                        if (type !in setOf("expense", "receipt", "fee_credit", "credit_account") || row.optString("deleted_at").isNotBlank()) return@mapNotNull null
+                        val data = row.optJSONObject("data") ?: return@mapNotNull null
+                        type to org.json.JSONObject(data.toString()).put("_record_id", row.optString("record_id"))
                     }
                 }
                 "Fee Credits & Pay Later" -> {
@@ -427,6 +440,7 @@ private fun NativeWorkspaceShell(user: SignedInUser, notificationRoute: String, 
         if (admin) add("Parent Portal Accounts")
         if (canSeeAttendance) add("Attendance")
         if (canSeePerformance) add("Branch Performance")
+        if (user.role in setOf("owner", "administrator", "accountant")) add("Reports & Balances")
         if (user.role in setOf("owner", "administrator", "accountant")) add("Expense Management")
         if (user.role in setOf("owner", "administrator", "accountant", "branch_manager")) add("Transport Management")
         if (user.role in setOf("owner", "administrator", "accountant", "cashier")) add("Fee Credits & Pay Later")
@@ -510,6 +524,22 @@ private fun NativeWorkspaceShell(user: SignedInUser, notificationRoute: String, 
                     }
                 }
                 Text("Branch records are retained. Deactivation does not delete historical school records.", color = Muted, style = MaterialTheme.typography.bodySmall)
+            } else if (section == "Reports & Balances") {
+                val expenses = reportRows.filter { it.first == "expense" }
+                val receipts = reportRows.filter { it.first == "receipt" && it.second.optString("status") != "Voided" }
+                val feeCredits = reportRows.filter { it.first == "fee_credit" }
+                val payLater = reportRows.filter { it.first == "credit_account" }
+                val expenseCents = expenses.sumOf { it.second.optLong("amountCents", it.second.optLong("amount_minor")) }
+                val receiptCents = receipts.sumOf { it.second.optLong("totalCents", it.second.optLong("amount_minor")) }
+                val feeOutstanding = feeCredits.sumOf { it.second.optLong("remainingCents") }
+                val payLaterOutstanding = payLater.sumOf { it.second.optLong("outstandingCents") }
+                Text("Financial snapshot", color = DeepPlum, fontWeight = FontWeight.Bold)
+                Text("Figures use synced records available to your account. Pending offline entries are excluded.", color = Muted, style = MaterialTheme.typography.bodySmall)
+                NativeInfoCard("Recorded receipts", "$" + "%.2f".format(receiptCents / 100.0) + "\n" + receipts.size + " receipt records")
+                NativeInfoCard("Recorded expenses", "$" + "%.2f".format(expenseCents / 100.0) + "\n" + expenses.size + " expense records")
+                NativeInfoCard("Fee credit remaining", "$" + "%.2f".format(feeOutstanding / 100.0) + "\n" + feeCredits.size + " fee-credit records")
+                NativeInfoCard("Pay-later outstanding", "$" + "%.2f".format(payLaterOutstanding / 100.0) + "\n" + payLater.size + " accounts")
+                Button(onClick = { scope.launch { loadSection("Reports & Balances") } }, enabled = !loading) { Text("Refresh report") }
             } else if (section == "Expense Management") {
                 Text("Record an expense", color = DeepPlum, fontWeight = FontWeight.Bold)
                 OutlinedTextField(value = expenseDate, onValueChange = { expenseDate = it }, label = { Text("Date (YYYY-MM-DD)") }, modifier = Modifier.fillMaxWidth())
