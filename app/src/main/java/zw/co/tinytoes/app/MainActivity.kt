@@ -254,6 +254,9 @@ private fun NativeWorkspaceShell(user: SignedInUser, notificationRoute: String, 
     var academicFeeInputs by remember { mutableStateOf(listOf("0", "0", "0", "0", "0")) }
     var academicMessage by remember { mutableStateOf("") }
     var academicRecords by remember { mutableStateOf<Map<String, org.json.JSONObject>>(emptyMap()) }
+    var termBalanceRows by remember { mutableStateOf<List<Pair<String, org.json.JSONObject>>>(emptyList()) }
+    var balanceYear by remember { mutableStateOf(java.time.LocalDate.now().year.toString()) }
+    var balanceTerm by remember { mutableStateOf("1") }
     var performanceBranches by remember { mutableStateOf<List<org.json.JSONObject>>(emptyList()) }
     var performancePeriod by remember { mutableStateOf("") }
     var weeklyReviews by remember { mutableStateOf<List<org.json.JSONObject>>(emptyList()) }
@@ -366,6 +369,18 @@ private fun NativeWorkspaceShell(user: SignedInUser, notificationRoute: String, 
                         type to org.json.JSONObject(data.toString()).put("_record_id", row.optString("record_id"))
                     }
                 }
+                "Term Balances" -> {
+                    val branch = if (admin) selectedBranch else user.branchId
+                    val pulled = withContext(Dispatchers.IO) { api.pullRecords(branch) }
+                    val records = pulled.optJSONArray("records")
+                    termBalanceRows = (0 until (records?.length() ?: 0)).mapNotNull { i ->
+                        val row = records?.optJSONObject(i) ?: return@mapNotNull null
+                        val type = row.optString("entity_type")
+                        if (type !in setOf("learner", "receipt", "fee_credit") || row.optString("deleted_at").isNotBlank()) return@mapNotNull null
+                        val data = row.optJSONObject("data") ?: return@mapNotNull null
+                        type to org.json.JSONObject(data.toString()).put("_record_id", row.optString("record_id"))
+                    }
+                }
                 "Academic Terms" -> {
                     val branch = if (admin) selectedBranch else user.branchId
                     learners = withContext(Dispatchers.IO) { api.learners() }
@@ -457,7 +472,7 @@ private fun NativeWorkspaceShell(user: SignedInUser, notificationRoute: String, 
         if (canSeeLearners) add("Learners")
         if (canSeeStaff) add("Staff Accounts")
         if (admin) add("Parent Portal Accounts")
-        if (admin || user.role == "accountant") add("Academic Terms")
+        if (admin || user.role == "accountant") { add("Academic Terms"); add("Term Balances") }
         if (canSeeAttendance) add("Attendance")
         if (canSeePerformance) add("Branch Performance")
         if (user.role in setOf("owner", "administrator", "accountant")) add("Reports & Balances")
@@ -560,6 +575,49 @@ private fun NativeWorkspaceShell(user: SignedInUser, notificationRoute: String, 
                 NativeInfoCard("Fee credit remaining", "$" + "%.2f".format(feeOutstanding / 100.0) + "\n" + feeCredits.size + " fee-credit records")
                 NativeInfoCard("Pay-later outstanding", "$" + "%.2f".format(payLaterOutstanding / 100.0) + "\n" + payLater.size + " accounts")
                 Button(onClick = { scope.launch { loadSection("Reports & Balances") } }, enabled = !loading) { Text("Refresh report") }
+            } else if (section == "Term Balances") {
+                Text("Term balances and arrears", color = DeepPlum, fontWeight = FontWeight.Bold)
+                OutlinedTextField(value = balanceYear, onValueChange = { balanceYear = it.filter(Char::isDigit).take(4) }, label = { Text("Academic year") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.fillMaxWidth())
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    (1..3).forEach { term -> FilterChip(selected = balanceTerm == term.toString(), onClick = { balanceTerm = term.toString() }, label = { Text("Term $term") }) }
+                }
+                val chosenYear = balanceYear.toIntOrNull() ?: 0
+                val chosenTerm = balanceTerm.toIntOrNull() ?: 0
+                val learnerRows = termBalanceRows.filter { it.first == "learner" }.mapNotNull { (_, data) ->
+                    val id = data.optString("id").ifBlank { data.optString("_record_id") }
+                    val name = data.optString("name").ifBlank { data.optString("full_name") }
+                    if (id.isBlank() || name.isBlank()) null else {
+                        val schedules = data.optJSONObject("termFeesByPeriod")
+                        val schedule = schedules?.optJSONObject("$chosenYear-T$chosenTerm")
+                        val category = schedule?.optJSONObject("categoryFeesCents")
+                        val expected = if (category != null) {
+                            listOf("schoolFees", "uniforms", "registrations", "meals", "sportsFee").sumOf { category.optLong(it) }
+                        } else schedule?.optLong("termFeeCents", 0L) ?: 0L
+                        val paid = termBalanceRows.filter { it.first == "receipt" }.sumOf { (type, receipt) ->
+                            val sameLearner = receipt.optString("learnerId") == id
+                            val hasTerm = receipt.has("academicYear") && receipt.has("academicTerm")
+                            val sameTerm = !hasTerm || (receipt.optInt("academicYear") == chosenYear && receipt.optInt("academicTerm") == chosenTerm)
+                            if (sameLearner && sameTerm && receipt.optString("status") != "Voided") receipt.optLong("totalCents", receipt.optLong("amount_minor")) else 0L
+                        }
+                        val credits = termBalanceRows.filter { it.first == "fee_credit" }.sumOf { (_, credit) ->
+                            if (credit.optString("learnerId") == id && credit.optInt("academicYear") == chosenYear && credit.optInt("academicTerm") == chosenTerm) credit.optLong("appliedCents") else 0L
+                        }
+                        Triple(name, expected, paid + credits)
+                    }
+                }
+                val configured = learnerRows.filter { it.second > 0L }
+                val totalExpected = configured.sumOf { it.second }
+                val totalPaid = configured.sumOf { it.third }
+                NativeInfoCard("Configured term fees", "$" + "%.2f".format(totalExpected / 100.0))
+                NativeInfoCard("Payments and applied credits", "$" + "%.2f".format(totalPaid / 100.0))
+                NativeInfoCard("Outstanding balances", "$" + "%.2f".format((configured.sumOf { (it.second - it.third).coerceAtLeast(0L) }) / 100.0))
+                Text("Learner balances", color = DeepPlum, fontWeight = FontWeight.Bold)
+                learnerRows.forEach { (name, expected, paid) ->
+                    if (expected > 0L) NativeInfoCard(name, "Expected: $" + "%.2f".format(expected / 100.0) + "\nPaid/credited: $" + "%.2f".format(paid / 100.0) + "\nBalance: $" + "%.2f".format((expected - paid).coerceAtLeast(0L) / 100.0))
+                    else NativeInfoCard(name, "No fee schedule configured for $chosenYear Term $chosenTerm.")
+                }
+                if (learnerRows.isEmpty()) Text("No learner records were returned for this branch.", color = Muted)
+                Text("Only configured schedules are included in arrears totals. Receipts without an academic year/term are counted in the selected term; confirm term assignment before relying on historical reports.", color = Muted, style = MaterialTheme.typography.bodySmall)
             } else if (section == "Academic Terms") {
                 Text("Active academic period", color = DeepPlum, fontWeight = FontWeight.Bold)
                 OutlinedTextField(value = academicYearInput, onValueChange = { academicYearInput = it.filter(Char::isDigit).take(4) }, label = { Text("Academic year") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.fillMaxWidth())
