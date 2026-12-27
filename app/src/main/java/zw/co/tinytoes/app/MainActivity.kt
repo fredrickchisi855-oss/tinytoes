@@ -851,7 +851,7 @@ private fun NativeWorkspaceShell(user: SignedInUser, notificationRoute: String, 
                                 .put("full_name", parentFullName.trim())
                                 .put("username", parentUsername.trim())
                                 .put("password", parentPassword)
-                                .put("email", parentEmail.trim().ifBlank { org.json.JSONObject.NULL })
+                                .put("email", if (parentEmail.isBlank()) org.json.JSONObject.NULL else parentEmail.trim())
                                 .put("role", "parent")
                                 .put("branch_id", selectedBranch)
                                 .put("learner_id", parentLearnerId)
