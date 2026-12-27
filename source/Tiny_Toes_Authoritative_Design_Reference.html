@@ -1312,7 +1312,15 @@
       }
     }
 
-  </style>
+  
+    /* Tiny Toes production header correction: compact, sticky and never overlays page navigation. */
+    .top-header { position: sticky !important; top: 0 !important; left: auto !important; right: auto !important; padding-top: 0 !important; }
+    .top-header-inner { height: 52px !important; min-height: 52px !important; padding: 6px max(12px, var(--device-gutter, 14px)) !important; gap: 8px !important; }
+    #roleMainContainer { padding-top: 0 !important; scroll-margin-top: 60px; }
+    html { scroll-padding-top: 60px; }
+    .btn, button { scroll-margin-top: 60px; }
+    @media (min-width: 900px) { .top-header-inner { height: 52px !important; min-height: 52px !important; padding-top: 6px !important; padding-bottom: 6px !important; } }
+</style>
   <script id="tinyToesEarlyBootGuard">
     (function () {
       function revealSignIn(message) {
@@ -1377,7 +1385,7 @@
     <div class="login-card" style="text-align:center;">
       <div data-emblem-slot style="display:flex;justify-content:center;margin-bottom:12px;"></div>
       <h1 style="margin:0;color:var(--plum);font-size:17px;">Tiny Toes Daycare &amp; Pre-School</h1>
-      <p style="margin:8px 0 0;color:var(--muted);font-size:13px;">Restoring your session…</p>
+      <p style="margin:8px 0 0;color:var(--muted);font-size:13px;">Restoring your sessionâ¦</p>
       <p style="margin:5px 0 0;color:var(--muted);font-size:11px;">Please wait while we securely reopen your workspace.</p>
     </div>
   </div>
@@ -1390,7 +1398,7 @@
             Tiny Toes Daycare &amp; Pre-School
           </h1>
           <p style="margin:2px 0 0 0;font-size:11.5px;font-style:italic;color:var(--muted);">
-            "Where Little Minds Grow" • School Management Portal
+            "Where Little Minds Grow" â¢ School Management Portal
           </p>
         </div>
       </div>
@@ -1399,7 +1407,7 @@
       <div class="sub-card stack-2" style="padding:8px 11px;">
         <div class="flex-between">
           <span style="font-size:11.5px;font-weight:700;color:#334155;">Sync Mode</span>
-          <span id="loginNetBtn" class="badge badge-sky">Checking connection…</span>
+          <span id="loginNetBtn" class="badge badge-sky">Checking connectionâ¦</span>
         </div>
         <div id="storageModeBanner" style="font-size:10.5px;color:var(--muted);">
           Storage: Checking local persistence...
@@ -1434,7 +1442,7 @@
     <header class="top-header no-print">
       <div class="top-header-inner" style="justify-content:space-between;gap:10px;">
         <div class="flex-center min-w-0" style="gap:10px;flex:1;">
-          <button type="button" id="roleMenuTrigger" class="menu-trigger" onclick="toggleRoleMenu()" aria-label="Open navigation menu" aria-expanded="false" title="Menu">☰</button>
+          <button type="button" id="roleMenuTrigger" class="menu-trigger" onclick="toggleRoleMenu()" aria-label="Open navigation menu" aria-expanded="false" title="Menu">â°</button>
           <div data-emblem-slot style="flex:0 0 38px;width:38px;height:38px;display:flex;align-items:center;justify-content:center;"></div>
           <div class="min-w-0" style="flex:1;">
             <h1 id="hdrSchoolName" class="school-title truncate">Tiny Toes Daycare &amp; Pre-School</h1>
@@ -1442,7 +1450,7 @@
           </div>
         </div>
         <button type="button" id="hdrBellBtn" onclick="openNotificationsDrawer()" class="bell-btn shrink-0" title="Notifications">
-          <span>🔔</span><span id="hdrBellBadge" class="bell-count hidden">0</span>
+          <span>ð</span><span id="hdrBellBadge" class="bell-count hidden">0</span>
         </button>
       </div>
     </header>
@@ -1455,7 +1463,7 @@
       <aside class="role-menu-panel" id="roleMenuPanel" aria-label="Role Navigation">
         <div class="flex-between">
           <div><div class="role-menu-heading">Tiny Toes Menu</div><div class="role-menu-subtitle" id="roleMenuRole">Workspace</div></div>
-          <button type="button" class="btn btn-xs btn-soft" onclick="closeRoleMenu()" aria-label="Close menu">✕</button>
+          <button type="button" class="btn btn-xs btn-soft" onclick="closeRoleMenu()" aria-label="Close menu">â</button>
         </div>
         <div class="sub-card" style="margin-top:14px;">
           <div class="role-menu-heading" id="menuIdentityRole">Administrator</div>
@@ -1465,15 +1473,15 @@
           <div class="section-title">Branch Management</div>
           <label class="label" for="menuBranchSelect">Select active branch</label>
           <select id="menuBranchSelect" class="select" onchange="switchActiveBranch(this.value);"></select>
-          <button type="button" class="role-menu-item" onclick="openBranchManagement('delete')"><span class="nav-ico">🗑️</span><span>Delete Branch</span></button>
+          <button type="button" class="role-menu-item" onclick="openBranchManagement('delete')"><span class="nav-ico">ðï¸</span><span>Delete Branch</span></button>
         </div>
         <div id="menuSyncCentre" class="sub-card stack-2" style="margin-top:10px;">
           <div class="section-title">Sync Centre</div>
-          <div class="role-menu-subtitle" id="menuSyncStatus">Checking connection…</div>
-          <button type="button" class="btn btn-plum w-full" onclick="runManualSync()">↻ Sync Now</button>
+          <div class="role-menu-subtitle" id="menuSyncStatus">Checking connectionâ¦</div>
+          <button type="button" class="btn btn-plum w-full" onclick="runManualSync()">â» Sync Now</button>
         </div>
         <nav id="roleDrawerNav" class="role-menu-list" aria-label="Dashboard sections"></nav>
-        <button type="button" class="role-menu-item" onclick="logoutUser()"><span class="nav-ico">↪</span><span>Sign Out</span></button>
+        <button type="button" class="role-menu-item" onclick="logoutUser()"><span class="nav-ico">âª</span><span>Sign Out</span></button>
         <div class="role-menu-footer">Choose a section to open it</div>
       </aside>
     </div>
@@ -2525,15 +2533,15 @@
       const loginNetBtn = document.getElementById('loginNetBtn');
       if (loginNetBtn) {
         loginNetBtn.textContent = state.isOnline
-          ? '● Online (not yet synced)'
-          : `● Offline Mode (${qLen} queued)`;
+          ? 'â Online (not yet synced)'
+          : `â Offline Mode (${qLen} queued)`;
       }
 
       const storageBanner = document.getElementById('storageModeBanner');
       if (storageBanner) {
         storageBanner.textContent = SafeStorage.isPersistent()
           ? 'Storage: Browser localStorage active (persists across reloads)'
-          : 'Storage: Temporary in-memory fallback — changes may not survive a reload';
+          : 'Storage: Temporary in-memory fallback â changes may not survive a reload';
       }
 
       updateMenuSyncStatus();
@@ -2915,55 +2923,55 @@
     // =========================================================================
     const ROLE_TABS = {
       Admin: [
-        { id: 'overview', label: 'Reports & Balances', icon: '📊' },
-        { id: 'management_overview', label: 'Management Overview', icon: '🏫' },
-        { id: 'branch_performance', label: 'Branch Performance', icon: '📈' },
-        { id: 'expenses', label: 'Expenses', icon: '💸' },
-        { id: 'credits', label: 'Credits & Pay Later', icon: '💳' },
-        { id: 'virtual_balances', label: 'Payment Balances', icon: '💳' },
-        { id: 'alerts', label: 'Alerts', icon: '🔔' },
-        { id: 'reception_activity', label: 'Reception Activity', icon: '🛎️' },
-        { id: 'void_settings', label: 'Void Rules', icon: '⚙️' },
-        { id: 'branches', label: 'Branches', icon: '🏫' },
-        { id: 'learners', label: 'Learners', icon: '🧒' },
-        { id: 'academic_terms', label: 'Academic Terms', icon: '📅' },
-        { id: 'staff', label: 'Staff', icon: '🔐' }
+        { id: 'overview', label: 'Reports & Balances', icon: 'ð' },
+        { id: 'management_overview', label: 'Management Overview', icon: 'ð«' },
+        { id: 'branch_performance', label: 'Branch Performance', icon: 'ð' },
+        { id: 'expenses', label: 'Expenses', icon: 'ð¸' },
+        { id: 'credits', label: 'Credits & Pay Later', icon: 'ð³' },
+        { id: 'virtual_balances', label: 'Payment Balances', icon: 'ð³' },
+        { id: 'alerts', label: 'Alerts', icon: 'ð' },
+        { id: 'reception_activity', label: 'Reception Activity', icon: 'ðï¸' },
+        { id: 'void_settings', label: 'Void Rules', icon: 'âï¸' },
+        { id: 'branches', label: 'Branches', icon: 'ð«' },
+        { id: 'learners', label: 'Learners', icon: 'ð§' },
+        { id: 'academic_terms', label: 'Academic Terms', icon: 'ð' },
+        { id: 'staff', label: 'Staff', icon: 'ð' }
       ],
       Teacher: [
-        { id: 'attendance', label: 'Attendance', icon: '✅' },
-        { id: 'care', label: 'Care & Meals', icon: '🥣' },
-        { id: 'notices', label: 'Notices', icon: '📢' },
-        { id: 'lesson_plans', label: 'Lesson Planner', icon: '📚' },
-        { id: 'parent_messages', label: 'Parent Messages', icon: '💬' },
-        { id: 'roster', label: 'My Class', icon: '🧒' }
+        { id: 'attendance', label: 'Attendance', icon: 'â' },
+        { id: 'care', label: 'Care & Meals', icon: 'ð¥£' },
+        { id: 'notices', label: 'Notices', icon: 'ð¢' },
+        { id: 'lesson_plans', label: 'Lesson Planner', icon: 'ð' },
+        { id: 'parent_messages', label: 'Parent Messages', icon: 'ð¬' },
+        { id: 'roster', label: 'My Class', icon: 'ð§' }
       ],
       Receptionist: [
-        { id: 'reception_home', label: 'Reception Dashboard', icon: '🏫' }
+        { id: 'reception_home', label: 'Reception Dashboard', icon: 'ð«' }
       ],
       Cashier: [
-        { id: 'issue', label: 'New Receipt', icon: '🧾' },
-        { id: 'history', label: 'Receipts', icon: '📒' },
-        { id: 'cashup', label: 'Cash-Up', icon: '💵' },
-        { id: 'balances', label: 'Balances', icon: '🧒' },
-        { id: 'credit_repayments', label: 'Credit Repayments', icon: '💵' }
+        { id: 'issue', label: 'New Receipt', icon: 'ð§¾' },
+        { id: 'history', label: 'Receipts', icon: 'ð' },
+        { id: 'cashup', label: 'Cash-Up', icon: 'ðµ' },
+        { id: 'balances', label: 'Balances', icon: 'ð§' },
+        { id: 'credit_repayments', label: 'Credit Repayments', icon: 'ðµ' }
       ],
       Accountant: [
-        { id: 'finance', label: 'Income/Exp', icon: '📈' },
-        { id: 'expenses', label: 'Expenses', icon: '💸' },
-        { id: 'transport', label: 'Transport', icon: '🚌' },
-        { id: 'arrears', label: 'Fee Arrears', icon: '📋' },
-        { id: 'credits', label: 'Credits & Pay Later', icon: '💳' },
-        { id: 'ledger', label: 'Audit & CSV', icon: '📑' }
+        { id: 'finance', label: 'Income/Exp', icon: 'ð' },
+        { id: 'expenses', label: 'Expenses', icon: 'ð¸' },
+        { id: 'transport', label: 'Transport', icon: 'ð' },
+        { id: 'arrears', label: 'Fee Arrears', icon: 'ð' },
+        { id: 'credits', label: 'Credits & Pay Later', icon: 'ð³' },
+        { id: 'ledger', label: 'Audit & CSV', icon: 'ð' }
       ],
       Parent: [
-        { id: 'child', label: 'My Child', icon: '💛' },
-        { id: 'attendance', label: 'Attendance', icon: '✅' },
-        { id: 'fees', label: 'Fees & Slips', icon: '🧾' },
-        { id: 'credits', label: 'Credits & Pay Later', icon: '💳' },
-        { id: 'school_news', label: 'Notices', icon: '📢' },
-        { id: 'parent_messages', label: 'Messages', icon: '💬' },
-        { id: 'transport', label: 'Transport', icon: '🚌' },
-        { id: 'contact', label: 'School Info', icon: '🏫' }
+        { id: 'child', label: 'My Child', icon: 'ð' },
+        { id: 'attendance', label: 'Attendance', icon: 'â' },
+        { id: 'fees', label: 'Fees & Slips', icon: 'ð§¾' },
+        { id: 'credits', label: 'Credits & Pay Later', icon: 'ð³' },
+        { id: 'school_news', label: 'Notices', icon: 'ð¢' },
+        { id: 'parent_messages', label: 'Messages', icon: 'ð¬' },
+        { id: 'transport', label: 'Transport', icon: 'ð' },
+        { id: 'contact', label: 'School Info', icon: 'ð«' }
       ]
     };
 
@@ -3018,7 +3026,7 @@
       submit.disabled = true;
       submit.classList.add('is-loading');
       submit.setAttribute('aria-busy', 'true');
-      submit.textContent = 'Signing in…';
+      submit.textContent = 'Signing inâ¦';
       try {
         if (!window.TinyToesAPI) throw new Error('Secure sign-in is not available. Refresh and try again.');
         const user = await TinyToesAPI.login(username, password);
@@ -3102,7 +3110,7 @@
             style="background:rgba(255,255,255,0.16);color:#ffffff;border:1px solid rgba(255,255,255,0.28);border-radius:999px;padding:3px 8px;font-size:10.5px;font-weight:800;max-width:142px;">
             <option value="all" style="color:#18181b;" ${activeBranchId === 'all' ? 'selected' : ''}>All Branches</option>
             ${activeBranches.map(b => `
-              <option value="${esc(b.id)}" style="color:#18181b;" ${activeBranchId === b.id ? 'selected' : ''}>${esc(b.shortCode)} • ${esc(b.name)}</option>
+              <option value="${esc(b.id)}" style="color:#18181b;" ${activeBranchId === b.id ? 'selected' : ''}>${esc(b.shortCode)} â¢ ${esc(b.name)}</option>
             `).join('')}
           </select>
         `;
@@ -3282,14 +3290,14 @@
       const node = document.getElementById('menuSyncStatus');
       if (!node) return;
       const online = typeof navigator !== 'undefined' && navigator.onLine;
-      node.textContent = online ? 'Online • checking server…' : 'Offline • records stay safely queued';
+      node.textContent = online ? 'Online â¢ checking serverâ¦' : 'Offline â¢ records stay safely queued';
       if (window.TinyToesAPI) {
         Promise.all([TinyToesAPI.pending(), online ? TinyToesAPI.connectionTest() : Promise.resolve(null)]).then(([items, health]) => {
           if (!node.isConnected) return;
           const connection = health && health.online
-            ? ' • ' + health.latencyMs + ' ms (' + health.quality + ')'
-            : online ? ' • server unreachable' : '';
-          node.textContent = (online ? 'Online' : 'Offline') + connection + ' • ' + items.length + ' waiting to sync';
+            ? ' â¢ ' + health.latencyMs + ' ms (' + health.quality + ')'
+            : online ? ' â¢ server unreachable' : '';
+          node.textContent = (online ? 'Online' : 'Offline') + connection + ' â¢ ' + items.length + ' waiting to sync';
         }).catch(() => {});
       }
     }
@@ -3466,7 +3474,7 @@
           <div class="flex-between">
             <div>
               <h2 class="section-title">${esc(titleLabel)}</h2>
-              <div style="font-size:11px;color:var(--muted);">School Fees • Uniforms • Registrations • Meals • Sports Fee</div>
+              <div style="font-size:11px;color:var(--muted);">School Fees â¢ Uniforms â¢ Registrations â¢ Meals â¢ Sports Fee</div>
             </div>
             <span class="badge badge-emerald">Paid / credited ${centsToUSD(catBal.totalCollected)}</span>
           </div>
@@ -3572,10 +3580,10 @@
       if (!branch) return '<div class="card stack-2"><h2 class="section-title">Reception</h2><p>Your Receptionist account must be assigned to one branch. Ask an Administrator to update your account.</p></div>';
       const rows = (state.receptionRecords || []).filter(r => r.branchId === branchId && !r.deleted);
       const today = getTodayISO();
-      const card = (id, icon, title, desc) => '<button type="button" class="sub-card stack-2" style="text-align:left;cursor:pointer;min-height:104px;" onclick="switchRoleTab(\''+id+'\')"><div class="flex-between"><span style="font-size:22px;">'+icon+'</span><span style="color:var(--plum);font-weight:900;">Open →</span></div><strong>'+title+'</strong><span style="font-size:11px;color:var(--muted);">'+desc+'</span></button>';
+      const card = (id, icon, title, desc) => '<button type="button" class="sub-card stack-2" style="text-align:left;cursor:pointer;min-height:104px;" onclick="switchRoleTab(\''+id+'\')"><div class="flex-between"><span style="font-size:22px;">'+icon+'</span><span style="color:var(--plum);font-weight:900;">Open â</span></div><strong>'+title+'</strong><span style="font-size:11px;color:var(--muted);">'+desc+'</span></button>';
       const formField = (id,label,type='text',required=false) => '<div><label class="label" for="'+id+'">'+label+'</label><input class="input" id="'+id+'" type="'+type+'" '+(type==='date'?'value="'+getTodayISO()+'" ':'')+(required?'required':'')+(id.endsWith('_pin')?' inputmode="numeric" pattern="[0-9]{6}" minlength="6" maxlength="6" autocomplete="new-password" placeholder="6-digit PIN"':'')+' /></div>';
-      const back = '<button type="button" class="btn btn-xs btn-soft" onclick="switchRoleTab(\'reception_home\')">← Back to Reception Dashboard</button>';
-      if (tab === 'reception_home') return '<div class="card stack-3"><div><h2 class="section-title">Reception Dashboard</h2><p style="color:var(--muted);font-size:12px;">'+esc(branch.name)+' · Front-office operations</p></div><div class="grid-2">'+[['register','🧒','Register Learner','Register a learner and guardian details'],['admission_application','📝','Enrollment Applications','Review applications and waitlists'],['enquiries','💬','Admissions & Enquiries','Record prospective families and follow-ups'],['appointments','📅','Parent Appointments','Schedule meetings and follow-ups'],['visitors','🪪','Visitor Register','Record visitors and visit details'],['call_log','☎️','Messages & Call Logs','Log calls and messages for staff'],['authorized_pickup','🛡️','Authorized Pickups','Register collectors and validity dates'],['collection_desk','🚸','Arrival & Collection','Verify collector before releasing a learner'],['reception_notices','📢','Announcements','Submit notices for approval'],['reception_report','📊','Daily Reception Report','Review dated reception activity']].map(x=>card(x[0],x[1],x[2],x[3])).join('')+'</div><div class="sub-card"><strong>Today at reception</strong><div class="grid-2" style="margin-top:8px;"><div><strong>'+rows.filter(r=>r.kind==='visitor'&&r.date===today).length+'</strong><div class="muted">Visitors</div></div><div><strong>'+rows.filter(r=>r.kind==='enquiry'&&r.date===today).length+'</strong><div class="muted">Enquiries</div></div><div><strong>'+rows.filter(r=>r.kind==='appointment'&&r.date===today).length+'</strong><div class="muted">Appointments</div></div><div><strong>'+rows.filter(r=>r.kind==='call'&&r.date===today).length+'</strong><div class="muted">Calls/messages</div></div></div></div></div>';
+      const back = '<button type="button" class="btn btn-xs btn-soft" onclick="switchRoleTab(\'reception_home\')">â Back to Reception Dashboard</button>';
+      if (tab === 'reception_home') return '<div class="card stack-3"><div><h2 class="section-title">Reception Dashboard</h2><p style="color:var(--muted);font-size:12px;">'+esc(branch.name)+' Â· Front-office operations</p></div><div class="grid-2">'+[['register','ð§','Register Learner','Register a learner and guardian details'],['admission_application','ð','Enrollment Applications','Review applications and waitlists'],['enquiries','ð¬','Admissions & Enquiries','Record prospective families and follow-ups'],['appointments','ð','Parent Appointments','Schedule meetings and follow-ups'],['visitors','ðªª','Visitor Register','Record visitors and visit details'],['call_log','âï¸','Messages & Call Logs','Log calls and messages for staff'],['authorized_pickup','ð¡ï¸','Authorized Pickups','Register collectors and validity dates'],['collection_desk','ð¸','Arrival & Collection','Verify collector before releasing a learner'],['reception_notices','ð¢','Announcements','Submit notices for approval'],['reception_report','ð','Daily Reception Report','Review dated reception activity']].map(x=>card(x[0],x[1],x[2],x[3])).join('')+'</div><div class="sub-card"><strong>Today at reception</strong><div class="grid-2" style="margin-top:8px;"><div><strong>'+rows.filter(r=>r.kind==='visitor'&&r.date===today).length+'</strong><div class="muted">Visitors</div></div><div><strong>'+rows.filter(r=>r.kind==='enquiry'&&r.date===today).length+'</strong><div class="muted">Enquiries</div></div><div><strong>'+rows.filter(r=>r.kind==='appointment'&&r.date===today).length+'</strong><div class="muted">Appointments</div></div><div><strong>'+rows.filter(r=>r.kind==='call'&&r.date===today).length+'</strong><div class="muted">Calls/messages</div></div></div></div></div>';
       if (tab === 'register') return '<div class="card stack-3"><div class="flex-between"><h2 class="section-title">Register a Learner</h2>'+back+'</div><div class="sub-card"><strong>Branch:</strong> '+esc(branch.name)+'<div class="muted">Receptionists cannot set or change fees.</div></div><form class="stack-3" onsubmit="receptionistAddLearner(event)">'+formField('recLearnerName','Learner full name','text',true)+'<div class="grid-2">'+formField('recLearnerDob','Date of birth','date')+formField('recLearnerClass','Class / group')+'</div>'+formField('recGuardianName','Parent / guardian name')+formField('recGuardianPhone','Parent / guardian phone','tel')+formField('recEnrollmentDate','Enrollment date','date')+'<div><label class="label" for="recLearnerNotes">Notes (optional)</label><textarea id="recLearnerNotes" class="textarea" rows="2"></textarea></div><button class="btn btn-plum" type="submit">Save Learner</button></form></div>';
       const configs = {
         admission_application:{title:'Enrollment & Admissions Application',kind:'admission_application',fields:[['date','Application date','date',true],['name','Child full name','text',true],['dateOfBirth','Date of birth','date',true],['guardian','Parent / guardian full name','text',true],['phone','Parent / guardian phone','tel',true],['emergencyName','Emergency contact name','text',true],['emergencyPhone','Emergency contact phone','tel',true],['className','Class / age group requested','text',true],['allergies','Allergies / medical alerts (write None if none)','text',true],['immunization','Immunization record / status','text',false],['notes','Additional notes','text',false]],admin:true},
@@ -3589,9 +3597,9 @@
       const cfg=configs[tab];
       if(cfg){
         const list=rows.filter(r=>r.kind===cfg.kind).sort((x,y)=>String(y.createdAt||'').localeCompare(String(x.createdAt||'')));
-        return '<div class="card stack-3"><div class="flex-between"><h2 class="section-title">'+cfg.title+'</h2>'+back+'</div><form class="stack-2" onsubmit="saveReceptionRecord(event,\''+cfg.kind+'\')">'+cfg.fields.map(f=>formField('rec_'+f[0],f[1],f[2],f[3])).join('')+'<button class="btn btn-plum" type="submit">Save '+(cfg.kind==='notice'?'for Admin approval':'Record')+'</button></form><h3 class="section-title">Recent records</h3>'+(tab==='collection_desk'?'<div class="sub-card stack-2"><h3 class="section-title">Verify Pickup QR</h3><label class="label" for="pickupQrToken">QR token</label><textarea id="pickupQrToken" class="textarea" rows="2" placeholder="Scan or paste the pickup token"></textarea><div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="btn btn-soft" onclick="startPickupQrCamera()">Open Camera Scanner</button><button type="button" class="btn btn-soft" onclick="stopPickupQrCamera()">Stop Camera</button></div><video id="pickupQrCamera" playsinline muted style="display:none;width:100%;max-height:260px;object-fit:cover;border-radius:12px;background:#111"></video><p id="pickupQrCameraStatus" class="muted" aria-live="polite">Camera scanning works on browsers with built-in QR detection. You can also paste the token above.</p><label class="label" for="pickupQrPin">Six-digit pickup PIN</label><input id="pickupQrPin" class="input" type="password" inputmode="numeric" maxlength="6" autocomplete="off" placeholder="6-digit PIN"><button type="button" class="btn btn-plum" onclick="verifyPickupQrAtDesk()">Verify QR & PIN</button><div id="pickupQrVerifyResult" aria-live="polite"></div></div>':'')+(list.length?list.slice(0,50).map(r=>'<div class="sub-card stack-1"><div class="flex-between"><strong>'+esc(r.name||r.learner||cfg.title)+'</strong><span class="badge badge-sky">'+esc(r.status||'Recorded')+'</span></div><div style="font-size:11px;color:var(--muted)">Date: '+esc(r.date||'Not set')+(r.time?' · '+esc(r.time):'')+(r.expiryDate?' · Expires: '+esc(r.expiryDate):'')+'</div><div style="font-size:12px;">'+esc(r.details||r.purpose||r.person||'')+'</div>'+(tab==='authorized_pickup'&&r.status==='Approved'?'<button type="button" class="btn btn-xs btn-plum" onclick="generatePickupQr(\''+r.id+'\')">Generate QR Token</button> <button type="button" class="btn btn-xs btn-soft" onclick="revokePickupQr(\''+r.id+'\')">Revoke QR</button>':'')+'<button type="button" class="btn btn-xs btn-crimson" onclick="deleteReceptionRecord(\''+r.id+'\')">Delete Record</button></div>').join(''):'<p class="muted">No records yet.</p>')+'</div>';
+        return '<div class="card stack-3"><div class="flex-between"><h2 class="section-title">'+cfg.title+'</h2>'+back+'</div><form class="stack-2" onsubmit="saveReceptionRecord(event,\''+cfg.kind+'\')">'+cfg.fields.map(f=>formField('rec_'+f[0],f[1],f[2],f[3])).join('')+'<button class="btn btn-plum" type="submit">Save '+(cfg.kind==='notice'?'for Admin approval':'Record')+'</button></form><h3 class="section-title">Recent records</h3>'+(tab==='collection_desk'?'<div class="sub-card stack-2"><h3 class="section-title">Verify Pickup QR</h3><label class="label" for="pickupQrToken">QR token</label><textarea id="pickupQrToken" class="textarea" rows="2" placeholder="Scan or paste the pickup token"></textarea><div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="btn btn-soft" onclick="startPickupQrCamera()">Open Camera Scanner</button><button type="button" class="btn btn-soft" onclick="stopPickupQrCamera()">Stop Camera</button></div><video id="pickupQrCamera" playsinline muted style="display:none;width:100%;max-height:260px;object-fit:cover;border-radius:12px;background:#111"></video><p id="pickupQrCameraStatus" class="muted" aria-live="polite">Camera scanning works on browsers with built-in QR detection. You can also paste the token above.</p><label class="label" for="pickupQrPin">Six-digit pickup PIN</label><input id="pickupQrPin" class="input" type="password" inputmode="numeric" maxlength="6" autocomplete="off" placeholder="6-digit PIN"><button type="button" class="btn btn-plum" onclick="verifyPickupQrAtDesk()">Verify QR & PIN</button><div id="pickupQrVerifyResult" aria-live="polite"></div></div>':'')+(list.length?list.slice(0,50).map(r=>'<div class="sub-card stack-1"><div class="flex-between"><strong>'+esc(r.name||r.learner||cfg.title)+'</strong><span class="badge badge-sky">'+esc(r.status||'Recorded')+'</span></div><div style="font-size:11px;color:var(--muted)">Date: '+esc(r.date||'Not set')+(r.time?' Â· '+esc(r.time):'')+(r.expiryDate?' Â· Expires: '+esc(r.expiryDate):'')+'</div><div style="font-size:12px;">'+esc(r.details||r.purpose||r.person||'')+'</div>'+(tab==='authorized_pickup'&&r.status==='Approved'?'<button type="button" class="btn btn-xs btn-plum" onclick="generatePickupQr(\''+r.id+'\')">Generate QR Token</button> <button type="button" class="btn btn-xs btn-soft" onclick="revokePickupQr(\''+r.id+'\')">Revoke QR</button>':'')+'<button type="button" class="btn btn-xs btn-crimson" onclick="deleteReceptionRecord(\''+r.id+'\')">Delete Record</button></div>').join(''):'<p class="muted">No records yet.</p>')+'</div>';
       }
-      if(tab==='reception_report') return '<div class="card stack-3"><div class="flex-between"><h2 class="section-title">Daily Reception Report</h2>'+back+'</div><div class="sub-card"><strong>'+esc(today)+'</strong><div class="grid-2" style="margin-top:8px;">'+[['Visitors','visitor'],['Admissions enquiries','enquiry'],['Appointments','appointment'],['Calls/messages','call'],['Collection notes','collection'],['Announcements','notice']].map(x=>'<div><strong>'+rows.filter(r=>r.kind===x[1]&&r.date===today).length+'</strong><div class="muted">'+x[0]+'</div></div>').join('')+'</div></div><div class="sub-card">'+rows.filter(r=>r.date===today).map(r=>'<p><strong>'+esc(r.kind)+'</strong> · '+esc(r.name||r.learner||'')+' · '+esc(r.createdAt||'')+'</p>').join('')+'</div></div>';
+      if(tab==='reception_report') return '<div class="card stack-3"><div class="flex-between"><h2 class="section-title">Daily Reception Report</h2>'+back+'</div><div class="sub-card"><strong>'+esc(today)+'</strong><div class="grid-2" style="margin-top:8px;">'+[['Visitors','visitor'],['Admissions enquiries','enquiry'],['Appointments','appointment'],['Calls/messages','call'],['Collection notes','collection'],['Announcements','notice']].map(x=>'<div><strong>'+rows.filter(r=>r.kind===x[1]&&r.date===today).length+'</strong><div class="muted">'+x[0]+'</div></div>').join('')+'</div></div><div class="sub-card">'+rows.filter(r=>r.date===today).map(r=>'<p><strong>'+esc(r.kind)+'</strong> Â· '+esc(r.name||r.learner||'')+' Â· '+esc(r.createdAt||'')+'</p>').join('')+'</div></div>';
       return '<div class="card">'+back+'<p>Choose a reception section from the dashboard.</p></div>';
     }
 
@@ -3629,7 +3637,7 @@
         if(!token) throw new Error('The server did not return a QR token.');
         window.__tinyToesPickupQr={token,recordId:String(recordId),learner:String(record.learner||''),collector:String(record.name||''),branch:getBranchLabel(record.branchId),expiresAt:String(result.expires_at||'')};
         panel.classList.remove('hidden');
-        panel.innerHTML='<div class="flex-between"><strong>Pickup QR Code</strong><button type="button" class="btn btn-xs btn-soft" onclick="this.parentElement.parentElement.classList.add(\'hidden\')">Close</button><span class="badge badge-emerald">Active</span></div><div style="display:grid;place-items:center;background:#fff;border:1px solid #eee;border-radius:14px;padding:16px;"><div id="pickupQrCanvas" aria-label="Scannable pickup QR code"></div></div><div><strong>'+esc(record.learner||'Learner')+'</strong><div class="muted">Authorized collector: '+esc(record.name||'')+' · '+esc(record.relationship||'')+'</div><div class="muted">Branch: '+esc(getBranchLabel(record.branchId))+'</div><div class="muted">Expires: '+esc(result.expires_at?new Date(result.expires_at).toLocaleString():'in '+expiryHours+' hours')+'</div></div><div class="flex-wrap"><button type="button" class="btn btn-xs btn-plum" onclick="downloadPickupQr()">Download QR PNG</button><button type="button" class="btn btn-xs btn-soft" onclick="printPickupQr()">Print QR Card</button></div><p class="muted">Keep this code private. A scan alone does not authorize collection: the six-digit PIN and staff confirmation are still required.</p>';
+        panel.innerHTML='<div class="flex-between"><strong>Pickup QR Code</strong><button type="button" class="btn btn-xs btn-soft" onclick="this.parentElement.parentElement.classList.add(\'hidden\')">Close</button><span class="badge badge-emerald">Active</span></div><div style="display:grid;place-items:center;background:#fff;border:1px solid #eee;border-radius:14px;padding:16px;"><div id="pickupQrCanvas" aria-label="Scannable pickup QR code"></div></div><div><strong>'+esc(record.learner||'Learner')+'</strong><div class="muted">Authorized collector: '+esc(record.name||'')+' Â· '+esc(record.relationship||'')+'</div><div class="muted">Branch: '+esc(getBranchLabel(record.branchId))+'</div><div class="muted">Expires: '+esc(result.expires_at?new Date(result.expires_at).toLocaleString():'in '+expiryHours+' hours')+'</div></div><div class="flex-wrap"><button type="button" class="btn btn-xs btn-plum" onclick="downloadPickupQr()">Download QR PNG</button><button type="button" class="btn btn-xs btn-soft" onclick="printPickupQr()">Print QR Card</button></div><p class="muted">Keep this code private. A scan alone does not authorize collection: the six-digit PIN and staff confirmation are still required.</p>';
         const host=document.getElementById('pickupQrCanvas');
         if(window.QRCode&&host) new QRCode(host,{text:token,width:256,height:256,colorDark:'#24102b',colorLight:'#ffffff',correctLevel:QRCode.CorrectLevel.H});
         else if(host) host.innerHTML='<p class="muted">QR image library did not load. Temporary manual token fallback:</p><textarea class="textarea" readonly rows="3">'+esc(token)+'</textarea>';
@@ -3652,31 +3660,7 @@
       if(!data) return showToast('QR image is not ready yet. Please wait and try again.');
       const w=window.open('','_blank','width=520,height=680'); if(!w) return showToast('Allow pop-ups to print the pickup QR card.');
       w.document.open();
-      w.document.write('<!doctype html><html><head><title>Tiny Toes Pickup QR</title><style>body{font-family:Arial,sans-serif;color:#24102b;text-align:center;padding:28px}h1{font-size:22px}p{font-size:13px;color:#62576a}.card{border:1px solid #ddd;border-radius:16px;padding:22px;max-width:360px;margin:auto}img{width:256px;height:256px;image-rendering:pixelated}small{display:block;margin-top:18px;color:#777}@media print{button{display:none}}
-    /* Tiny Toes production header correction: compact, sticky and never overlays page navigation. */
-    .top-header {
-      position: sticky !important;
-      top: 0 !important;
-      left: auto !important;
-      right: auto !important;
-      padding-top: 0 !important;
-    }
-    .top-header-inner {
-      height: 52px !important;
-      min-height: 52px !important;
-      padding: 6px max(12px, var(--device-gutter, 14px)) !important;
-      gap: 8px !important;
-    }
-    #roleMainContainer {
-      padding-top: 0 !important;
-      scroll-margin-top: 60px;
-    }
-    html { scroll-padding-top: 60px; }
-    .btn, button { scroll-margin-top: 60px; }
-    @media (min-width: 900px) {
-      .top-header-inner { height: 52px !important; min-height: 52px !important; padding-top: 6px !important; padding-bottom: 6px !important; }
-    }
-</style></head><body><div class="card"><h1>Tiny Toes · Authorized Pickup</h1><h2>'+esc(details.learner||'Learner')+'</h2><p>Authorized collector: '+esc(details.collector||'')+'</p><p>Branch: '+esc(details.branch||'')+'</p><img src="'+data+'" alt="Pickup QR code"><small>Present this code at the school collection desk. Six-digit PIN and staff confirmation are still required.</small></div><script>window.onload=function(){window.focus();window.print();};<\/script></body></html>');
+      w.document.write('<!doctype html><html><head><title>Tiny Toes Pickup QR</title><style>body{font-family:Arial,sans-serif;color:#24102b;text-align:center;padding:28px}h1{font-size:22px}p{font-size:13px;color:#62576a}.card{border:1px solid #ddd;border-radius:16px;padding:22px;max-width:360px;margin:auto}img{width:256px;height:256px;image-rendering:pixelated}small{display:block;margin-top:18px;color:#777}@media print{button{display:none}}</style></head><body><div class="card"><h1>Tiny Toes Â· Authorized Pickup</h1><h2>'+esc(details.learner||'Learner')+'</h2><p>Authorized collector: '+esc(details.collector||'')+'</p><p>Branch: '+esc(details.branch||'')+'</p><img src="'+data+'" alt="Pickup QR code"><small>Present this code at the school collection desk. Six-digit PIN and staff confirmation are still required.</small></div><script>window.onload=function(){window.focus();window.print();};<\/script></body></html>');
       w.document.close();
     }
     async function revokePickupQr(recordId) {
@@ -3726,10 +3710,10 @@
       if(!token||!/^\d{6}$/.test(pin)) return showToast('Enter the QR token and six-digit pickup PIN.');
       try {
         const result=await TinyToesAPI.verifyPickupQr(token,pin);
-        if(resultEl) resultEl.innerHTML='<div class="sub-card"><strong>PIN VERIFIED — STAFF CONFIRMATION REQUIRED</strong><p class="muted">'+esc(result.learner_name||result.learner||'Learner identity verified')+' · '+esc(result.collector_name||result.collector||'Authorized collector')+'</p><p class="muted">Check the collector’s identity and confirm the release in person. The QR scan alone does not authorize release.</p></div>';
+        if(resultEl) resultEl.innerHTML='<div class="sub-card"><strong>PIN VERIFIED â STAFF CONFIRMATION REQUIRED</strong><p class="muted">'+esc(result.learner_name||result.learner||'Learner identity verified')+' Â· '+esc(result.collector_name||result.collector||'Authorized collector')+'</p><p class="muted">Check the collectorâs identity and confirm the release in person. The QR scan alone does not authorize release.</p></div>';
         if(pinEl) pinEl.value='';
       } catch(error) {
-        if(resultEl) resultEl.innerHTML='<div class="sub-card"><strong>UNVERIFIED — DO NOT RELEASE</strong><p class="muted">'+esc(error.message||'QR verification failed')+'</p></div>';
+        if(resultEl) resultEl.innerHTML='<div class="sub-card"><strong>UNVERIFIED â DO NOT RELEASE</strong><p class="muted">'+esc(error.message||'QR verification failed')+'</p></div>';
         if(pinEl) pinEl.value='';
       }
     }
@@ -3746,12 +3730,12 @@
       try {
       if(kind==='collection') record.pin=String((document.getElementById('rec_pin')||{}).value||'').trim();
       if(kind==='authorized_pickup') { if(!/^\d{6}$/.test(record.pin||'')) return showToast('Set a 6-digit pickup PIN.'); const salt=Array.from(crypto.getRandomValues(new Uint8Array(16))).map(x=>x.toString(16).padStart(2,'0')).join(''); record.pickupPinSalt=salt; record.pickupPinHash=await hashPickupPin(record.pin,salt); delete record.pin; }
-      if(kind==='collection') { const enteredPin=record.pin||''; delete record.pin; const candidates=(state.receptionRecords||[]).filter(r=>r.kind==='authorized_pickup'&&r.status==='Approved'&&r.branchId===branchId&&String(r.learner||'').trim().toLowerCase()===String(record.learner||'').trim().toLowerCase()&&String(r.name||'').trim().toLowerCase()===String(record.name||'').trim().toLowerCase()&&String(r.phone||'').replace(/\\D/g,'')===String(record.phone||'').replace(/\\D/g,'')); let match=false; for(const auth of candidates){ if(auth.pickupPinHash&&auth.pickupPinSalt&&/^\d{6}$/.test(enteredPin)){ const digest=await hashPickupPin(enteredPin,auth.pickupPinSalt); if(digest===auth.pickupPinHash){match=true;break;} } } record.status=match?'PIN VERIFIED — Staff Confirmation Required':'UNVERIFIED — DO NOT RELEASE'; record.verificationMatched=match; record.pinVerifiedAt=match?new Date().toISOString():''; }
+      if(kind==='collection') { const enteredPin=record.pin||''; delete record.pin; const candidates=(state.receptionRecords||[]).filter(r=>r.kind==='authorized_pickup'&&r.status==='Approved'&&r.branchId===branchId&&String(r.learner||'').trim().toLowerCase()===String(record.learner||'').trim().toLowerCase()&&String(r.name||'').trim().toLowerCase()===String(record.name||'').trim().toLowerCase()&&String(r.phone||'').replace(/\\D/g,'')===String(record.phone||'').replace(/\\D/g,'')); let match=false; for(const auth of candidates){ if(auth.pickupPinHash&&auth.pickupPinSalt&&/^\d{6}$/.test(enteredPin)){ const digest=await hashPickupPin(enteredPin,auth.pickupPinSalt); if(digest===auth.pickupPinHash){match=true;break;} } } record.status=match?'PIN VERIFIED â Staff Confirmation Required':'UNVERIFIED â DO NOT RELEASE'; record.verificationMatched=match; record.pinVerifiedAt=match?new Date().toISOString():''; }
       } catch(pinError) { return showToast('Pickup PIN could not be checked: '+(pinError.message||'Secure verification unavailable')); }
       try {
         await TinyToesAPI.enqueue('reception_record',record.id,'upsert',branchId,record);
         if(kind==='notice'||kind==='collection'||kind==='enquiry'||kind==='appointment'||kind==='admission_application'||kind==='authorized_pickup') {
-          const alert={id:'ralt-'+record.id,kind,recordId:record.id,branchId,title:kind==='admission_application'?'New enrollment application requires review':kind==='authorized_pickup'?'Authorized pickup registration requires approval':kind==='notice'?'Reception notice approval required':kind==='collection'?'Learner collection desk alert':kind==='enquiry'?'New admissions enquiry':'New parent appointment',message:(record.name||record.learner||'Reception')+' · '+(record.details||record.purpose||record.person||'Please review'),createdAt:record.createdAt,read:false};
+          const alert={id:'ralt-'+record.id,kind,recordId:record.id,branchId,title:kind==='admission_application'?'New enrollment application requires review':kind==='authorized_pickup'?'Authorized pickup registration requires approval':kind==='notice'?'Reception notice approval required':kind==='collection'?'Learner collection desk alert':kind==='enquiry'?'New admissions enquiry':'New parent appointment',message:(record.name||record.learner||'Reception')+' Â· '+(record.details||record.purpose||record.person||'Please review'),createdAt:record.createdAt,read:false};
           await TinyToesAPI.enqueue('reception_alert',alert.id,'upsert',branchId,alert);
         }
         if(navigator.onLine) await TinyToesAPI.flushQueue();
@@ -3818,7 +3802,7 @@
           message: currentUser.name + ' registered ' + name + ' at ' + (getBranchById(branchId).shortCode || getBranchById(branchId).name) + '.',
           targetRoles: ['Admin']
         });
-        showToast(saved.queued ? name + ' saved offline — waiting to sync' : name + ' saved to the server');
+        showToast(saved.queued ? name + ' saved offline â waiting to sync' : name + ' saved to the server');
         renderCurrentRoleView();
       } catch (error) {
         showToast('Learner was not saved: ' + (error.message || 'Server error'));
@@ -3826,7 +3810,7 @@
     }
 
     function renderVirtualPaymentBalancesTab(tab = 'virtual_balances') {
-      const back = (target, label) => '<div style="margin-bottom:10px;"><button type="button" class="btn btn-xs btn-soft" onclick="switchRoleTab(\'' + target + '\')">← Back to ' + label + '</button></div>';
+      const back = (target, label) => '<div style="margin-bottom:10px;"><button type="button" class="btn btn-xs btn-soft" onclick="switchRoleTab(\'' + target + '\')">â Back to ' + label + '</button></div>';
       const activeBranches = branches.filter(b => b.active !== false);
       const visibleBranches = activeBranchId === 'all' ? activeBranches : activeBranches.filter(b => b.id === activeBranchId);
       const receipts = (state.receipts || []).filter(r =>
@@ -3846,9 +3830,9 @@
       const branchCards = visibleBranches.map(branch => {
         const branchRows = receipts.filter(r => (r.branchId || 'br-stoneridge') === branch.id);
         const branchTotal = branchRows.reduce((sum, r) => sum + Math.max(0, Math.round(Number(r.totalCents) || 0)), 0);
-        return '<div class="card stack-3"><div class="flex-between"><div><h3 style="margin:0;color:var(--plum);font-size:14px;">' + esc(branch.name) + '</h3><div style="font-size:10.5px;color:var(--muted);">' + esc(branch.shortCode || '') + ' • ' + branchRows.length + ' valid receipts</div></div><strong style="font-size:16px;color:var(--emerald);">' + centsToUSD(branchTotal) + '</strong></div><div class="grid-2">' + methods.map(m => methodCard(branchRows, m)).join('') + '</div></div>';
+        return '<div class="card stack-3"><div class="flex-between"><div><h3 style="margin:0;color:var(--plum);font-size:14px;">' + esc(branch.name) + '</h3><div style="font-size:10.5px;color:var(--muted);">' + esc(branch.shortCode || '') + ' â¢ ' + branchRows.length + ' valid receipts</div></div><strong style="font-size:16px;color:var(--emerald);">' + centsToUSD(branchTotal) + '</strong></div><div class="grid-2">' + methods.map(m => methodCard(branchRows, m)).join('') + '</div></div>';
       }).join('');
-      const dashboardCard = (target, icon, title, description) => '<button type="button" class="sub-card stack-2" style="text-align:left;cursor:pointer;min-height:112px;" onclick="switchRoleTab(\'' + target + '\')"><div class="flex-between"><span style="font-size:22px;">' + icon + '</span><span style="color:var(--plum);font-weight:900;">Open →</span></div><strong style="font-size:13px;color:var(--ink);">' + title + '</strong><span style="font-size:11px;color:var(--muted);">' + description + '</span></button>';
+      const dashboardCard = (target, icon, title, description) => '<button type="button" class="sub-card stack-2" style="text-align:left;cursor:pointer;min-height:112px;" onclick="switchRoleTab(\'' + target + '\')"><div class="flex-between"><span style="font-size:22px;">' + icon + '</span><span style="color:var(--plum);font-weight:900;">Open â</span></div><strong style="font-size:13px;color:var(--ink);">' + title + '</strong><span style="font-size:11px;color:var(--muted);">' + description + '</span></button>';
       if (tab === 'payment_methods') return back('virtual_balances', 'Payment Methods Dashboard') +
         '<div class="card stack-3"><h2 class="section-title">Payment Methods</h2><p style="font-size:12px;color:var(--muted);margin:0;">Recorded collections grouped by payment method for the selected period and branch.</p>' +
         renderPeriodControlsHTML() + '<div class="grid-2">' + methods.map(m => methodCard(receipts, m)).join('') + '</div></div>';
@@ -3859,22 +3843,22 @@
         '<div class="sub-card" style="font-size:10.5px;color:var(--muted);">These are school-recorded receipt totals, not live balances fetched from EcoCash, a bank, or another payment provider. Existing receipt and payment records are not changed.</div></div>';
       return '<div class="card stack-3"><h2 class="section-title">Payment Methods &amp; Balances Dashboard</h2><p style="font-size:12px;color:var(--muted);margin:0;">Review recorded payment channels and their balances without changing any existing receipts or totals.</p>' +
         '<div class="grid-2"><div class="kpi-tile"><div class="kpi-label">Recorded Collections</div><div class="kpi-val">' + centsToUSD(totalCents) + '</div><div class="kpi-sub">' + receipts.length + ' valid receipts</div></div><div class="kpi-tile"><div class="kpi-label">Payment Methods</div><div class="kpi-val">' + methods.length + '</div><div class="kpi-sub">' + virtualMethods.length + ' non-cash / virtual</div></div></div>' +
-        '<div class="grid-2">' + dashboardCard('payment_methods', '💳', 'Payment Methods', 'View collections for Cash, EcoCash, Bank/Swipe and other recorded methods.') + dashboardCard('payment_balances', '📊', 'Payment Balances', 'View totals by branch and payment method.') + '</div></div>';
+        '<div class="grid-2">' + dashboardCard('payment_methods', 'ð³', 'Payment Methods', 'View collections for Cash, EcoCash, Bank/Swipe and other recorded methods.') + dashboardCard('payment_balances', 'ð', 'Payment Balances', 'View totals by branch and payment method.') + '</div></div>';
     }
 
 
     function renderAdminStaffPortalTab(tab) {
       const staffUsers = (state.users || []).filter(u => u.role !== 'Parent');
       const portalUsers = (state.users || []).filter(u => u.role === 'Parent');
-      const backButton = (target, label) => `<div style="margin-bottom:10px;"><button type="button" class="btn btn-xs btn-soft" onclick="switchRoleTab('${target}')">← Back to ${label}</button></div>`;
+      const backButton = (target, label) => `<div style="margin-bottom:10px;"><button type="button" class="btn btn-xs btn-soft" onclick="switchRoleTab('${target}')">â Back to ${label}</button></div>`;
       const dashboardCard = (target, icon, title, description) => `
         <button type="button" class="sub-card stack-2" style="text-align:left;cursor:pointer;min-height:112px;" onclick="switchRoleTab('${target}')">
-          <div class="flex-between"><span style="font-size:22px;">${icon}</span><span style="color:var(--plum);font-weight:900;">Open →</span></div>
+          <div class="flex-between"><span style="font-size:22px;">${icon}</span><span style="color:var(--plum);font-weight:900;">Open â</span></div>
           <strong style="font-size:13px;color:var(--ink);">${title}</strong>
           <span style="font-size:11px;color:var(--muted);">${description}</span>
         </button>`;
       const accountRows = (users, emptyText) => users.length ? users.map(u => {
-        const branch = u.branchId === 'all' ? 'ALL' : (getBranchById(u.branchId)?.shortCode || '—');
+        const branch = u.branchId === 'all' ? 'ALL' : (getBranchById(u.branchId)?.shortCode || 'â');
         return `
           <div class="sub-card flex-between">
             <div class="min-w-0">
@@ -3883,7 +3867,7 @@
                 <span class="badge badge-plum">${esc(u.role)}</span>
                 <span class="badge badge-sky">${esc(branch)}</span>
               </div>
-              <div style="font-size:11.5px;color:var(--muted);">${esc(u.title || '')} • Username: <strong>${esc(u.username || '—')}</strong></div>
+              <div style="font-size:11.5px;color:var(--muted);">${esc(u.title || '')} â¢ Username: <strong>${esc(u.username || 'â')}</strong></div>
             </div>
             <button type="button" onclick="adminToggleUser('${u.id}')" class="btn btn-xs ${u.active !== false ? 'btn-emerald' : 'btn-rose-soft'} shrink-0">${u.active !== false ? 'Active' : 'Disabled'}</button>
           </div>`;
@@ -3928,7 +3912,7 @@
               <label class="label">${portal ? 'Link Parent to Learner' : 'Link Parent to Learner (only if creating a Parent account)'}</label>
               <select id="admULearner" class="select" ${portal ? 'required' : ''}>
                 <option value="">Select learner${portal ? '' : ' (Parent accounts only)'}</option>
-                ${(state.learners || []).filter(l => l.active !== false).map(l => `<option value="${esc(l.id)}">${esc(l.name)} • ${esc(getBranchById(l.branchId)?.name || 'Branch')}</option>`).join('')}
+                ${(state.learners || []).filter(l => l.active !== false).map(l => `<option value="${esc(l.id)}">${esc(l.name)} â¢ ${esc(getBranchById(l.branchId)?.name || 'Branch')}</option>`).join('')}
               </select>
             </div>
             <div>
@@ -3948,9 +3932,9 @@
             <div class="kpi-tile"><div class="kpi-label">Staff Accounts</div><div class="kpi-val">${staffUsers.length}</div></div>
           </div>
           <div class="grid-2">
-            ${dashboardCard('staff_add','➕','Add Staff Login','Create a staff username and password.')}
-            ${dashboardCard('staff_manage','👥','Manage Staff','View staff accounts and enable or disable access.')}
-            ${dashboardCard('portal_accounts','👨‍👩‍👧','Portal Accounts','Open the separate parent and guardian portal dashboard.')}
+            ${dashboardCard('staff_add','â','Add Staff Login','Create a staff username and password.')}
+            ${dashboardCard('staff_manage','ð¥','Manage Staff','View staff accounts and enable or disable access.')}
+            ${dashboardCard('portal_accounts','ð¨âð©âð§','Portal Accounts','Open the separate parent and guardian portal dashboard.')}
           </div>
         </div>`;
       if (tab === 'staff_add') return backButton('staff','Staff Dashboard') + accountForm(false);
@@ -3965,8 +3949,8 @@
             <p style="font-size:12px;color:var(--muted);margin:4px 0 0;">Parent and guardian access is managed separately from staff logins.</p>
           </div>
           <div class="grid-2">
-            ${dashboardCard('portal_add','➕','Add Portal Account','Create a parent or guardian login linked to a learner.')}
-            ${dashboardCard('portal_manage','👨‍👩‍👧','Manage Portal Accounts','View parent accounts and enable or disable access.')}
+            ${dashboardCard('portal_add','â','Add Portal Account','Create a parent or guardian login linked to a learner.')}
+            ${dashboardCard('portal_manage','ð¨âð©âð§','Manage Portal Accounts','View parent accounts and enable or disable access.')}
           </div>
           <div class="kpi-tile"><div class="kpi-label">Parent Portal Accounts</div><div class="kpi-val">${portalUsers.length}</div></div>
         </div>`;
@@ -3987,12 +3971,12 @@
 
 
     function featureBackButton(target,label){
-      return '<div style="margin-bottom:10px;"><button type="button" class="btn btn-xs btn-soft" onclick="switchRoleTab(\''+target+'\')">← Back to '+label+'</button></div>';
+      return '<div style="margin-bottom:10px;"><button type="button" class="btn btn-xs btn-soft" onclick="switchRoleTab(\''+target+'\')">â Back to '+label+'</button></div>';
     }
 
     let branchPerformanceCache = null, branchPerformanceLoadedAt = 0, branchPerformanceLoading = false;
     function renderBranchPerformanceTab() {
-      return '<div class="card stack-3"><div class="flex-between"><div><h2 class="section-title">Branch Performance Overview</h2><p style="margin:4px 0 0;color:var(--muted);font-size:12px;">Compare branch strengths, operational concerns and weekly activity using saved school records.</p></div><button type="button" class="btn btn-xs btn-plum-soft" onclick="refreshBranchPerformance(true)">Refresh</button></div><div id="branchPerformanceResults" class="stack-3"><div class="sub-card">Loading branch performance…</div></div></div>';
+      return '<div class="card stack-3"><div class="flex-between"><div><h2 class="section-title">Branch Performance Overview</h2><p style="margin:4px 0 0;color:var(--muted);font-size:12px;">Compare branch strengths, operational concerns and weekly activity using saved school records.</p></div><button type="button" class="btn btn-xs btn-plum-soft" onclick="refreshBranchPerformance(true)">Refresh</button></div><div id="branchPerformanceResults" class="stack-3"><div class="sub-card">Loading branch performanceâ¦</div></div></div>';
     }
     function renderBranchPerformanceResults(report) {
       const host=document.getElementById('branchPerformanceResults');if(!host)return;
@@ -4002,15 +3986,15 @@
         const rank=b.rank?'#'+b.rank:'Not ranked';
         const strengths=(b.strengths||[]).map(x=>'<li>'+esc(x)+'</li>').join('')||'<li>No confirmed strengths yet.</li>';
         const concerns=(b.attention||[]).map(x=>'<li>'+esc(x)+'</li>').join('')||'<li>No urgent concerns recorded.</li>';
-        return '<div class="sub-card stack-2"><div class="flex-between"><div><strong>'+esc(b.name)+'</strong><div style="font-size:10px;color:var(--muted);">'+esc(rank)+' • '+Number(b.learners||0)+' active learners • '+Number(b.staff||0)+' staff accounts</div></div><span class="badge '+tone+'">'+esc(b.status)+'</span></div><div class="grid-2"><div><div class="kpi-label">Attendance</div><strong>'+(b.attendanceRate===null?'No data':Number(b.attendanceRate)+'%')+'</strong><div class="kpi-sub">'+Number(b.attendanceTotal||0)+' records</div></div><div><div class="kpi-label">Collections</div><strong>'+money(b.paymentsMinor)+'</strong><div class="kpi-sub">'+Number(b.paymentCount||0)+' payments</div></div><div><div class="kpi-label">Expenses</div><strong>'+money(b.expensesMinor)+'</strong><div class="kpi-sub">'+Number(b.expenseCount||0)+' entries</div></div><div><div class="kpi-label">Pending approvals</div><strong>'+Number(b.pendingApprovals||0)+'</strong><div class="kpi-sub">'+Number(b.receptionCount||0)+' reception activities</div></div></div><div><strong style="font-size:11px;color:var(--emerald);">Strengths</strong><ul style="font-size:11px;color:var(--muted);padding-left:18px;margin:4px 0 0;">'+strengths+'</ul></div><div><strong style="font-size:11px;color:var(--crimson);">Needs attention</strong><ul style="font-size:11px;color:var(--muted);padding-left:18px;margin:4px 0 0;">'+concerns+'</ul></div></div>';
+        return '<div class="sub-card stack-2"><div class="flex-between"><div><strong>'+esc(b.name)+'</strong><div style="font-size:10px;color:var(--muted);">'+esc(rank)+' â¢ '+Number(b.learners||0)+' active learners â¢ '+Number(b.staff||0)+' staff accounts</div></div><span class="badge '+tone+'">'+esc(b.status)+'</span></div><div class="grid-2"><div><div class="kpi-label">Attendance</div><strong>'+(b.attendanceRate===null?'No data':Number(b.attendanceRate)+'%')+'</strong><div class="kpi-sub">'+Number(b.attendanceTotal||0)+' records</div></div><div><div class="kpi-label">Collections</div><strong>'+money(b.paymentsMinor)+'</strong><div class="kpi-sub">'+Number(b.paymentCount||0)+' payments</div></div><div><div class="kpi-label">Expenses</div><strong>'+money(b.expensesMinor)+'</strong><div class="kpi-sub">'+Number(b.expenseCount||0)+' entries</div></div><div><div class="kpi-label">Pending approvals</div><strong>'+Number(b.pendingApprovals||0)+'</strong><div class="kpi-sub">'+Number(b.receptionCount||0)+' reception activities</div></div></div><div><strong style="font-size:11px;color:var(--emerald);">Strengths</strong><ul style="font-size:11px;color:var(--muted);padding-left:18px;margin:4px 0 0;">'+strengths+'</ul></div><div><strong style="font-size:11px;color:var(--crimson);">Needs attention</strong><ul style="font-size:11px;color:var(--muted);padding-left:18px;margin:4px 0 0;">'+concerns+'</ul></div></div>';
       };
       const ranked=branches.filter(b=>b.rank).sort((a,b)=>a.rank-b.rank);
-      host.innerHTML='<div class="sub-card"><div class="flex-between"><strong style="font-size:12px;">Review period</strong><span class="badge badge-sky">'+esc(report.period?.from||'')+' to '+esc(report.period?.to||'')+'</span></div><div style="font-size:10px;color:var(--muted);margin-top:5px;">Ranking uses attendance performance adjusted for pending receipt-void approvals. Branches without attendance data are not ranked. Financial totals are activity figures, not collection-rate targets.</div></div>'+(ranked.length>1?'<div class="sub-card"><strong style="font-size:12px;">Branch ranking</strong><ol style="font-size:12px;padding-left:20px;margin:8px 0 0;">'+ranked.map(b=>'<li>'+esc(b.name)+' — '+Number(b.score)+' points</li>').join('')+'</ol></div>':branches.length>1?'<div class="sub-card" style="font-size:11px;color:var(--muted);">Not enough comparable attendance data to rank branches yet.</div>':branches.length===1?'<div class="sub-card" style="font-size:11px;color:var(--muted);">Only one active branch is currently registered. Branch comparisons will appear when more branches are added.</div>':'<div class="sub-card">No active branches were found.</div>')+branches.map(card).join('')+'<div style="font-size:10px;color:var(--muted);">Generated '+esc(report.generatedAt||'')+'</div>';
+      host.innerHTML='<div class="sub-card"><div class="flex-between"><strong style="font-size:12px;">Review period</strong><span class="badge badge-sky">'+esc(report.period?.from||'')+' to '+esc(report.period?.to||'')+'</span></div><div style="font-size:10px;color:var(--muted);margin-top:5px;">Ranking uses attendance performance adjusted for pending receipt-void approvals. Branches without attendance data are not ranked. Financial totals are activity figures, not collection-rate targets.</div></div>'+(ranked.length>1?'<div class="sub-card"><strong style="font-size:12px;">Branch ranking</strong><ol style="font-size:12px;padding-left:20px;margin:8px 0 0;">'+ranked.map(b=>'<li>'+esc(b.name)+' â '+Number(b.score)+' points</li>').join('')+'</ol></div>':branches.length>1?'<div class="sub-card" style="font-size:11px;color:var(--muted);">Not enough comparable attendance data to rank branches yet.</div>':branches.length===1?'<div class="sub-card" style="font-size:11px;color:var(--muted);">Only one active branch is currently registered. Branch comparisons will appear when more branches are added.</div>':'<div class="sub-card">No active branches were found.</div>')+branches.map(card).join('')+'<div style="font-size:10px;color:var(--muted);">Generated '+esc(report.generatedAt||'')+'</div>';
     }
     async function refreshBranchPerformance(force) {
       const host=document.getElementById('branchPerformanceResults');if(!host||!currentUser||currentUser.role!=='Admin'||branchPerformanceLoading)return;
       if(!force&&branchPerformanceCache&&Date.now()-branchPerformanceLoadedAt<60000){renderBranchPerformanceResults(branchPerformanceCache);return;}
-      branchPerformanceLoading=true;host.innerHTML='<div class="sub-card">Refreshing branch performance…</div>';
+      branchPerformanceLoading=true;host.innerHTML='<div class="sub-card">Refreshing branch performanceâ¦</div>';
       try{const report=await TinyToesAPI.branchPerformance();branchPerformanceCache=report;branchPerformanceLoadedAt=Date.now();renderBranchPerformanceResults(report);}
       catch(error){host.innerHTML='<div class="sub-card" style="color:var(--crimson);">Could not load branch performance. '+esc(error.message||'Check your connection and try again.')+'</div>';}
       finally{branchPerformanceLoading=false;}
@@ -4036,15 +4020,15 @@
       const expenses=(state.expenses||[]).filter(e=>matchesActiveBranch(e.branchId));
       const income=receipts.reduce((n,r)=>n+Math.max(0,Number(r.totalCents||0)),0);
       const spend=expenses.reduce((n,e)=>n+Math.max(0,Number(e.amountCents||0)),0);
-      const card=(id,icon,title,desc)=>'<button type="button" class="sub-card stack-2" style="text-align:left;cursor:pointer;min-height:105px;" onclick="switchRoleTab(\''+id+'\')"><div class="flex-between"><span style="font-size:22px;">'+icon+'</span><strong style="color:var(--plum);">Open →</strong></div><strong>'+title+'</strong><span style="font-size:11px;color:var(--muted);">'+desc+'</span></button>';
-      return '<div class="card stack-3"><h2 class="section-title">Management Overview</h2><p style="margin:0;color:var(--muted);font-size:12px;">School activity and management tools for '+esc(getBranchLabel(activeBranchId))+'.</p><div class="grid-2"><div class="kpi-tile"><div class="kpi-label">Active Learners</div><div class="kpi-val">'+learners.length+'</div></div><div class="kpi-tile"><div class="kpi-label">Staff Accounts</div><div class="kpi-val">'+staff.length+'</div></div><div class="kpi-tile"><div class="kpi-label">Recorded Income</div><div class="kpi-val">'+centsToUSD(income)+'</div><div class="kpi-sub">'+receipts.length+' receipts</div></div><div class="kpi-tile"><div class="kpi-label">Recorded Expenses</div><div class="kpi-val">'+centsToUSD(spend)+'</div><div class="kpi-sub">'+expenses.length+' entries</div></div></div></div><div class="card stack-3"><h2 class="section-title">Management Tools</h2><div class="grid-2">'+card('lesson_plans','📚','Lesson Planner','Plan class activities and learning objectives.')+card('parent_messages','💬','Parent–Teacher Messages','Private conversations linked to each learner.')+card('transport','🚌','Transport Management','Maintain routes and learner transport assignments.')+'</div></div>';
+      const card=(id,icon,title,desc)=>'<button type="button" class="sub-card stack-2" style="text-align:left;cursor:pointer;min-height:105px;" onclick="switchRoleTab(\''+id+'\')"><div class="flex-between"><span style="font-size:22px;">'+icon+'</span><strong style="color:var(--plum);">Open â</strong></div><strong>'+title+'</strong><span style="font-size:11px;color:var(--muted);">'+desc+'</span></button>';
+      return '<div class="card stack-3"><h2 class="section-title">Management Overview</h2><p style="margin:0;color:var(--muted);font-size:12px;">School activity and management tools for '+esc(getBranchLabel(activeBranchId))+'.</p><div class="grid-2"><div class="kpi-tile"><div class="kpi-label">Active Learners</div><div class="kpi-val">'+learners.length+'</div></div><div class="kpi-tile"><div class="kpi-label">Staff Accounts</div><div class="kpi-val">'+staff.length+'</div></div><div class="kpi-tile"><div class="kpi-label">Recorded Income</div><div class="kpi-val">'+centsToUSD(income)+'</div><div class="kpi-sub">'+receipts.length+' receipts</div></div><div class="kpi-tile"><div class="kpi-label">Recorded Expenses</div><div class="kpi-val">'+centsToUSD(spend)+'</div><div class="kpi-sub">'+expenses.length+' entries</div></div></div></div><div class="card stack-3"><h2 class="section-title">Management Tools</h2><div class="grid-2">'+card('lesson_plans','ð','Lesson Planner','Plan class activities and learning objectives.')+card('parent_messages','ð¬','ParentâTeacher Messages','Private conversations linked to each learner.')+card('transport','ð','Transport Management','Maintain routes and learner transport assignments.')+'</div></div>';
     }
     function renderLessonPlannerTab(role){
       const isAdmin=role==='admin',learners=isAdmin?(state.learners||[]).filter(l=>matchesActiveBranch(l.branchId)):getTeacherLearners();
       const rows=(state.lessonPlans||[]).filter(p=>matchesActiveBranch(p.branchId)).sort((a,b)=>String(b.date||'').localeCompare(String(a.date||'')));
       const back=isAdmin?featureBackButton('management_overview','Management Overview'):featureBackButton('attendance','Teacher Dashboard');
       const classes=Array.from(new Set(learners.map(l=>l.group||'Class')));
-      return back+'<div class="card stack-3"><h2 class="section-title">Lesson Planner</h2><p style="font-size:12px;color:var(--muted);margin:0;">Create and review class plans. Plans are saved to the sync queue when offline.</p><form class="stack-2" onsubmit="saveLessonPlan(event)"><div class="grid-2"><div><label class="label">Lesson date</label><input class="input" id="lessonDate" type="date" required value="'+getTodayISO()+'"></div><div><label class="label">Class</label><select class="select" id="lessonClass" required>'+classes.map(g=>'<option value="'+esc(g)+'">'+esc(g)+'</option>').join('')+'</select></div></div><div><label class="label">Lesson / Activity Title</label><input class="input" id="lessonTitle" required maxlength="120" placeholder="e.g. Counting and number recognition"></div><div><label class="label">Learning Objectives</label><textarea class="textarea" id="lessonObjectives" rows="2" required placeholder="What should learners understand or practise?"></textarea></div><div><label class="label">Materials & Activities</label><textarea class="textarea" id="lessonMaterials" rows="2" placeholder="Materials, steps and activities"></textarea></div><button class="btn btn-plum w-full" type="submit">Save Lesson Plan</button></form></div><div class="card stack-2"><h2 class="section-title">Saved Lesson Plans</h2>'+(rows.map(p=>'<div class="sub-card stack-2"><div class="flex-between"><strong>'+esc(p.title||'Lesson')+'</strong><span class="badge badge-sky">'+esc(p.date||'')+'</span></div><div style="font-size:11px;color:var(--muted);">'+esc(p.className||'')+' • '+esc(p.teacherName||'')+'</div><div style="font-size:12px;">'+esc(p.objectives||'')+'</div><div style="font-size:11px;color:var(--muted);">'+esc(p.materials||'')+'</div></div>').join('')||'<p style="font-size:12px;color:var(--muted);">No lesson plans saved yet.</p>')+'</div>';
+      return back+'<div class="card stack-3"><h2 class="section-title">Lesson Planner</h2><p style="font-size:12px;color:var(--muted);margin:0;">Create and review class plans. Plans are saved to the sync queue when offline.</p><form class="stack-2" onsubmit="saveLessonPlan(event)"><div class="grid-2"><div><label class="label">Lesson date</label><input class="input" id="lessonDate" type="date" required value="'+getTodayISO()+'"></div><div><label class="label">Class</label><select class="select" id="lessonClass" required>'+classes.map(g=>'<option value="'+esc(g)+'">'+esc(g)+'</option>').join('')+'</select></div></div><div><label class="label">Lesson / Activity Title</label><input class="input" id="lessonTitle" required maxlength="120" placeholder="e.g. Counting and number recognition"></div><div><label class="label">Learning Objectives</label><textarea class="textarea" id="lessonObjectives" rows="2" required placeholder="What should learners understand or practise?"></textarea></div><div><label class="label">Materials & Activities</label><textarea class="textarea" id="lessonMaterials" rows="2" placeholder="Materials, steps and activities"></textarea></div><button class="btn btn-plum w-full" type="submit">Save Lesson Plan</button></form></div><div class="card stack-2"><h2 class="section-title">Saved Lesson Plans</h2>'+(rows.map(p=>'<div class="sub-card stack-2"><div class="flex-between"><strong>'+esc(p.title||'Lesson')+'</strong><span class="badge badge-sky">'+esc(p.date||'')+'</span></div><div style="font-size:11px;color:var(--muted);">'+esc(p.className||'')+' â¢ '+esc(p.teacherName||'')+'</div><div style="font-size:12px;">'+esc(p.objectives||'')+'</div><div style="font-size:11px;color:var(--muted);">'+esc(p.materials||'')+'</div></div>').join('')||'<p style="font-size:12px;color:var(--muted);">No lesson plans saved yet.</p>')+'</div>';
     }
     async function saveLessonPlan(e){
       e.preventDefault();
@@ -4059,8 +4043,8 @@
       const availableIds=new Set(available.map(l=>String(l.id)));
       const messages=(state.parentMessages||[]).filter(m=>matchesActiveBranch(m.branchId)&&(isParent?String(m.learnerId)===childId:availableIds.has(String(m.learnerId)))).sort((a,b)=>String(a.sentAt||a.date||'').localeCompare(String(b.sentAt||b.date||'')));
       const back=isParent?featureBackButton('child','Parent Portal'):role==='admin'?featureBackButton('management_overview','Management Overview'):featureBackButton('attendance','Teacher Dashboard');
-      const select=isParent?'<input type="hidden" id="messageLearner" value="'+esc(childId)+'">':'<div><label class="label">Learner</label><select class="select" id="messageLearner" required>'+available.map(l=>'<option value="'+esc(l.id)+'">'+esc(l.name)+' • '+esc(l.group||'')+'</option>').join('')+'</select></div>';
-      return back+'<div class="card stack-3"><h2 class="section-title">'+(isParent?'Message the School':'Parent–Teacher Messaging')+'</h2><p style="font-size:12px;color:var(--muted);margin:0;">Each conversation is linked to one learner and is visible only to that learner’s parent account and authorised school staff.</p><form class="stack-2" onsubmit="sendParentMessage(event,\''+role+'\')">'+select+'<div><label class="label">Message</label><textarea class="textarea" id="messageBody" rows="3" maxlength="1500" required placeholder="Write your message..."></textarea></div><button class="btn btn-plum w-full" type="submit">Send Message</button></form></div><div class="card stack-2"><h2 class="section-title">Conversation</h2>'+(messages.map(m=>'<div class="sub-card stack-2"><div class="flex-between"><strong>'+esc(m.senderName||m.senderRole||'School')+'</strong><span style="font-size:10px;color:var(--muted);">'+esc(m.sentAt||m.date||'')+'</span></div><div style="font-size:12px;white-space:pre-wrap;">'+esc(m.body||'')+'</div></div>').join('')||'<p style="font-size:12px;color:var(--muted);">No messages yet.</p>')+'</div>';
+      const select=isParent?'<input type="hidden" id="messageLearner" value="'+esc(childId)+'">':'<div><label class="label">Learner</label><select class="select" id="messageLearner" required>'+available.map(l=>'<option value="'+esc(l.id)+'">'+esc(l.name)+' â¢ '+esc(l.group||'')+'</option>').join('')+'</select></div>';
+      return back+'<div class="card stack-3"><h2 class="section-title">'+(isParent?'Message the School':'ParentâTeacher Messaging')+'</h2><p style="font-size:12px;color:var(--muted);margin:0;">Each conversation is linked to one learner and is visible only to that learnerâs parent account and authorised school staff.</p><form class="stack-2" onsubmit="sendParentMessage(event,\''+role+'\')">'+select+'<div><label class="label">Message</label><textarea class="textarea" id="messageBody" rows="3" maxlength="1500" required placeholder="Write your message..."></textarea></div><button class="btn btn-plum w-full" type="submit">Send Message</button></form></div><div class="card stack-2"><h2 class="section-title">Conversation</h2>'+(messages.map(m=>'<div class="sub-card stack-2"><div class="flex-between"><strong>'+esc(m.senderName||m.senderRole||'School')+'</strong><span style="font-size:10px;color:var(--muted);">'+esc(m.sentAt||m.date||'')+'</span></div><div style="font-size:12px;white-space:pre-wrap;">'+esc(m.body||'')+'</div></div>').join('')||'<p style="font-size:12px;color:var(--muted);">No messages yet.</p>')+'</div>';
     }
     async function sendParentMessage(e,role){
       e.preventDefault();const learnerId=document.getElementById('messageLearner').value,learner=(state.learners||[]).find(l=>String(l.id)===String(learnerId));
@@ -4074,8 +4058,8 @@
       const learners=isParent?(state.learners||[]).filter(l=>String(l.id)===String(currentUser.learnerId||'')):(state.learners||[]).filter(l=>matchesActiveBranch(l.branchId));
       const rows=(state.transport||[]).filter(t=>matchesActiveBranch(t.branchId)&&(!isParent||String(t.learnerId)===String(currentUser.learnerId||'')));
       const back=isParent?featureBackButton('child','Parent Portal'):isAdmin?featureBackButton('management_overview','Management Overview'):featureBackButton('finance','Finance Dashboard');
-      const form=isParent?'':'<div class="card stack-3"><h2 class="section-title">Add Transport Assignment</h2><form class="stack-2" onsubmit="saveTransportRecord(event)"><div><label class="label">Learner</label><select class="select" id="transportLearner" required>'+learners.map(l=>'<option value="'+esc(l.id)+'">'+esc(l.name)+' • '+esc(l.group||'')+'</option>').join('')+'</select></div><div><label class="label">Route / Service Name</label><input class="input" id="transportRoute" required placeholder="e.g. Avondale North Route"></div><div class="grid-2"><div><label class="label">Vehicle</label><input class="input" id="transportVehicle" placeholder="Vehicle / registration"></div><div><label class="label">Driver</label><input class="input" id="transportDriver" placeholder="Driver name"></div></div><div class="grid-2"><div><label class="label">Driver Phone</label><input class="input" id="transportPhone" type="tel" placeholder="Contact number"></div><div><label class="label">Monthly Fee (USD)</label><input class="input" id="transportFee" type="number" min="0" step="0.01" placeholder="0.00"></div></div><button class="btn btn-plum w-full" type="submit">Save Transport Assignment</button></form></div>';
-      return back+'<div class="card stack-2"><h2 class="section-title">Transport Management</h2><p style="font-size:12px;color:var(--muted);margin:0;">Learner-linked transport details. Parent accounts only receive the assignment attached to their own learner.</p></div>'+form+'<div class="card stack-2"><h2 class="section-title">'+(isParent?'My Child Transport':'Transport Assignments')+'</h2>'+(rows.map(t=>'<div class="sub-card stack-2"><strong>'+esc(t.routeName||'Transport Route')+'</strong><div style="font-size:12px;">'+esc((learners.find(l=>String(l.id)===String(t.learnerId))||{}).name||'Learner')+'</div><div style="font-size:11px;color:var(--muted);">'+esc(t.vehicle||'Vehicle not set')+' • '+esc(t.driver||'Driver not set')+'</div><div style="font-size:11px;color:var(--muted);">'+esc(t.driverPhone||'')+' • '+centsToUSD(Math.round(Number(t.monthlyFee||0)*100))+'/month</div></div>').join('')||'<p style="font-size:12px;color:var(--muted);">No transport assignments recorded.</p>')+'</div>';
+      const form=isParent?'':'<div class="card stack-3"><h2 class="section-title">Add Transport Assignment</h2><form class="stack-2" onsubmit="saveTransportRecord(event)"><div><label class="label">Learner</label><select class="select" id="transportLearner" required>'+learners.map(l=>'<option value="'+esc(l.id)+'">'+esc(l.name)+' â¢ '+esc(l.group||'')+'</option>').join('')+'</select></div><div><label class="label">Route / Service Name</label><input class="input" id="transportRoute" required placeholder="e.g. Avondale North Route"></div><div class="grid-2"><div><label class="label">Vehicle</label><input class="input" id="transportVehicle" placeholder="Vehicle / registration"></div><div><label class="label">Driver</label><input class="input" id="transportDriver" placeholder="Driver name"></div></div><div class="grid-2"><div><label class="label">Driver Phone</label><input class="input" id="transportPhone" type="tel" placeholder="Contact number"></div><div><label class="label">Monthly Fee (USD)</label><input class="input" id="transportFee" type="number" min="0" step="0.01" placeholder="0.00"></div></div><button class="btn btn-plum w-full" type="submit">Save Transport Assignment</button></form></div>';
+      return back+'<div class="card stack-2"><h2 class="section-title">Transport Management</h2><p style="font-size:12px;color:var(--muted);margin:0;">Learner-linked transport details. Parent accounts only receive the assignment attached to their own learner.</p></div>'+form+'<div class="card stack-2"><h2 class="section-title">'+(isParent?'My Child Transport':'Transport Assignments')+'</h2>'+(rows.map(t=>'<div class="sub-card stack-2"><strong>'+esc(t.routeName||'Transport Route')+'</strong><div style="font-size:12px;">'+esc((learners.find(l=>String(l.id)===String(t.learnerId))||{}).name||'Learner')+'</div><div style="font-size:11px;color:var(--muted);">'+esc(t.vehicle||'Vehicle not set')+' â¢ '+esc(t.driver||'Driver not set')+'</div><div style="font-size:11px;color:var(--muted);">'+esc(t.driverPhone||'')+' â¢ '+centsToUSD(Math.round(Number(t.monthlyFee||0)*100))+'/month</div></div>').join('')||'<p style="font-size:12px;color:var(--muted);">No transport assignments recorded.</p>')+'</div>';
     }
     async function saveTransportRecord(e){
       e.preventDefault();const learner=(state.learners||[]).find(l=>String(l.id)===String(document.getElementById('transportLearner').value));if(!learner){showToast('Select a learner');return;}
@@ -4092,19 +4076,19 @@
       const back="";
       const view=window.tinyToesCreditsView||"dashboard";
       const go=(v)=>"window.tinyToesCreditsView='"+v+"';renderCurrentRoleView()";
-      const home='<div class="flex-between" style="margin-bottom:10px;"><button type="button" class="btn btn-xs btn-soft" onclick="'+go("dashboard")+'">← Back to Credits Dashboard</button></div>';
-      const learnerOptions=learners.map(l=>'<option value="'+esc(l.id)+'">'+esc(l.name)+' • '+esc(l.group||"Learner")+' • '+esc(getBranchById(l.branchId)?.shortCode||"Branch")+'</option>').join("");
-      const creditOptions=credits.filter(c=>Number(c.remainingCents)>0).map(c=>{const l=state.learners.find(x=>x.id===c.learnerId);return '<option value="'+esc(c.id)+'">'+esc(l?.name||c.learnerId)+' • '+c.academicYear+' T'+c.academicTerm+' • '+centsToUSD(c.remainingCents)+'</option>'}).join("");
+      const home='<div class="flex-between" style="margin-bottom:10px;"><button type="button" class="btn btn-xs btn-soft" onclick="'+go("dashboard")+'">â Back to Credits Dashboard</button></div>';
+      const learnerOptions=learners.map(l=>'<option value="'+esc(l.id)+'">'+esc(l.name)+' â¢ '+esc(l.group||"Learner")+' â¢ '+esc(getBranchById(l.branchId)?.shortCode||"Branch")+'</option>').join("");
+      const creditOptions=credits.filter(c=>Number(c.remainingCents)>0).map(c=>{const l=state.learners.find(x=>x.id===c.learnerId);return '<option value="'+esc(c.id)+'">'+esc(l?.name||c.learnerId)+' â¢ '+c.academicYear+' T'+c.academicTerm+' â¢ '+centsToUSD(c.remainingCents)+'</option>'}).join("");
       const categories=FEE_CATEGORIES.map(c=>'<option value="'+esc(c.key)+'">'+esc(c.label)+'</option>').join("");
-      const creditRows=credits.length?credits.slice().sort((a,b)=>String(b.createdAt||"").localeCompare(String(a.createdAt||""))).map(c=>{const l=state.learners.find(x=>x.id===c.learnerId);return '<div class="sub-card stack-1"><div class="flex-between"><strong>'+esc(l?.name||c.learnerId)+'</strong><strong>'+centsToUSD(c.remainingCents)+' available</strong></div><div style="font-size:11px;color:var(--muted);">'+esc(c.reason||"Fee credit")+' • '+c.academicYear+' Term '+c.academicTerm+' • Applied '+centsToUSD(c.appliedCents||0)+'</div></div>'}).join(""):'<p style="font-size:12px;color:var(--muted);">No fee credits recorded yet.</p>';
-      const accountRows=accounts.length?accounts.slice().sort((a,b)=>String(b.createdAt||"").localeCompare(String(a.createdAt||""))).map(c=>{const l=state.learners.find(x=>x.id===c.learnerId);return '<div class="sub-card stack-1"><div class="flex-between"><strong>'+esc(l?.name||c.learnerId)+'</strong><strong>'+centsToUSD(c.outstandingCents)+' outstanding</strong></div><div style="font-size:11px;color:var(--muted);">'+esc(c.reason||"Pay-later fees")+' • Due '+esc(c.dueDate||"Not set")+' • Original '+centsToUSD(c.originalAmountCents)+' • Repayments '+(c.repaymentHistory||[]).length+'</div></div>'}).join(""):'<p style="font-size:12px;color:var(--muted);">No pay-later accounts recorded yet.</p>';
+      const creditRows=credits.length?credits.slice().sort((a,b)=>String(b.createdAt||"").localeCompare(String(a.createdAt||""))).map(c=>{const l=state.learners.find(x=>x.id===c.learnerId);return '<div class="sub-card stack-1"><div class="flex-between"><strong>'+esc(l?.name||c.learnerId)+'</strong><strong>'+centsToUSD(c.remainingCents)+' available</strong></div><div style="font-size:11px;color:var(--muted);">'+esc(c.reason||"Fee credit")+' â¢ '+c.academicYear+' Term '+c.academicTerm+' â¢ Applied '+centsToUSD(c.appliedCents||0)+'</div></div>'}).join(""):'<p style="font-size:12px;color:var(--muted);">No fee credits recorded yet.</p>';
+      const accountRows=accounts.length?accounts.slice().sort((a,b)=>String(b.createdAt||"").localeCompare(String(a.createdAt||""))).map(c=>{const l=state.learners.find(x=>x.id===c.learnerId);return '<div class="sub-card stack-1"><div class="flex-between"><strong>'+esc(l?.name||c.learnerId)+'</strong><strong>'+centsToUSD(c.outstandingCents)+' outstanding</strong></div><div style="font-size:11px;color:var(--muted);">'+esc(c.reason||"Pay-later fees")+' â¢ Due '+esc(c.dueDate||"Not set")+' â¢ Original '+centsToUSD(c.originalAmountCents)+' â¢ Repayments '+(c.repaymentHistory||[]).length+'</div></div>'}).join(""):'<p style="font-size:12px;color:var(--muted);">No pay-later accounts recorded yet.</p>';
       const activity=[...credits.map(c=>({date:c.createdAt||"",type:"Fee credit",learnerId:c.learnerId,amount:centsToUSD(c.amountCents||0),detail:c.reason||"Fee credit"})),...accounts.map(c=>({date:c.createdAt||"",type:"Pay-later account",learnerId:c.learnerId,amount:centsToUSD(c.originalAmountCents||0),detail:c.reason||"Pay-later fees"})),...accounts.flatMap(c=>(c.repaymentHistory||[]).map(r=>({date:r.date||"",type:"Repayment",learnerId:c.learnerId,amount:centsToUSD(r.amountCents||0),detail:"Receipt "+(r.receiptNo||"")})))].sort((a,b)=>String(b.date).localeCompare(String(a.date)));
-      const activityRows=activity.length?activity.map(a=>{const l=state.learners.find(x=>x.id===a.learnerId);return '<div class="sub-card flex-between"><div><strong>'+esc(a.type)+' • '+esc(l?.name||a.learnerId)+'</strong><small style="display:block;color:var(--muted);">'+esc(a.detail)+' • '+esc(a.date||"Date not set")+'</small></div><strong>'+a.amount+'</strong></div>'}).join(""):'<p style="font-size:12px;color:var(--muted);">No credit or pay-later activity recorded yet.</p>';
-      const dashboard=back+'<div class="card stack-3"><h2 class="section-title">Credits & Pay Later</h2><p style="margin:4px 0 0;color:var(--muted);font-size:12px;">Manage learner fee credits, approved amounts due and repayments.</p><div class="grid-2"><div class="kpi-tile"><div class="kpi-label">Available Fee Credits</div><div class="kpi-val" style="color:var(--emerald);">'+centsToUSD(available)+'</div><div class="kpi-sub">'+credits.filter(c=>Number(c.remainingCents)>0).length+' available records</div></div><div class="kpi-tile"><div class="kpi-label">Outstanding Pay Later</div><div class="kpi-val" style="color:var(--amber);">'+centsToUSD(outstanding)+'</div><div class="kpi-sub">'+accounts.filter(c=>Number(c.outstandingCents)>0).length+' open accounts</div></div></div><p style="margin:0;color:var(--muted);font-size:11px;">Credits reduce fees only when applied. Pay-later balances are already included in amounts owed and are not added twice to arrears. Neither is counted as cash income.</p></div><div class="card stack-2"><button type="button" class="w-full" style="text-align:left;" onclick="'+go("credits")+'"><div class="flex-between"><strong>1. Fee Credits</strong><span class="badge badge-plum">Open →</span></div><p style="margin:4px 0 0;color:var(--muted);font-size:12px;">Create, carry forward and apply learner overpayments. '+credits.length+' records.</p></button></div><div class="card stack-2"><button type="button" class="w-full" style="text-align:left;" onclick="'+go("accounts")+'"><div class="flex-between"><strong>2. Pay-Later Accounts</strong><span class="badge badge-plum">Open →</span></div><p style="margin:4px 0 0;color:var(--muted);font-size:12px;">Create approved amounts due and monitor balances. '+accounts.filter(c=>Number(c.outstandingCents)>0).length+' open accounts.</p></button></div><div class="card stack-2"><button type="button" class="w-full" style="text-align:left;" onclick="'+go("repayments")+'"><div class="flex-between"><strong>3. Repayments</strong><span class="badge badge-plum">Open →</span></div><p style="margin:4px 0 0;color:var(--muted);font-size:12px;">Review how cashiers record repayments and issue official receipts.</p></button></div><div class="card stack-2"><button type="button" class="w-full" style="text-align:left;" onclick="'+go("activity")+'"><div class="flex-between"><strong>4. Activity History</strong><span class="badge badge-plum">Open →</span></div><p style="margin:4px 0 0;color:var(--muted);font-size:12px;">Review credit, pay-later and repayment activity. '+activity.length+' entries.</p></button></div>';
+      const activityRows=activity.length?activity.map(a=>{const l=state.learners.find(x=>x.id===a.learnerId);return '<div class="sub-card flex-between"><div><strong>'+esc(a.type)+' â¢ '+esc(l?.name||a.learnerId)+'</strong><small style="display:block;color:var(--muted);">'+esc(a.detail)+' â¢ '+esc(a.date||"Date not set")+'</small></div><strong>'+a.amount+'</strong></div>'}).join(""):'<p style="font-size:12px;color:var(--muted);">No credit or pay-later activity recorded yet.</p>';
+      const dashboard=back+'<div class="card stack-3"><h2 class="section-title">Credits & Pay Later</h2><p style="margin:4px 0 0;color:var(--muted);font-size:12px;">Manage learner fee credits, approved amounts due and repayments.</p><div class="grid-2"><div class="kpi-tile"><div class="kpi-label">Available Fee Credits</div><div class="kpi-val" style="color:var(--emerald);">'+centsToUSD(available)+'</div><div class="kpi-sub">'+credits.filter(c=>Number(c.remainingCents)>0).length+' available records</div></div><div class="kpi-tile"><div class="kpi-label">Outstanding Pay Later</div><div class="kpi-val" style="color:var(--amber);">'+centsToUSD(outstanding)+'</div><div class="kpi-sub">'+accounts.filter(c=>Number(c.outstandingCents)>0).length+' open accounts</div></div></div><p style="margin:0;color:var(--muted);font-size:11px;">Credits reduce fees only when applied. Pay-later balances are already included in amounts owed and are not added twice to arrears. Neither is counted as cash income.</p></div><div class="card stack-2"><button type="button" class="w-full" style="text-align:left;" onclick="'+go("credits")+'"><div class="flex-between"><strong>1. Fee Credits</strong><span class="badge badge-plum">Open â</span></div><p style="margin:4px 0 0;color:var(--muted);font-size:12px;">Create, carry forward and apply learner overpayments. '+credits.length+' records.</p></button></div><div class="card stack-2"><button type="button" class="w-full" style="text-align:left;" onclick="'+go("accounts")+'"><div class="flex-between"><strong>2. Pay-Later Accounts</strong><span class="badge badge-plum">Open â</span></div><p style="margin:4px 0 0;color:var(--muted);font-size:12px;">Create approved amounts due and monitor balances. '+accounts.filter(c=>Number(c.outstandingCents)>0).length+' open accounts.</p></button></div><div class="card stack-2"><button type="button" class="w-full" style="text-align:left;" onclick="'+go("repayments")+'"><div class="flex-between"><strong>3. Repayments</strong><span class="badge badge-plum">Open â</span></div><p style="margin:4px 0 0;color:var(--muted);font-size:12px;">Review how cashiers record repayments and issue official receipts.</p></button></div><div class="card stack-2"><button type="button" class="w-full" style="text-align:left;" onclick="'+go("activity")+'"><div class="flex-between"><strong>4. Activity History</strong><span class="badge badge-plum">Open â</span></div><p style="margin:4px 0 0;color:var(--muted);font-size:12px;">Review credit, pay-later and repayment activity. '+activity.length+' entries.</p></button></div>';
       if(view==="dashboard") return dashboard;
       if(view==="credits") return back+home+'<div class="card stack-3"><h2 class="section-title">1. Fee Credits</h2><p style="margin:0;color:var(--muted);font-size:12px;">Create or carry forward an overpayment, apply available credit to fees, and review the credit register.</p><h3 class="section-title">Create / Carry Forward Fee Credit</h3><form onsubmit="saveFeeCredit(event)" class="stack-2"><label class="field-label">Learner</label><select id="feeCreditLearner" class="input" required><option value="">Select learner</option>'+learnerOptions+'</select><div class="grid-2"><div><label class="field-label">Credit amount (USD)</label><input id="feeCreditAmount" class="input" type="number" min="0.01" step="0.01" required placeholder="0.00"></div><div><label class="field-label">Fee category</label><select id="feeCreditCategory" class="input">'+categories+'</select></div></div><div class="grid-2"><div><label class="field-label">Apply to academic year</label><input id="feeCreditYear" class="input" type="number" min="2020" max="2100" value="'+CURRENT_ACADEMIC_YEAR+'" required></div><div><label class="field-label">Apply to term</label><select id="feeCreditTerm" class="input"><option value="1" '+(CURRENT_ACADEMIC_TERM===1?'selected':'')+'>Term 1</option><option value="2" '+(CURRENT_ACADEMIC_TERM===2?'selected':'')+'>Term 2</option><option value="3" '+(CURRENT_ACADEMIC_TERM===3?'selected':'')+'>Term 3</option></select></div></div><label class="field-label">Reason / source of credit</label><input id="feeCreditReason" class="input" maxlength="240" required placeholder="e.g. Previous term overpayment"><button class="btn btn-plum w-full" type="submit">Save Fee Credit</button></form></div><div class="card stack-3"><h3 class="section-title">Apply Available Fee Credit</h3><form onsubmit="applyFeeCredit(event)" class="stack-2"><label class="field-label">Available credit</label><select id="applyFeeCreditId" class="input" required><option value="">Select credit</option>'+creditOptions+'</select><label class="field-label">Amount to apply (USD)</label><input id="applyFeeCreditAmount" class="input" type="number" min="0.01" step="0.01" required placeholder="0.00"><button class="btn btn-soft w-full" type="submit" '+(creditOptions?"":"disabled")+' >Apply Credit to Learner Fees</button></form></div><div class="card stack-2"><h3 class="section-title">Fee Credit Register</h3>'+creditRows+'</div>';
       if(view==="accounts") return back+home+'<div class="card stack-3"><h2 class="section-title">2. Pay-Later Accounts</h2><p style="margin:0;color:var(--muted);font-size:12px;">Record approved fees that will be paid later and monitor the remaining amount due.</p><form onsubmit="saveCreditAccount(event)" class="stack-2"><label class="field-label">Learner</label><select id="creditAccountLearner" class="input" required><option value="">Select learner</option>'+learnerOptions+'</select><div class="grid-2"><div><label class="field-label">Amount owed (USD)</label><input id="creditAccountAmount" class="input" type="number" min="0.01" step="0.01" required placeholder="0.00"></div><div><label class="field-label">Due date</label><input id="creditAccountDue" class="input" type="date" required></div></div><div class="grid-2"><div><label class="field-label">Academic year</label><input id="creditAccountYear" class="input" type="number" min="2020" max="2100" value="'+CURRENT_ACADEMIC_YEAR+'" required></div><div><label class="field-label">Term</label><select id="creditAccountTerm" class="input"><option value="1" '+(CURRENT_ACADEMIC_TERM===1?'selected':'')+'>Term 1</option><option value="2" '+(CURRENT_ACADEMIC_TERM===2?'selected':'')+'>Term 2</option><option value="3" '+(CURRENT_ACADEMIC_TERM===3?'selected':'')+'>Term 3</option></select></div></div><label class="field-label">Reason / fee description</label><input id="creditAccountReason" class="input" maxlength="240" required placeholder="e.g. Approved fees to be paid later"><button class="btn btn-plum w-full" type="submit">Create Pay-Later Account</button></form></div><div class="card stack-2"><h3 class="section-title">Pay-Later Accounts Register</h3>'+accountRows+'</div>';
-      if(view==="repayments") return back+home+'<div class="card stack-3"><h2 class="section-title">3. Repayments</h2><p style="margin:0;color:var(--muted);font-size:12px;">Cashiers record repayments from their separate Credit Repayments screen. Each repayment issues an official receipt and reduces the pay-later balance.</p><div class="kpi-tile"><div class="kpi-label">Outstanding to be repaid</div><div class="kpi-val" style="color:var(--amber);">'+centsToUSD(outstanding)+'</div></div><p style="font-size:12px;color:var(--muted);margin:0;">To record a payment, use the Cashier role → Credit Repayments. This keeps receipt issuance in the cashier workflow.</p></div>';
+      if(view==="repayments") return back+home+'<div class="card stack-3"><h2 class="section-title">3. Repayments</h2><p style="margin:0;color:var(--muted);font-size:12px;">Cashiers record repayments from their separate Credit Repayments screen. Each repayment issues an official receipt and reduces the pay-later balance.</p><div class="kpi-tile"><div class="kpi-label">Outstanding to be repaid</div><div class="kpi-val" style="color:var(--amber);">'+centsToUSD(outstanding)+'</div></div><p style="font-size:12px;color:var(--muted);margin:0;">To record a payment, use the Cashier role â Credit Repayments. This keeps receipt issuance in the cashier workflow.</p></div>';
       return back+home+'<div class="card stack-2"><h2 class="section-title">4. Activity History</h2><p style="margin:0;color:var(--muted);font-size:12px;">Combined record of fee credits created, pay-later accounts and repayments.</p>'+activityRows+'</div>';
     }
 
@@ -4135,7 +4119,7 @@ async function saveFeeCredit(e) {
 
     function renderCreditRepaymentsTab() {
       const branch=getOperationalBranch(),accounts=(state.creditAccounts||[]).filter(c=>c.branchId===branch.id&&Number(c.outstandingCents)>0);
-      const options=accounts.map(c=>{const l=state.learners.find(x=>x.id===c.learnerId);return '<option value="'+esc(c.id)+'">'+esc(l?.name||c.learnerId)+' • Due '+centsToUSD(c.outstandingCents)+'</option>'}).join("");
+      const options=accounts.map(c=>{const l=state.learners.find(x=>x.id===c.learnerId);return '<option value="'+esc(c.id)+'">'+esc(l?.name||c.learnerId)+' â¢ Due '+centsToUSD(c.outstandingCents)+'</option>'}).join("");
       return featureBackButton("history","Receipts")+'<div class="card stack-3"><h2 class="section-title">Credit Repayments</h2><p style="font-size:12px;color:var(--muted);margin:0;">A repayment creates a normal official receipt and reduces the approved pay-later balance. The receipt is the cash record.</p><form onsubmit="saveCreditRepayment(event)" class="stack-2"><label class="field-label">Pay-later account</label><select id="repayCreditAccount" class="input" required><option value="">Select account</option>'+options+'</select><label class="field-label">Received from</label><input id="repayCreditPayer" class="input" required placeholder="Parent / guardian name"><div class="grid-2"><div><label class="field-label">Amount received (USD)</label><input id="repayCreditAmount" class="input" type="number" min="0.01" step="0.01" required placeholder="0.00"></div><div><label class="field-label">Payment method</label><select id="repayCreditMethod" class="input"><option>Cash</option><option>EcoCash</option><option>Bank</option><option>Swipe</option></select></div></div><button class="btn btn-plum w-full" type="submit" '+(options?"":"disabled")+'>Record Repayment & Issue Receipt</button></form></div><div class="card stack-2"><h3 class="section-title">Open Pay-Later Balances</h3>'+(accounts.length?accounts.map(c=>{const l=state.learners.find(x=>x.id===c.learnerId);return '<div class="sub-card flex-between"><span><strong>'+esc(l?.name||c.learnerId)+'</strong><small style="display:block;color:var(--muted);">Due '+esc(c.dueDate||"Not set")+'</small></span><strong>'+centsToUSD(c.outstandingCents)+'</strong></div>'}).join(""):'<p style="font-size:12px;color:var(--muted);">No outstanding pay-later accounts at this branch.</p>')+'</div>';
     }
 
@@ -4147,7 +4131,7 @@ async function saveFeeCredit(e) {
       if(state.receipts.some(r=>r.branchId===branch.id&&formatReceiptNo(r.receiptNo)===receiptNo)){showToast("Receipt No. "+receiptNo+" is already in use.");return}
       if(!learner){showToast("The learner linked to this account could not be found.");return}
       const receiptId="rec-"+(crypto.randomUUID?crypto.randomUUID():Date.now()),d=Math.floor(amount/100),c=amount%100,split=emptyCategoryMap();if(split.schoolFees!==undefined)split.schoolFees=amount;
-      const receipt={id:receiptId,branchId:branch.id,receiptNo,date:getTodayISO(),academicYear:Number(account.academicYear||CURRENT_ACADEMIC_YEAR),academicTerm:Number(account.academicTerm||CURRENT_ACADEMIC_TERM),academicTermLabel:ACADEMIC_TERM_LABELS[Number(account.academicTerm||CURRENT_ACADEMIC_TERM)],learnerId:learner.id,receivedFrom:payer,dollars:d,cents:c,totalCents:amount,categorySplitCents:split,forText:"School Fees — Pay-later repayment",paymentMethod:method,signature:"",issuedBy:currentUser.name,issuedById:currentUser.id,sumWords:buildAmountWords(d,c),status:"Valid",voidReason:"",creditAccountId:account.id,creditRepayment:true};
+      const receipt={id:receiptId,branchId:branch.id,receiptNo,date:getTodayISO(),academicYear:Number(account.academicYear||CURRENT_ACADEMIC_YEAR),academicTerm:Number(account.academicTerm||CURRENT_ACADEMIC_TERM),academicTermLabel:ACADEMIC_TERM_LABELS[Number(account.academicTerm||CURRENT_ACADEMIC_TERM)],learnerId:learner.id,receivedFrom:payer,dollars:d,cents:c,totalCents:amount,categorySplitCents:split,forText:"School Fees â Pay-later repayment",paymentMethod:method,signature:"",issuedBy:currentUser.name,issuedById:currentUser.id,sumWords:buildAmountWords(d,c),status:"Valid",voidReason:"",creditAccountId:account.id,creditRepayment:true};
       try{
        const receiptSync=await queueWorkspaceRecord("receipt",receipt);
        state.receipts.push(receipt);branch.nextReceiptNo=formatReceiptNo(Math.max(parseReceiptNum(branch.nextReceiptNo),parseReceiptNum(receiptNo)+1));
@@ -4226,7 +4210,7 @@ async function saveFeeCredit(e) {
         persistAll('Admin created pickup authorization for '+learner);
         const pinField=document.getElementById('adminQrPin'); if(pinField) pinField.value='';
         const resultPanel=document.getElementById('adminPickupQrResult');
-        if(resultPanel){resultPanel.classList.remove('hidden');resultPanel.innerHTML='<p class="muted">Authorization saved. Generating secure QR token…</p>';}
+        if(resultPanel){resultPanel.classList.remove('hidden');resultPanel.innerHTML='<p class="muted">Authorization saved. Generating secure QR tokenâ¦</p>';}
         const qrIssued=await generatePickupQr(record.id);
         if(!qrIssued) return;
         showToast('Admin created the pickup authorization and generated its QR.');
@@ -4312,7 +4296,7 @@ async function saveFeeCredit(e) {
       const labels={admission_application:'Enrollment application',visitor:'Visitor',enquiry:'Enquiry',appointment:'Appointment',call:'Call / message',authorized_pickup:'Authorized pickup',collection:'Collection',notice:'Announcement'};
       const today=getTodayISO();
       const inDateRange=r=>{const d=String(r.date||r.createdAt||'').slice(0,10);return (!adminReceptionSubFrom||d>=adminReceptionSubFrom)&&(!adminReceptionSubTo||d<=adminReceptionSubTo);};
-      const card=r=>'<div class="sub-card stack-2"><div class="flex-between"><strong>'+esc(r.name||r.learner||r.title||labels[r.kind]||'Reception record')+'</strong><span class="badge badge-sky">'+esc(r.status||labels[r.kind]||'Recorded')+'</span></div><div class="muted">Date: '+esc(r.date||'Not recorded')+(r.time?' · '+esc(r.time):'')+' · Branch: '+esc(getBranchLabel(r.branchId))+'</div><div class="muted">Submitted: '+esc(r.createdAt||'Not recorded')+' · Staff: '+esc(r.createdByName||r.createdBy||'Not recorded')+'</div><div class="muted">Contact: '+esc(r.phone||'Not supplied')+'</div><div style="font-size:12px;">'+['learner','guardian','relationship','purpose','details','followUpDate','expiryDate','className','notes','allergies','emergencyName','emergencyPhone'].filter(k=>r[k]).map(k=>'<div><strong>'+esc(k.replace(/([A-Z])/g,' $1'))+':</strong> '+esc(r[k])+'</div>').join('')+'</div><div class="flex-wrap">'+(r.kind==='admission_application'?'<button class="btn btn-xs btn-emerald" onclick="adminSetAdmissionStatus(\''+r.id+'\',\'Approved for Enrollment\')">Approve</button><button class="btn btn-xs btn-soft" onclick="adminSetAdmissionStatus(\''+r.id+'\',\'Waitlisted\')">Waitlist</button>':'')+(r.kind==='authorized_pickup'?'<button class="btn btn-xs btn-emerald" onclick="adminSetPickupStatus(\''+r.id+'\',\'Approved\')">Approve</button><button class="btn btn-xs btn-soft" onclick="adminSetPickupStatus(\''+r.id+'\',\'Rejected\')">Reject</button>':'')+'<button class="btn btn-xs btn-danger" onclick="adminDeleteReceptionRecord(\''+r.id+'\')">Delete</button></div></div>';
+      const card=r=>'<div class="sub-card stack-2"><div class="flex-between"><strong>'+esc(r.name||r.learner||r.title||labels[r.kind]||'Reception record')+'</strong><span class="badge badge-sky">'+esc(r.status||labels[r.kind]||'Recorded')+'</span></div><div class="muted">Date: '+esc(r.date||'Not recorded')+(r.time?' Â· '+esc(r.time):'')+' Â· Branch: '+esc(getBranchLabel(r.branchId))+'</div><div class="muted">Submitted: '+esc(r.createdAt||'Not recorded')+' Â· Staff: '+esc(r.createdByName||r.createdBy||'Not recorded')+'</div><div class="muted">Contact: '+esc(r.phone||'Not supplied')+'</div><div style="font-size:12px;">'+['learner','guardian','relationship','purpose','details','followUpDate','expiryDate','className','notes','allergies','emergencyName','emergencyPhone'].filter(k=>r[k]).map(k=>'<div><strong>'+esc(k.replace(/([A-Z])/g,' $1'))+':</strong> '+esc(r[k])+'</div>').join('')+'</div><div class="flex-wrap">'+(r.kind==='admission_application'?'<button class="btn btn-xs btn-emerald" onclick="adminSetAdmissionStatus(\''+r.id+'\',\'Approved for Enrollment\')">Approve</button><button class="btn btn-xs btn-soft" onclick="adminSetAdmissionStatus(\''+r.id+'\',\'Waitlisted\')">Waitlist</button>':'')+(r.kind==='authorized_pickup'?'<button class="btn btn-xs btn-emerald" onclick="adminSetPickupStatus(\''+r.id+'\',\'Approved\')">Approve</button><button class="btn btn-xs btn-soft" onclick="adminSetPickupStatus(\''+r.id+'\',\'Rejected\')">Reject</button>':'')+'<button class="btn btn-xs btn-danger" onclick="adminDeleteReceptionRecord(\''+r.id+'\')">Delete</button></div></div>';
       let body='';
       if(tab==='reception_summary'){
         const selectedDate=adminReceptionSummaryDate||today;
@@ -4331,21 +4315,21 @@ async function saveFeeCredit(e) {
         body=rows.length?rows.map(card).join(''):'<p class="muted">No appointments or enquiry follow-ups recorded.</p>';
       } else if(tab==='reception_staff'){
         const rows=all.filter(inDateRange), names=[...new Set(rows.map(r=>r.createdByName||r.createdBy||'Staff not recorded'))];
-        body=names.length?names.map(n=>{const mine=rows.filter(r=>(r.createdByName||r.createdBy||'Staff not recorded')===n);return '<div class="sub-card"><strong>'+esc(n)+'</strong><div class="muted">'+mine.length+' activities · '+[...new Set(mine.map(r=>getBranchLabel(r.branchId)))].join(', ')+'</div>'+mine.map(card).join('')+'</div>';}).join(''):'<p class="muted">No staff activity in this date range.</p>';
+        body=names.length?names.map(n=>{const mine=rows.filter(r=>(r.createdByName||r.createdBy||'Staff not recorded')===n);return '<div class="sub-card"><strong>'+esc(n)+'</strong><div class="muted">'+mine.length+' activities Â· '+[...new Set(mine.map(r=>getBranchLabel(r.branchId)))].join(', ')+'</div>'+mine.map(card).join('')+'</div>';}).join(''):'<p class="muted">No staff activity in this date range.</p>';
       } else if(tab==='reception_register'){
         const rows=all.filter(inDateRange).sort((a,b)=>String(b.createdAt||'').localeCompare(String(a.createdAt||'')));
         body=rows.length?rows.map(card).join(''):'<p class="muted">No reception records in this date range.</p>';
       } else if(tab==='reception_alerts'){
-        body=alerts.length?alerts.map(r=>'<div class="sub-card"><strong>'+esc(r.title||'Reception update')+'</strong><p>'+esc(r.message||'')+'</p><div class="muted">Date: '+esc(r.createdAt||'')+' · '+esc(getBranchLabel(r.branchId))+'</div></div>').join(''):'<p class="muted">No reception alerts.</p>';
+        body=alerts.length?alerts.map(r=>'<div class="sub-card"><strong>'+esc(r.title||'Reception update')+'</strong><p>'+esc(r.message||'')+'</p><div class="muted">Date: '+esc(r.createdAt||'')+' Â· '+esc(getBranchLabel(r.branchId))+'</div></div>').join(''):'<p class="muted">No reception alerts.</p>';
       } else if(tab==='reception_qr_management'){
         const selected=adminPickupQrBranchFilter||(activeBranchId&&activeBranchId!=='all'?String(activeBranchId):'all');
         const qrRecords=(state.receptionRecords||[]).filter(r=>!r.deleted&&r.kind==='authorized_pickup'&&(selected==='all'||String(r.branchId)===String(selected))).sort((a,b)=>String(b.createdAt||'').localeCompare(String(a.createdAt||'')));
         const branchOptions='<option value="all" '+(selected==='all'?'selected':'')+'>All Branches</option>'+branches.filter(b=>b&&b.id&&b.active!==false).map(b=>'<option value="'+esc(b.id)+'" '+(String(selected)===String(b.id)?'selected':'')+'>'+esc(b.name)+'</option>').join('');
         const qrCards=qrRecords.map(r=>{
           const approved=r.status==='Approved';
-          return '<div class="sub-card stack-2"><div class="flex-between"><strong>'+esc(r.learner||'Learner not recorded')+'</strong><span class="badge '+(approved?'badge-emerald':'badge-sky')+'">'+esc(r.status||'Pending approval')+'</span></div><div class="muted">Authorized collector: '+esc(r.name||'Not recorded')+' · '+esc(r.relationship||'Relationship not recorded')+'</div><div class="muted">Phone: '+esc(r.phone||'Not recorded')+' · Branch: '+esc(getBranchLabel(r.branchId))+'</div>'+(r.expiryDate?'<div class="muted">Authorization expires: '+esc(r.expiryDate)+'</div>':'')+(approved?'<div class="flex-wrap"><button type="button" class="btn btn-xs btn-plum" onclick="generatePickupQr(\''+esc(r.id)+'\')">Generate / Regenerate QR</button><button type="button" class="btn btn-xs btn-soft" onclick="revokePickupQr(\''+esc(r.id)+'\')">Revoke QR</button></div>':'<p class="muted">QR generation becomes available after Admin approval.</p>')+'</div>';
+          return '<div class="sub-card stack-2"><div class="flex-between"><strong>'+esc(r.learner||'Learner not recorded')+'</strong><span class="badge '+(approved?'badge-emerald':'badge-sky')+'">'+esc(r.status||'Pending approval')+'</span></div><div class="muted">Authorized collector: '+esc(r.name||'Not recorded')+' Â· '+esc(r.relationship||'Relationship not recorded')+'</div><div class="muted">Phone: '+esc(r.phone||'Not recorded')+' Â· Branch: '+esc(getBranchLabel(r.branchId))+'</div>'+(r.expiryDate?'<div class="muted">Authorization expires: '+esc(r.expiryDate)+'</div>':'')+(approved?'<div class="flex-wrap"><button type="button" class="btn btn-xs btn-plum" onclick="generatePickupQr(\''+esc(r.id)+'\')">Generate / Regenerate QR</button><button type="button" class="btn btn-xs btn-soft" onclick="revokePickupQr(\''+esc(r.id)+'\')">Revoke QR</button></div>':'<p class="muted">QR generation becomes available after Admin approval.</p>')+'</div>';
         }).join('');
-        body='<p class="muted">Create printable, branch-specific pickup QR codes for approved collectors. Each code contains a private, expiring token. The receptionist must still verify the six-digit PIN and confirm the learner release in person.</p><label class="label" for="adminPickupQrBranchFilter">Branch</label><select class="input" id="adminPickupQrBranchFilter" onchange="setAdminPickupQrBranch(this.value)">'+branchOptions+'</select><div class="muted">'+qrRecords.length+' authorized pickup record(s) in this branch view.</div>'+(qrCards||'<div class="sub-card"><strong>No authorized pickup records found.</strong><p class="muted">Register a collector under Reception Activity → Authorized Pickups, then approve the registration before generating a QR code.</p></div>')+'<div class="sub-card stack-2"><h3 class="section-title">Create QR for a learner</h3><p class="muted">Admin can register the authorized collector and generate the QR directly. This does not require a receptionist to submit a request first.</p><label class="label" for="adminQrLearner">Learner full name</label><input class="input" id="adminQrLearner" required placeholder="Learner full name"><label class="label" for="adminQrCollector">Authorized collector full name</label><input class="input" id="adminQrCollector" required placeholder="Parent / guardian / collector"><label class="label" for="adminQrRelationship">Relationship to learner</label><input class="input" id="adminQrRelationship" required placeholder="e.g. Mother, Father, Guardian"><label class="label" for="adminQrPhone">Collector phone number</label><input class="input" id="adminQrPhone" type="tel" required placeholder="Collector contact number"><label class="label" for="adminQrPin">Parent-approved 6-digit pickup PIN</label><input class="input" id="adminQrPin" type="password" inputmode="numeric" maxlength="6" autocomplete="off" required placeholder="6-digit PIN"><label class="label" for="adminQrStart">Authorization start date</label><input class="input" id="adminQrStart" type="date" value="" required><label class="label" for="adminQrExpiryDate">Authorization expiry date (optional)</label><input class="input" id="adminQrExpiryDate" type="date"><label class="label" for="adminQrNotes">Pickup restrictions / notes (optional)</label><textarea class="textarea" id="adminQrNotes" rows="2" placeholder="Optional collection instructions"></textarea><button type="button" class="btn btn-plum" onclick="adminCreateAndGeneratePickupQr()">Create Authorization & Generate QR</button></div><div id="adminPickupQrResult" class="sub-card stack-2 hidden" aria-live="polite"></div>';
+        body='<p class="muted">Create printable, branch-specific pickup QR codes for approved collectors. Each code contains a private, expiring token. The receptionist must still verify the six-digit PIN and confirm the learner release in person.</p><label class="label" for="adminPickupQrBranchFilter">Branch</label><select class="input" id="adminPickupQrBranchFilter" onchange="setAdminPickupQrBranch(this.value)">'+branchOptions+'</select><div class="muted">'+qrRecords.length+' authorized pickup record(s) in this branch view.</div>'+(qrCards||'<div class="sub-card"><strong>No authorized pickup records found.</strong><p class="muted">Register a collector under Reception Activity â Authorized Pickups, then approve the registration before generating a QR code.</p></div>')+'<div class="sub-card stack-2"><h3 class="section-title">Create QR for a learner</h3><p class="muted">Admin can register the authorized collector and generate the QR directly. This does not require a receptionist to submit a request first.</p><label class="label" for="adminQrLearner">Learner full name</label><input class="input" id="adminQrLearner" required placeholder="Learner full name"><label class="label" for="adminQrCollector">Authorized collector full name</label><input class="input" id="adminQrCollector" required placeholder="Parent / guardian / collector"><label class="label" for="adminQrRelationship">Relationship to learner</label><input class="input" id="adminQrRelationship" required placeholder="e.g. Mother, Father, Guardian"><label class="label" for="adminQrPhone">Collector phone number</label><input class="input" id="adminQrPhone" type="tel" required placeholder="Collector contact number"><label class="label" for="adminQrPin">Parent-approved 6-digit pickup PIN</label><input class="input" id="adminQrPin" type="password" inputmode="numeric" maxlength="6" autocomplete="off" required placeholder="6-digit PIN"><label class="label" for="adminQrStart">Authorization start date</label><input class="input" id="adminQrStart" type="date" value="" required><label class="label" for="adminQrExpiryDate">Authorization expiry date (optional)</label><input class="input" id="adminQrExpiryDate" type="date"><label class="label" for="adminQrNotes">Pickup restrictions / notes (optional)</label><textarea class="textarea" id="adminQrNotes" rows="2" placeholder="Optional collection instructions"></textarea><button type="button" class="btn btn-plum" onclick="adminCreateAndGeneratePickupQr()">Create Authorization & Generate QR</button></div><div id="adminPickupQrResult" class="sub-card stack-2 hidden" aria-live="polite"></div>';
       } else if(tab==='reception_qr_settings'){
         const qrBranchId=activeBranchId||'all';
         const setting=(state.receptionAlerts||[]).find(r=>r.kind==='pickup_qr_settings'&&r.branchId===String(qrBranchId))||(state.receptionAlerts||[]).find(r=>r.kind==='pickup_qr_settings'&&r.branchId==='all');
@@ -4354,22 +4338,22 @@ async function saveFeeCredit(e) {
         body='<p class="muted">Choose which branch this pickup QR validity setting applies to. New tokens use this period; existing tokens keep their original expiry. Six-digit PIN and staff confirmation remain required.</p><label class="label" for="adminPickupQrBranch">Branch</label><select class="input" id="adminPickupQrBranch">'+qrBranchOptions+'</select><label class="label" for="adminPickupQrExpiry">QR token validity</label><select class="input" id="adminPickupQrExpiry"><option value="1" '+(hours===1?'selected':'')+'>1 hour</option><option value="6" '+(hours===6?'selected':'')+'>6 hours</option><option value="12" '+(hours===12?'selected':'')+'>12 hours</option><option value="24" '+(hours===24?'selected':'')+'>24 hours</option><option value="48" '+(hours===48?'selected':'')+'>48 hours</option><option value="72" '+(hours===72?'selected':'')+'>72 hours</option></select><p class="muted">Applies to the branch selected above.</p><button class="btn btn-plum" onclick="saveAdminPickupQrSettings()">Save QR Settings</button>';
       }
       const dateTools=tab==='reception_summary'||tab==='reception_alerts'||tab==='reception_qr_settings'||tab==='reception_qr_management'?'':'<div class="grid-2"><div><label class="label" for="adminReceptionSubFrom">From date</label><input class="input" id="adminReceptionSubFrom" type="date" value="'+esc(adminReceptionSubFrom)+'" onchange="setAdminReceptionSubDates()"></div><div><label class="label" for="adminReceptionSubTo">To date</label><input class="input" id="adminReceptionSubTo" type="date" value="'+esc(adminReceptionSubTo)+'" onchange="setAdminReceptionSubDates()"></div></div><button class="btn btn-xs btn-soft" onclick="clearAdminReceptionSubDates()">Clear dates</button>';
-      return '<div class="card stack-3"><div class="flex-between"><h2 class="section-title">'+titles[tab]+'</h2><button class="btn btn-xs btn-soft" onclick="switchRoleTab(\'reception_activity\')">← Back to Reception Activity</button></div>'+dateTools+body+'</div>';
+      return '<div class="card stack-3"><div class="flex-between"><h2 class="section-title">'+titles[tab]+'</h2><button class="btn btn-xs btn-soft" onclick="switchRoleTab(\'reception_activity\')">â Back to Reception Activity</button></div>'+dateTools+body+'</div>';
     }
 
     function renderAdminReceptionActivity() {
       const dashboardLinks=[
-        ['reception_summary','📊','Today’s Reception Summary','Daily visitor, enquiry, appointment, call and collection totals'],
-        ['reception_pending','⏳','Pending Admin Action','Review and approve items awaiting admin attention'],
-        ['reception_applications','📝','Enrollment Applications & Waitlist','Review applications, approve enrollment or waitlist'],
-        ['reception_pickups','🛡️','Authorized Pickup Approvals','Review collectors and manage pickup QR tokens'],
-        ['reception_followups','📅','Appointments & Enquiry Follow-ups','Track upcoming parent contacts and appointments'],
-        ['reception_staff','👥','Staff Accountability','Review reception activity submitted by each staff account'],
-        ['reception_register','📒','Complete Reception Register','Search and filter all reception records by date'],
-        ['reception_alerts','🔔','Important Reception Alerts','Review important receptionist notifications'],
-        ['reception_qr_management','▦','Pickup QR Management','Generate, print, download and revoke parent pickup QR codes'],['reception_qr_settings','🔐','Pickup QR Settings','Configure pickup token validity for branches']
+        ['reception_summary','ð','Todayâs Reception Summary','Daily visitor, enquiry, appointment, call and collection totals'],
+        ['reception_pending','â³','Pending Admin Action','Review and approve items awaiting admin attention'],
+        ['reception_applications','ð','Enrollment Applications & Waitlist','Review applications, approve enrollment or waitlist'],
+        ['reception_pickups','ð¡ï¸','Authorized Pickup Approvals','Review collectors and manage pickup QR tokens'],
+        ['reception_followups','ð','Appointments & Enquiry Follow-ups','Track upcoming parent contacts and appointments'],
+        ['reception_staff','ð¥','Staff Accountability','Review reception activity submitted by each staff account'],
+        ['reception_register','ð','Complete Reception Register','Search and filter all reception records by date'],
+        ['reception_alerts','ð','Important Reception Alerts','Review important receptionist notifications'],
+        ['reception_qr_management','â¦','Pickup QR Management','Generate, print, download and revoke parent pickup QR codes'],['reception_qr_settings','ð','Pickup QR Settings','Configure pickup token validity for branches']
       ];
-      const cards=dashboardLinks.map(x=>'<button type="button" class="sub-card stack-2" style="text-align:left;cursor:pointer;min-height:112px;" onclick="switchRoleTab(\''+x[0]+'\')"><div class="flex-between"><strong>'+x[1]+' '+x[2]+'</strong><span style="color:var(--plum);font-weight:900;">Open →</span></div><span class="muted">'+x[3]+'</span></button>').join('');
+      const cards=dashboardLinks.map(x=>'<button type="button" class="sub-card stack-2" style="text-align:left;cursor:pointer;min-height:112px;" onclick="switchRoleTab(\''+x[0]+'\')"><div class="flex-between"><strong>'+x[1]+' '+x[2]+'</strong><span style="color:var(--plum);font-weight:900;">Open â</span></div><span class="muted">'+x[3]+'</span></button>').join('');
       return '<div class="card stack-3"><div><h2 class="section-title">Reception Activity</h2><p class="muted">Choose a dashboard below to view records, review approvals, manage alerts and configure pickup QR settings. Each section opens separately to avoid duplicate information.</p></div><div class="grid-2">'+cards+'</div></div>';
     }
 
@@ -4387,7 +4371,7 @@ async function saveFeeCredit(e) {
       } catch(error) { showToast('Could not update application: '+(error.message||'Sync error')); }
     }
 
-    // ADMIN ACCOUNTING WORKSPACE — cash-basis views built from the existing school records.
+    // ADMIN ACCOUNTING WORKSPACE â cash-basis views built from the existing school records.
     function getAdminAccountingData() {
       const receipts=(state.receipts||[]).filter(r=>r.status!=='Voided'&&!['Void Requested','Void Pending Sync'].includes(r.status)&&matchesBranch(r.branchId,activeBranchId)&&isDateInPeriod(r.date,adminPeriodMode));
       const expenses=(state.expenses||[]).filter(e=>matchesBranch(e.branchId,activeBranchId)&&isDateInPeriod(e.date,adminPeriodMode));
@@ -4404,9 +4388,9 @@ async function saveFeeCredit(e) {
       const cashCode=m=>m==='EcoCash'?'1010':m==='Bank/Swipe'?'1020':'1000';
       const cashName=c=>c==='1010'?'EcoCash Wallet':c==='1020'?'Bank / Swipe':'Cash on Hand';
       const entries=[];
-      receipts.forEach(r=>{const amount=Math.max(0,Math.round(Number(r.totalCents)||0));if(!amount)return;const code=cashCode(r.paymentMethod);entries.push({date:r.date||'',ref:'Receipt '+formatReceiptNo(r.receiptNo),description:'Fee collection — '+(r.receivedFrom||'Parent / guardian'),branch:getBranchLabel(r.branchId),debitAccount:cashName(code),creditAccount:'School Fees & Other Income',debit:amount,credit:amount,kind:'Receipt'});});
-      expenses.forEach(e=>{const amount=Math.max(0,Math.round(Number(e.amountCents)||0));if(!amount)return;const code=cashCode(e.paymentMethod);entries.push({date:e.date||'',ref:e.reference||'Expense',description:(e.category||'Operating expense')+' — '+(e.description||''),branch:getBranchLabel(e.branchId),debitAccount:'Operating Expenses',creditAccount:cashName(code),debit:amount,credit:amount,kind:'Expense'});});
-      recoveries.forEach(x=>{const amount=Math.max(0,Math.round(Number(x.amountCents)||0));if(!amount)return;const code=cashCode(x.paymentMethod);entries.push({date:x.date||'',ref:'Recovery',description:'Expense recovery — '+(x.description||''),branch:getBranchLabel(x.branchId),debitAccount:cashName(code),creditAccount:'Expense Recoveries',debit:amount,credit:amount,kind:'Recovery'});});
+      receipts.forEach(r=>{const amount=Math.max(0,Math.round(Number(r.totalCents)||0));if(!amount)return;const code=cashCode(r.paymentMethod);entries.push({date:r.date||'',ref:'Receipt '+formatReceiptNo(r.receiptNo),description:'Fee collection â '+(r.receivedFrom||'Parent / guardian'),branch:getBranchLabel(r.branchId),debitAccount:cashName(code),creditAccount:'School Fees & Other Income',debit:amount,credit:amount,kind:'Receipt'});});
+      expenses.forEach(e=>{const amount=Math.max(0,Math.round(Number(e.amountCents)||0));if(!amount)return;const code=cashCode(e.paymentMethod);entries.push({date:e.date||'',ref:e.reference||'Expense',description:(e.category||'Operating expense')+' â '+(e.description||''),branch:getBranchLabel(e.branchId),debitAccount:'Operating Expenses',creditAccount:cashName(code),debit:amount,credit:amount,kind:'Expense'});});
+      recoveries.forEach(x=>{const amount=Math.max(0,Math.round(Number(x.amountCents)||0));if(!amount)return;const code=cashCode(x.paymentMethod);entries.push({date:x.date||'',ref:'Recovery',description:'Expense recovery â '+(x.description||''),branch:getBranchLabel(x.branchId),debitAccount:cashName(code),creditAccount:'Expense Recoveries',debit:amount,credit:amount,kind:'Recovery'});});
       entries.sort((a,b)=>String(a.date).localeCompare(String(b.date))||a.ref.localeCompare(b.ref));
       const balances={};
       accounts.filter(a=>a.code!=='1200').forEach(a=>balances[a.name]={debit:0,credit:0});
@@ -4440,32 +4424,32 @@ async function saveFeeCredit(e) {
       if(!currentUser||currentUser.role!=='Admin')return '<div class="card">Administrator access is required.</div>';
       const d=getAdminAccountingData(), money=v=>centsToUSD(v||0);
       const links=[
-        ['accounting_income_statement','📈','Income Statement','Total income, expenses, recoveries and surplus'],
-        ['accounting_balance_sheet','🏦','Financial Position','Cash, fee arrears and indicative net assets'],
-        ['accounting_journal','🧾','Journal Register','All recorded double-entry transactions'],
-        ['accounting_ledger','📖','General Ledger','Account-by-account movements and totals'],
-        ['accounting_trial_balance','⚖️','Trial Balance','Debit and credit balances must agree'],
-        ['accounting_chart','📚','Chart of Accounts','Account codes and classifications']
+        ['accounting_income_statement','ð','Income Statement','Total income, expenses, recoveries and surplus'],
+        ['accounting_balance_sheet','ð¦','Financial Position','Cash, fee arrears and indicative net assets'],
+        ['accounting_journal','ð§¾','Journal Register','All recorded double-entry transactions'],
+        ['accounting_ledger','ð','General Ledger','Account-by-account movements and totals'],
+        ['accounting_trial_balance','âï¸','Trial Balance','Debit and credit balances must agree'],
+        ['accounting_chart','ð','Chart of Accounts','Account codes and classifications']
       ];
       const totalDebits=d.entries.reduce((n,e)=>n+e.debit,0),totalCredits=d.entries.reduce((n,e)=>n+e.credit,0);
       const summary='<div class="grid-2"><div class="kpi-tile"><div class="kpi-label">Total Income</div><div class="kpi-val">'+money(d.totalIncome)+'</div></div><div class="kpi-tile"><div class="kpi-label">Total Expenses</div><div class="kpi-val">'+money(d.totalExpenses)+'</div></div><div class="kpi-tile"><div class="kpi-label">Expense Recoveries</div><div class="kpi-val">'+money(d.totalRecoveries)+'</div></div><div class="kpi-tile"><div class="kpi-label">Net Operating Surplus</div><div class="kpi-val">'+money(d.net)+'</div></div></div>';
       const pdfButton='<button type="button" class="btn btn-plum" onclick="downloadAdminAccountingPDF()">Download Full Accounting PDF</button>';
       if(tab==='accounting'){
-        return '<div class="card stack-3"><div><div class="flex-between"><h2 class="section-title">Admin Accounting System</h2><span class="badge badge-plum">Cash basis</span></div><p class="muted">Financial totals are calculated from recorded receipts, expenses and recoveries. Choose the branch and reporting period before reviewing or downloading.</p></div>'+renderPeriodControlsHTML()+'<div class="sub-card stack-2"><strong>Financial Summary</strong>'+summary+'<div class="muted">Recorded cash position: <strong>'+money(d.cashBalance)+'</strong> · Fee arrears: <strong>'+money(d.feeArrears)+'</strong></div>'+pdfButton+'</div><h3 class="section-title">Accounting Reports — in recommended order</h3><div class="grid-2">'+links.map(x=>'<button type="button" class="sub-card stack-2" style="text-align:left;cursor:pointer;min-height:105px;" onclick="switchRoleTab(\''+x[0]+'\')"><div class="flex-between"><span style="font-size:20px;">'+x[1]+'</span><span style="color:var(--plum);font-weight:900;">Open →</span></div><strong>'+x[2]+'</strong><span class="muted">'+x[3]+'</span></button>').join('')+'</div><p class="muted">These reports use existing financial records and do not create duplicate transactions.</p></div>';
+        return '<div class="card stack-3"><div><div class="flex-between"><h2 class="section-title">Admin Accounting System</h2><span class="badge badge-plum">Cash basis</span></div><p class="muted">Financial totals are calculated from recorded receipts, expenses and recoveries. Choose the branch and reporting period before reviewing or downloading.</p></div>'+renderPeriodControlsHTML()+'<div class="sub-card stack-2"><strong>Financial Summary</strong>'+summary+'<div class="muted">Recorded cash position: <strong>'+money(d.cashBalance)+'</strong> Â· Fee arrears: <strong>'+money(d.feeArrears)+'</strong></div>'+pdfButton+'</div><h3 class="section-title">Accounting Reports â in recommended order</h3><div class="grid-2">'+links.map(x=>'<button type="button" class="sub-card stack-2" style="text-align:left;cursor:pointer;min-height:105px;" onclick="switchRoleTab(\''+x[0]+'\')"><div class="flex-between"><span style="font-size:20px;">'+x[1]+'</span><span style="color:var(--plum);font-weight:900;">Open â</span></div><strong>'+x[2]+'</strong><span class="muted">'+x[3]+'</span></button>').join('')+'</div><p class="muted">These reports use existing financial records and do not create duplicate transactions.</p></div>';
       }
-      const back='<div class="flex-between"><h2 class="section-title">'+(links.find(x=>x[0]===tab)?.[2]||'Accounting')+'</h2><button type="button" class="btn btn-xs btn-soft" onclick="switchRoleTab(\'accounting\')">← Back to Accounting</button></div>';
+      const back='<div class="flex-between"><h2 class="section-title">'+(links.find(x=>x[0]===tab)?.[2]||'Accounting')+'</h2><button type="button" class="btn btn-xs btn-soft" onclick="switchRoleTab(\'accounting\')">â Back to Accounting</button></div>';
       const controls=renderPeriodControlsHTML();
       const table=(headers,rows)=>'<div style="overflow-x:auto;"><table class="data-table" style="width:100%;font-size:12px;"><thead><tr>'+headers.map(x=>'<th>'+x+'</th>').join('')+'</tr></thead><tbody>'+rows+'</tbody></table></div>';
       let body='',sectionTotal='';
       if(tab==='accounting_chart'){
         body=table(['Code','Account name','Classification'],d.accounts.map(a=>'<tr><td>'+a.code+'</td><td>'+a.name+'</td><td>'+a.type+'</td></tr>').join(''))+'<p class="muted">Fee arrears are shown as a memorandum receivable and are not posted as cash receipts.</p>';
-        sectionTotal='<div class="sub-card"><strong>Accounts listed: '+d.accounts.length+'</strong><div class="muted">Transactions in selected period: '+d.entries.length+' · Total journal movement: '+money(totalDebits)+'</div></div>';
+        sectionTotal='<div class="sub-card"><strong>Accounts listed: '+d.accounts.length+'</strong><div class="muted">Transactions in selected period: '+d.entries.length+' Â· Total journal movement: '+money(totalDebits)+'</div></div>';
       }else if(tab==='accounting_journal'){
-        body=table(['Date','Reference / Description','Debit account','Credit account','Amount'],d.entries.slice().reverse().map(e=>'<tr><td>'+esc(e.date)+'</td><td>'+esc(e.ref+' · '+e.description)+'</td><td>'+esc(e.debitAccount)+'</td><td>'+esc(e.creditAccount)+'</td><td>'+money(e.debit)+'</td></tr>').join('')+'<tr><th colspan="4">TOTAL JOURNAL DEBITS / CREDITS</th><th>'+money(totalDebits)+'</th></tr>');
+        body=table(['Date','Reference / Description','Debit account','Credit account','Amount'],d.entries.slice().reverse().map(e=>'<tr><td>'+esc(e.date)+'</td><td>'+esc(e.ref+' Â· '+e.description)+'</td><td>'+esc(e.debitAccount)+'</td><td>'+esc(e.creditAccount)+'</td><td>'+money(e.debit)+'</td></tr>').join('')+'<tr><th colspan="4">TOTAL JOURNAL DEBITS / CREDITS</th><th>'+money(totalDebits)+'</th></tr>');
         if(!d.entries.length)body='<p class="muted">No journal entries for this period.</p>';
         sectionTotal='<div class="grid-2"><div class="kpi-tile"><div class="kpi-label">Total Debits</div><div class="kpi-val">'+money(totalDebits)+'</div></div><div class="kpi-tile"><div class="kpi-label">Total Credits</div><div class="kpi-val">'+money(totalCredits)+'</div></div></div>';
       }else if(tab==='accounting_ledger'){
-        const rows=[];d.entries.slice().reverse().forEach(e=>{rows.push('<tr><td>'+esc(e.date)+'</td><td>'+esc(e.ref)+'</td><td>'+esc(e.debitAccount)+'</td><td>'+money(e.debit)+'</td><td>—</td></tr>');rows.push('<tr><td>'+esc(e.date)+'</td><td>'+esc(e.ref)+'</td><td>'+esc(e.creditAccount)+'</td><td>—</td><td>'+money(e.credit)+'</td></tr>');});
+        const rows=[];d.entries.slice().reverse().forEach(e=>{rows.push('<tr><td>'+esc(e.date)+'</td><td>'+esc(e.ref)+'</td><td>'+esc(e.debitAccount)+'</td><td>'+money(e.debit)+'</td><td>â</td></tr>');rows.push('<tr><td>'+esc(e.date)+'</td><td>'+esc(e.ref)+'</td><td>'+esc(e.creditAccount)+'</td><td>â</td><td>'+money(e.credit)+'</td></tr>');});
         body=table(['Date','Reference','Account','Debit','Credit'],rows.join('')+'<tr><th colspan="3">TOTAL MOVEMENTS</th><th>'+money(totalDebits)+'</th><th>'+money(totalCredits)+'</th></tr>');if(!rows.length)body='<p class="muted">No ledger movements for this period.</p>';
         sectionTotal='<div class="sub-card"><strong>Total ledger debits: '+money(totalDebits)+'</strong><br><strong>Total ledger credits: '+money(totalCredits)+'</strong></div>';
       }else if(tab==='accounting_trial_balance'){
@@ -4488,7 +4472,7 @@ async function saveFeeCredit(e) {
       const voidReqs = state.receipts.filter(r => r.status === 'Void Requested' && matchesActiveBranch(r.branchId));
 
 
-      const reportsBack = '<div class="flex-between" style="margin-bottom:10px;"><button type="button" class="btn btn-xs btn-soft" onclick="switchRoleTab(\'overview\')">← Back to Reports &amp; Balances</button></div>';
+      const reportsBack = '<div class="flex-between" style="margin-bottom:10px;"><button type="button" class="btn btn-xs btn-soft" onclick="switchRoleTab(\'overview\')">â Back to Reports &amp; Balances</button></div>';
       if (['virtual_balances', 'payment_methods', 'payment_balances'].includes(tab)) return renderVirtualPaymentBalancesTab(tab);
       if (String(tab).startsWith('accounting')) return renderAdminAccountingTab(tab);
       if (tab === 'management_overview') return renderManagementOverview();
@@ -4508,7 +4492,7 @@ async function saveFeeCredit(e) {
       if (['academic_terms', 'academic_period', 'term_fees', 'term_balances'].includes(tab)) {
         const academicCard = (target, icon, title, description) => `
           <button type="button" class="sub-card stack-2" style="text-align:left;cursor:pointer;min-height:112px;" onclick="switchRoleTab('${target}')">
-            <div class="flex-between"><span style="font-size:22px;">${icon}</span><span style="color:var(--plum);font-weight:900;">Open →</span></div>
+            <div class="flex-between"><span style="font-size:22px;">${icon}</span><span style="color:var(--plum);font-weight:900;">Open â</span></div>
             <strong style="font-size:13px;color:var(--ink);">${title}</strong>
             <span style="font-size:11px;color:var(--muted);">${description}</span>
           </button>`;
@@ -4529,23 +4513,23 @@ async function saveFeeCredit(e) {
             <div style="font-size:11px;color:var(--muted)">${esc(getBranchLabel(l.branchId))}</div>
             <div class="grid-2">
               <div><div style="font-size:10px;color:var(--muted)">${ACADEMIC_TERM_LABELS[CURRENT_ACADEMIC_TERM]} fee</div><strong>${current.configured ? centsToUSD(current.expected) : 'Not set'}</strong></div>
-              <div><div style="font-size:10px;color:var(--muted)">Current balance</div><strong>${current.configured ? centsToUSD(current.balance) : '—'}</strong></div>
+              <div><div style="font-size:10px;color:var(--muted)">Current balance</div><strong>${current.configured ? centsToUSD(current.balance) : 'â'}</strong></div>
               <div><div style="font-size:10px;color:var(--muted)">Earlier configured-term arrears</div><strong>${centsToUSD(arrears)}</strong></div>
               <div><div style="font-size:10px;color:var(--muted)">Historical unassigned receipts</div><strong>${getUnassignedLearnerReceiptCount(l.id)}</strong></div>
             </div>
-            <div style="font-size:10px;color:var(--muted)">${periods.map(p => `${ACADEMIC_TERM_LABELS[p.term]}: ${p.configured ? 'Fee ' + centsToUSD(p.expected) + ' • Paid ' + centsToUSD(p.paid) + ' • Balance ' + centsToUSD(p.balance) + (p.dueDate ? ' • Pay by ' + p.dueDate : '') : 'Fee not configured'}`).join(' | ')}</div>
+            <div style="font-size:10px;color:var(--muted)">${periods.map(p => `${ACADEMIC_TERM_LABELS[p.term]}: ${p.configured ? 'Fee ' + centsToUSD(p.expected) + ' â¢ Paid ' + centsToUSD(p.paid) + ' â¢ Balance ' + centsToUSD(p.balance) + (p.dueDate ? ' â¢ Pay by ' + p.dueDate : '') : 'Fee not configured'}`).join(' | ')}</div>
             <div class="stack-2" style="font-size:11px">${periods.map(p => p.configured ? renderTermPaymentHistory(p, CURRENT_ACADEMIC_YEAR) : '').join('')}</div>
           </div>`;
         }).join('');
-        const academicBack = '<div class="flex-between" style="margin-bottom:10px;"><button type="button" class="btn btn-xs btn-soft" onclick="switchRoleTab(\'academic_terms\')">← Back to Academic Terms Dashboard</button></div>';
+        const academicBack = '<div class="flex-between" style="margin-bottom:10px;"><button type="button" class="btn btn-xs btn-soft" onclick="switchRoleTab(\'academic_terms\')">â Back to Academic Terms Dashboard</button></div>';
         if (tab === 'academic_terms') return `
           <div class="card stack-3">
             <h2 class="section-title">Academic Terms Dashboard</h2>
             <p style="font-size:12px;color:var(--muted);margin:0;">Manage the active school period, learner fee schedules, and term balances separately.</p>
             <div class="grid-2">
-              ${academicCard('academic_period','📅','Active Academic Period','Choose the current academic year and term.')}
-              ${academicCard('term_fees','💵','Learner Term Fees','Add or update fees and dates for an individual learner.')}
-              ${academicCard('term_balances','📊','Term Balances & Arrears','Review fee balances, arrears and payment history.')}
+              ${academicCard('academic_period','ð','Active Academic Period','Choose the current academic year and term.')}
+              ${academicCard('term_fees','ðµ','Learner Term Fees','Add or update fees and dates for an individual learner.')}
+              ${academicCard('term_balances','ð','Term Balances & Arrears','Review fee balances, arrears and payment history.')}
             </div>
           </div>`;
         if (tab === 'academic_period') return academicBack + `
@@ -4554,7 +4538,7 @@ async function saveFeeCredit(e) {
             <p style="font-size:12px;color:var(--muted)">New receipts and new learner fee assignments use this period. Existing receipts keep their original term.</p>
             <div class="grid-2">
               <div><label class="label" for="academicYearSelect">Academic year</label><input class="input" id="academicYearSelect" type="number" min="2026" max="2100" value="${CURRENT_ACADEMIC_YEAR}" /></div>
-              <div><label class="label" for="academicTermSelect">Active term</label><select class="select" id="academicTermSelect"><option value="1" ${CURRENT_ACADEMIC_TERM===1?'selected':''}>Term 1 (Jan–Apr)</option><option value="2" ${CURRENT_ACADEMIC_TERM===2?'selected':''}>Term 2 (May–Aug)</option><option value="3" ${CURRENT_ACADEMIC_TERM===3?'selected':''}>Term 3 (Sep–Dec)</option></select></div>
+              <div><label class="label" for="academicTermSelect">Active term</label><select class="select" id="academicTermSelect"><option value="1" ${CURRENT_ACADEMIC_TERM===1?'selected':''}>Term 1 (JanâApr)</option><option value="2" ${CURRENT_ACADEMIC_TERM===2?'selected':''}>Term 2 (MayâAug)</option><option value="3" ${CURRENT_ACADEMIC_TERM===3?'selected':''}>Term 3 (SepâDec)</option></select></div>
             </div>
             <button type="button" class="btn btn-plum w-full" onclick="saveAcademicPeriod()">Save Active Academic Period</button>
           </div>`;
@@ -4562,7 +4546,7 @@ async function saveFeeCredit(e) {
           <div class="card stack-3">
             <h2 class="section-title">Set / Update a Learner's Term Fees</h2>
             <form class="stack-2" onsubmit="saveLearnerTermFees(event)">
-              <div><label class="label" for="termFeeLearner">Learner</label><select class="select" id="termFeeLearner" required><option value="">Choose learner</option>${learners.map(l=>`<option value="${esc(l.id)}">${esc(l.name)} — ${esc(getBranchById(l.branchId).shortCode)}</option>`).join('')}</select></div>
+              <div><label class="label" for="termFeeLearner">Learner</label><select class="select" id="termFeeLearner" required><option value="">Choose learner</option>${learners.map(l=>`<option value="${esc(l.id)}">${esc(l.name)} â ${esc(getBranchById(l.branchId).shortCode)}</option>`).join('')}</select></div>
               <div class="grid-2">
                 <div><label class="label">School fees ($)</label><input class="input" id="termSchoolFees" type="number" min="0" step="0.01" value="0" /></div>
                 <div><label class="label">Uniforms ($)</label><input class="input" id="termUniforms" type="number" min="0" step="0.01" value="0" /></div>
@@ -4576,7 +4560,7 @@ async function saveFeeCredit(e) {
             <p style="font-size:11px;color:var(--muted)">Only the selected learner and selected year/term fee schedule are updated. Payments and receipts are not changed. Older terms without a fee schedule are shown as not configured, not assumed to be zero arrears.</p>
           </div>`;
         if (tab === 'term_balances') return academicBack + `
-          <div class="card stack-3"><h2 class="section-title">Term Balances &amp; Arrears — ${CURRENT_ACADEMIC_YEAR}</h2>${termRows || '<p style="font-size:12px;color:var(--muted)">No learners in this branch.</p>'}</div>`;
+          <div class="card stack-3"><h2 class="section-title">Term Balances &amp; Arrears â ${CURRENT_ACADEMIC_YEAR}</h2>${termRows || '<p style="font-size:12px;color:var(--muted)">No learners in this branch.</p>'}</div>`;
       }
 
       if (tab === 'void_settings') {
@@ -4592,7 +4576,7 @@ async function saveFeeCredit(e) {
               <strong style="font-size:12px;">Automatic approval amount</strong>
               <label class="flex-center" style="justify-content:flex-start;gap:9px;font-size:13px;">
                 <input type="radio" name="voidLimitMode" value="unlimited" onchange="toggleVoidLimitMode()" ${unlimited ? 'checked' : ''} />
-                Unlimited — no amount cap
+                Unlimited â no amount cap
               </label>
               <label class="flex-center" style="justify-content:flex-start;gap:9px;font-size:13px;">
                 <input type="radio" name="voidLimitMode" value="limited" onchange="toggleVoidLimitMode()" ${!unlimited ? 'checked' : ''} />
@@ -4628,13 +4612,13 @@ async function saveFeeCredit(e) {
 
       if (tab === 'overview') {
         const areas = [
-          ['accounting','Accounting System','Chart of accounts, journals, ledgers and financial statements','📚'],
-          ['finance','Financial Overview','Income, expenditure and net cashflow','📈'],
-          ['arrears','Fee Arrears','Outstanding learner balances and term arrears','📋'],
-          ['ledger','Audit & CSV','Audit history, exports and backup tools','📑'],
-          ['day_end','Day-End Report','Daily collections, expenses and cashier totals','📘'],
-          ['expenses','Expenses','Recorded expenditure and expense recoveries','💸'],
-          ['receipts_rep','Receipts','Receipt history, filters and reports','🧾']
+          ['accounting','Accounting System','Chart of accounts, journals, ledgers and financial statements','ð'],
+          ['finance','Financial Overview','Income, expenditure and net cashflow','ð'],
+          ['arrears','Fee Arrears','Outstanding learner balances and term arrears','ð'],
+          ['ledger','Audit & CSV','Audit history, exports and backup tools','ð'],
+          ['day_end','Day-End Report','Daily collections, expenses and cashier totals','ð'],
+          ['expenses','Expenses','Recorded expenditure and expense recoveries','ð¸'],
+          ['receipts_rep','Receipts','Receipt history, filters and reports','ð§¾']
         ];
         const rep = getIncomeExpenditureReport(activeBranchId, adminPeriodMode);
         const learners = state.learners.filter(l => l.active !== false && matchesActiveBranch(l.branchId)).length;
@@ -4642,7 +4626,7 @@ async function saveFeeCredit(e) {
           <div class="card stack-3">
             <div><h2 class="section-title">Reports &amp; Balances</h2>
               <p style="font-size:12px;color:var(--muted);margin:4px 0 0;">Choose a section to open its dedicated dashboard. Each section has a Back button to return here.</p>
-              <div class="sub-card" style="margin-top:10px;"><strong>${esc(getBranchLabel(activeBranchId))}</strong><div style="font-size:11px;color:var(--muted);">${esc(getPeriodLabel(adminPeriodMode))} • ${learners} active learners</div></div>
+              <div class="sub-card" style="margin-top:10px;"><strong>${esc(getBranchLabel(activeBranchId))}</strong><div style="font-size:11px;color:var(--muted);">${esc(getPeriodLabel(adminPeriodMode))} â¢ ${learners} active learners</div></div>
             </div>
             <div class="grid-2">
               <div class="kpi-tile"><div class="kpi-label">Income</div><div class="kpi-val" style="color:var(--emerald);">${centsToUSD(rep.totalIncomeCents)}</div></div>
@@ -4651,7 +4635,7 @@ async function saveFeeCredit(e) {
             <div class="grid-2">
               ${areas.map(([id,title,desc,ico]) => `
                 <button type="button" class="sub-card stack-2" style="text-align:left;cursor:pointer;min-height:112px;" onclick="switchRoleTab('${id}')">
-                  <div class="flex-between"><span style="font-size:22px;">${ico}</span><span style="color:var(--plum);font-weight:900;">Open →</span></div>
+                  <div class="flex-between"><span style="font-size:22px;">${ico}</span><span style="color:var(--plum);font-weight:900;">Open â</span></div>
                   <strong style="font-size:13px;color:var(--ink);">${title}</strong>
                   <span style="font-size:11px;color:var(--muted);">${desc}</span>
                 </button>
@@ -4691,7 +4675,7 @@ async function saveFeeCredit(e) {
             <div class="flex-between">
               <div>
                 <h2 class="section-title">Admin Receipt Report</h2>
-                <div style="font-size:11px;color:var(--muted);">${cashierFilteredRecs.length} matching • Valid Total: <strong style="color:var(--emerald);">${centsToUSD(validFilteredTotal)}</strong></div>
+                <div style="font-size:11px;color:var(--muted);">${cashierFilteredRecs.length} matching â¢ Valid Total: <strong style="color:var(--emerald);">${centsToUSD(validFilteredTotal)}</strong></div>
               </div>
               <button type="button" onclick="exportReceiptsCSV()" class="btn btn-xs btn-emerald">Export CSV</button>
             </div>
@@ -4749,7 +4733,7 @@ async function saveFeeCredit(e) {
                       <span class="badge badge-sky">${esc(br.shortCode)}</span>
                       <span style="font-size:11px;color:var(--muted);">${esc(r.date)}</span>
                       <div style="font-weight:800;">${esc(r.receivedFrom)}</div>
-                      <div style="font-size:11.5px;color:var(--muted);">For: ${esc(r.forText)} • By ${esc(r.issuedBy || r.signature || 'Cashier')} (${esc(r.paymentMethod || 'Cash')})</div>
+                      <div style="font-size:11.5px;color:var(--muted);">For: ${esc(r.forText)} â¢ By ${esc(r.issuedBy || r.signature || 'Cashier')} (${esc(r.paymentMethod || 'Cash')})</div>
                     </div>
                     <div class="text-right shrink-0">
                       <div style="font-weight:900;font-size:15px;color:var(--plum);">${centsToUSD(r.totalCents)}</div>
@@ -4859,11 +4843,11 @@ async function saveFeeCredit(e) {
         const totalLearners = (state.learners || []).filter(l => l.active !== false).length;
         const branchCard = (target, icon, title, description) => `
           <button type="button" class="sub-card stack-2" style="text-align:left;cursor:pointer;min-height:112px;" onclick="switchRoleTab('${target}')">
-            <div class="flex-between"><span style="font-size:22px;">${icon}</span><span style="color:var(--plum);font-weight:900;">Open →</span></div>
+            <div class="flex-between"><span style="font-size:22px;">${icon}</span><span style="color:var(--plum);font-weight:900;">Open â</span></div>
             <strong style="font-size:13px;color:var(--ink);">${title}</strong>
             <span style="font-size:11px;color:var(--muted);">${description}</span>
           </button>`;
-        const branchBack = `<div class="flex-between" style="margin-bottom:10px;"><button type="button" class="btn btn-xs btn-soft" onclick="switchRoleTab('branches')">← Back to Branches Dashboard</button></div>`;
+        const branchBack = `<div class="flex-between" style="margin-bottom:10px;"><button type="button" class="btn btn-xs btn-soft" onclick="switchRoleTab('branches')">â Back to Branches Dashboard</button></div>`;
         if (tab === 'branches') return `
           <div class="card stack-3">
             <h2 class="section-title">Branches Dashboard</h2>
@@ -4874,8 +4858,8 @@ async function saveFeeCredit(e) {
               <div class="kpi-tile"><div class="kpi-label">Inactive Branches</div><div class="kpi-val">${inactiveCount}</div></div>
             </div>
             <div class="grid-2">
-              ${branchCard('branch_add','➕','Add Branch','Register a new Tiny Toes school branch.')}
-              ${branchCard('branch_manage','🏫','Manage Branches','View, edit, select, and activate or deactivate branches.')}
+              ${branchCard('branch_add','â','Add Branch','Register a new Tiny Toes school branch.')}
+              ${branchCard('branch_manage','ð«','Manage Branches','View, edit, select, and activate or deactivate branches.')}
             </div>
           </div>`;
         if (tab === 'branch_add') return branchBack + `
@@ -4913,7 +4897,7 @@ async function saveFeeCredit(e) {
                       <div class="min-w-0">
                         <div class="flex-center"><strong style="font-size:13.5px;" class="truncate">${esc(b.name)}</strong><span class="badge badge-plum">${esc(b.shortCode)}</span></div>
                         <div style="font-size:11.5px;color:var(--muted);">${esc(b.address1)}, ${esc(b.address2)}</div>
-                        <div style="font-size:11px;color:var(--muted);">${esc(b.phone)} • ${esc(b.email)}</div>
+                        <div style="font-size:11px;color:var(--muted);">${esc(b.phone)} â¢ ${esc(b.email)}</div>
                       </div>
                       <div class="text-right shrink-0"><div style="font-size:11px;font-weight:800;color:var(--crimson);">Next #${esc(formatReceiptNo(b.nextReceiptNo))}</div><div style="font-size:11px;color:var(--muted);">${count} learners</div></div>
                     </div>
@@ -5018,7 +5002,7 @@ async function saveFeeCredit(e) {
                     <div class="flex-between">
                       <div>
                         <div style="font-weight:800;font-size:13.5px;">${esc(l.name)} <span class="badge badge-sky">${esc(getBranchById(l.branchId).shortCode)}</span></div>
-                        <div style="font-size:11.5px;color:var(--muted);">${esc(l.group)} • ${esc(l.guardian)}</div>
+                        <div style="font-size:11.5px;color:var(--muted);">${esc(l.group)} â¢ ${esc(l.guardian)}</div>
                       </div>
                       <span class="badge ${bal === 0 ? 'badge-emerald' : 'badge-amber'}">${bal === 0 ? 'Paid' : 'Bal ' + centsToUSD(bal)}</span>
                     </div>
@@ -5034,7 +5018,7 @@ async function saveFeeCredit(e) {
             </div>
           </div>
         `;
-        const learnerBack = '<div class="flex-between" style="margin-bottom:10px;"><button type="button" class="btn btn-xs btn-soft" onclick="switchRoleTab(\'learners\')">← Back to Learners Dashboard</button></div>';
+        const learnerBack = '<div class="flex-between" style="margin-bottom:10px;"><button type="button" class="btn btn-xs btn-soft" onclick="switchRoleTab(\'learners\')">â Back to Learners Dashboard</button></div>';
         if (tab === 'learners') return `
           <div class="card stack-3">
             <h2 class="section-title">Learners Dashboard</h2>
@@ -5045,12 +5029,12 @@ async function saveFeeCredit(e) {
             </div>
             <div class="grid-2">
               <button type="button" class="sub-card stack-2" style="text-align:left;cursor:pointer;min-height:112px;" onclick="switchRoleTab('learner_add')">
-                <div class="flex-between"><span style="font-size:22px;">🧒</span><span style="color:var(--plum);font-weight:900;">Open →</span></div>
+                <div class="flex-between"><span style="font-size:22px;">ð§</span><span style="color:var(--plum);font-weight:900;">Open â</span></div>
                 <strong style="font-size:13px;color:var(--ink);">Enroll Learner</strong>
                 <span style="font-size:11px;color:var(--muted);">Register a learner and enter their category fees.</span>
               </button>
               <button type="button" class="sub-card stack-2" style="text-align:left;cursor:pointer;min-height:112px;" onclick="switchRoleTab('learner_manage')">
-                <div class="flex-between"><span style="font-size:22px;">📋</span><span style="color:var(--plum);font-weight:900;">Open →</span></div>
+                <div class="flex-between"><span style="font-size:22px;">ð</span><span style="color:var(--plum);font-weight:900;">Open â</span></div>
                 <strong style="font-size:13px;color:var(--ink);">Manage Learners</strong>
                 <span style="font-size:11px;color:var(--muted);">Search learner records and review fee balances.</span>
               </button>
@@ -5183,9 +5167,9 @@ async function saveFeeCredit(e) {
 
     function renderTermPaymentHistory(period, year) {
       const label = ACADEMIC_TERM_LABELS[period.term];
-      const dates = 'Term dates: ' + (period.startDate || 'Not set') + ' to ' + (period.endDate || 'Not set') + ' • Fee due: ' + (period.dueDate || 'Not set');
-      const payments = period.paymentRows.length ? period.paymentRows.map(r => esc(r.date || 'Date not recorded') + ' — ' + centsToUSD(r.totalCents) + ' (Receipt ' + esc(formatReceiptNo(r.receiptNo)) + ')').join(' · ') : 'No payments recorded for this term.';
-      return '<div class="sub-card"><strong>' + label + ' — ' + year + '</strong><div style="color:var(--muted)">' + dates + '</div><div><strong>Payment history:</strong> ' + payments + '</div></div>';
+      const dates = 'Term dates: ' + (period.startDate || 'Not set') + ' to ' + (period.endDate || 'Not set') + ' â¢ Fee due: ' + (period.dueDate || 'Not set');
+      const payments = period.paymentRows.length ? period.paymentRows.map(r => esc(r.date || 'Date not recorded') + ' â ' + centsToUSD(r.totalCents) + ' (Receipt ' + esc(formatReceiptNo(r.receiptNo)) + ')').join(' Â· ') : 'No payments recorded for this term.';
+      return '<div class="sub-card"><strong>' + label + ' â ' + year + '</strong><div style="color:var(--muted)">' + dates + '</div><div><strong>Payment history:</strong> ' + payments + '</div></div>';
     }
 
     function saveAcademicPeriod() {
@@ -5265,10 +5249,10 @@ async function saveFeeCredit(e) {
         state.learners.push(learner);
         persistAll(`Enrolled ${name} (${group}) at ${getBranchById(branchId).shortCode}`, {
           branchId, type: 'admin_post', title: `New Learner Enrolled: ${name}`,
-          message: `${currentUser.name} enrolled ${name} in ${group} (${getBranchById(branchId).shortCode}) • Total ${centsToUSD(termFeeCents)}.`,
+          message: `${currentUser.name} enrolled ${name} in ${group} (${getBranchById(branchId).shortCode}) â¢ Total ${centsToUSD(termFeeCents)}.`,
           targetRoles: ['Admin', 'Cashier', 'Teacher']
         });
-        showToast(saved.queued ? `${name} saved offline — waiting to sync` : `${name} saved to the server`);
+        showToast(saved.queued ? `${name} saved offline â waiting to sync` : `${name} saved to the server`);
         e.target.reset();
         renderCurrentRoleView();
       } catch (error) {
@@ -5433,9 +5417,9 @@ async function saveFeeCredit(e) {
                   <div class="flex-between">
                     <div>
                       <div style="font-weight:800;font-size:13.5px;">${esc(l.name)}</div>
-                      <div style="font-size:11.5px;color:var(--muted);">${esc(l.group)} • ${esc(l.guardian)}</div>
+                      <div style="font-size:11.5px;color:var(--muted);">${esc(l.group)} â¢ ${esc(l.guardian)}</div>
                     </div>
-                    <span class="badge ${bCls}">${esc(att.status)}${att.timeIn ? ' · In '+att.timeIn : ''}${att.timeOut ? ' · Out '+att.timeOut : ''}</span>
+                    <span class="badge ${bCls}">${esc(att.status)}${att.timeIn ? ' Â· In '+att.timeIn : ''}${att.timeOut ? ' Â· Out '+att.timeOut : ''}</span>
                   </div>
                   <div class="grid-2">
                     <button type="button" onclick="setLearnerAttendance('${l.id}','Present')" class="btn btn-xs ${att.status === 'Present' ? 'btn-emerald' : 'btn-soft'}">Present</button>
@@ -5536,7 +5520,7 @@ async function saveFeeCredit(e) {
                   <span class="badge badge-plum">${esc(n.targetGroup || 'All Classes')}</span>
                 </div>
                 <p style="margin:0;font-size:12.5px;">${esc(n.body || '')}</p>
-                <div style="font-size:11px;color:var(--muted);">${esc(n.date || '')}${n.author ? ' • ' + esc(n.author) : ''}</div>
+                <div style="font-size:11px;color:var(--muted);">${esc(n.date || '')}${n.author ? ' â¢ ' + esc(n.author) : ''}</div>
               </div>
             `).join('') || '<div class="card"><strong>No notices yet</strong><p style="margin:6px 0 0;color:var(--muted);font-size:12px;">School notices for your child\'s branch and class will appear here when the Administrator or Teacher publishes them.</p></div>'}
           </div>
@@ -5552,7 +5536,7 @@ async function saveFeeCredit(e) {
               <div class="sub-card flex-between">
                 <div>
                   <div style="font-weight:800;">${esc(l.name)}</div>
-                  <div style="font-size:11.5px;color:var(--muted);">${esc(l.group)} • ${esc(l.guardian)}</div>
+                  <div style="font-size:11.5px;color:var(--muted);">${esc(l.group)} â¢ ${esc(l.guardian)}</div>
                 </div>
                 <a href="tel:${esc(l.phone || '')}" class="btn btn-xs btn-plum-soft">${esc(l.phone || 'Call')}</a>
               </div>
@@ -5756,7 +5740,7 @@ async function saveFeeCredit(e) {
             <div class="flex-between">
               <div>
                 <h2 class="section-title">Receipt Entry (${esc(opBranch.shortCode)})</h2>
-                <div style="font-size:11px;color:var(--muted);">${esc(opBranch.name)} • 2026 Term 3</div>
+                <div style="font-size:11px;color:var(--muted);">${esc(opBranch.name)} â¢ 2026 Term 3</div>
               </div>
               <div class="flex-center">
                 <button type="button" onclick="cashierDraft.splitMode=!cashierDraft.splitMode;renderCurrentRoleView();" class="btn btn-xs btn-plum-soft">
@@ -5773,7 +5757,7 @@ async function saveFeeCredit(e) {
                   <option value="">-- Optional: Select Learner --</option>
                   ${branchLearners.map(l => {
                     const bal = Math.max(0, getLearnerTermFeeCents(l) - getLearnerPaidCents(l.id));
-                    return `<option value="${l.id}" ${cashierDraft.learnerId === l.id ? 'selected' : ''}>${esc(l.name)} (${esc(l.group)}) • Bal ${centsToUSD(bal)}</option>`;
+                    return `<option value="${l.id}" ${cashierDraft.learnerId === l.id ? 'selected' : ''}>${esc(l.name)} (${esc(l.group)}) â¢ Bal ${centsToUSD(bal)}</option>`;
                   }).join('')}
                 </select>
               </div>
@@ -5832,7 +5816,7 @@ async function saveFeeCredit(e) {
 
               <div class="grid-2-1">
                 <div>
-                  <label class="label">Cents (c, 0–99)</label>
+                  <label class="label">Cents (c, 0â99)</label>
                   <input type="number" id="cCents" inputmode="numeric" min="0" max="99" step="1" value="${esc(cashierDraft.cents)}" oninput="cashierDraft.cents=this.value;cashierDraft.customWords=false;syncCashierPreviewDOM();" placeholder="00" class="input" style="font-weight:800;" />
                 </div>
                 <div>
@@ -5884,7 +5868,7 @@ async function saveFeeCredit(e) {
                   <div>
                     <strong style="color:var(--crimson);">No. ${esc(formatReceiptNo(r.receiptNo))}</strong> <span style="font-size:11px;color:var(--muted);">${esc(r.date)}</span>
                     <div style="font-weight:800;">${esc(r.receivedFrom)}</div>
-                    <div style="font-size:12px;color:var(--muted);">For: ${esc(r.forText)} • ${esc(r.paymentMethod || 'Cash')}</div>
+                    <div style="font-size:12px;color:var(--muted);">For: ${esc(r.forText)} â¢ ${esc(r.paymentMethod || 'Cash')}</div>
                   </div>
                   <div class="text-right">
                     <div style="font-weight:900;font-size:15px;color:var(--plum);">${centsToUSD(r.totalCents)}</div>
@@ -5956,14 +5940,14 @@ async function saveFeeCredit(e) {
                   <div class="flex-between">
                     <div>
                       <div style="font-weight:800;">${esc(l.name)}</div>
-                      <div style="font-size:11.5px;color:var(--muted);">${esc(l.group)} • ${esc(l.guardian)}</div>
+                      <div style="font-size:11.5px;color:var(--muted);">${esc(l.group)} â¢ ${esc(l.guardian)}</div>
                     </div>
                     <button type="button" onclick="cashierJumpToLearner('${l.id}')" class="btn btn-xs ${bal > 0 ? 'btn-plum' : 'btn-emerald'}">
-                      ${bal > 0 ? 'Pay ' + centsToUSD(bal) : 'Cleared ✓'}
+                      ${bal > 0 ? 'Pay ' + centsToUSD(bal) : 'Cleared â'}
                     </button>
                   </div>
                   <div style="font-size:10.5px;color:var(--muted);">
-                    ${FEE_CATEGORIES.map(c => `${c.short}: ${centsToUSD(paidCat[c.key] || 0)}/${centsToUSD(exp[c.key] || 0)}`).join(' • ')}
+                    ${FEE_CATEGORIES.map(c => `${c.short}: ${centsToUSD(paidCat[c.key] || 0)}/${centsToUSD(exp[c.key] || 0)}`).join(' â¢ ')}
                   </div>
                 </div>
               `;
@@ -6069,14 +6053,14 @@ async function saveFeeCredit(e) {
       if (!sorted.length) { txt('No receipts were recorded for this selection.', 48, y, 9, false); y -= 20; }
       sorted.forEach((r, idx) => {
         const purpose = String(r.forText || '').replace(/\s+/g, ' ').trim();
-        const payer = String(r.receivedFrom || '—').replace(/\s+/g, ' ').trim();
+        const payer = String(r.receivedFrom || 'â').replace(/\s+/g, ' ').trim();
         const lines = [payer, purpose].filter(Boolean);
         const lineCount = Math.max(1, Math.min(2, lines.length));
         ensure(34 + (lineCount-1)*11);
         if (y < 90) { newPage(); txt('RECEIPT DETAILS (CONTINUED)', 38, y, 9, true, plum); y -= 18; drawTableHeader(); }
         const base = y;
-        txt(String(r.receiptNo || '—').slice(0,12), 47, base, 7.5, true);
-        txt(String(r.date || '—'), 111, base, 7.5);
+        txt(String(r.receiptNo || 'â').slice(0,12), 47, base, 7.5, true);
+        txt(String(r.date || 'â'), 111, base, 7.5);
         txt(payer.slice(0,34), 174, base, 7.5, true);
         if (purpose) txt(purpose.slice(0,34), 174, base-10, 6.5, false, '0.43 0.39 0.44');
         txt(String(r.paymentMethod || 'Cash').slice(0,12), 372, base, 7, false);
@@ -6095,9 +6079,9 @@ async function saveFeeCredit(e) {
         if (!expenseRows.length) { txt('No expenses were recorded for this selection.', 48, y, 8, false); y -= 18; }
         expenseRows.forEach((e, idx) => {
           if (y < 75) { newPage(); txt('EXPENSE DETAILS (CONTINUED)', 38, y, 9, true, plum); y -= 18; drawExpenseHeader(); }
-          txt(String(e.date || '—'), 47, y, 7, false); txt(String(e.branchName || '—').slice(0, 15), 105, y, 7, false);
+          txt(String(e.date || 'â'), 47, y, 7, false); txt(String(e.branchName || 'â').slice(0, 15), 105, y, 7, false);
           txt(String((e.category || 'Expense') + ' / ' + (e.description || '')).replace(/\\s+/g, ' ').slice(0, 39), 190, y, 6.8, false);
-          txt(String(e.paymentMethod || '—').slice(0, 12), 420, y, 7, false); txt(money(e.amountCents), 493, y, 7, true);
+          txt(String(e.paymentMethod || 'â').slice(0, 12), 420, y, 7, false); txt(money(e.amountCents), 493, y, 7, true);
           y -= 17; if (idx % 2 === 1) rule(38, y + 6, 557, '0.92 0.90 0.93');
         });
       }
@@ -6106,7 +6090,7 @@ async function saveFeeCredit(e) {
       rule(38, y, 557);
       y -= 17;
       txt('Voided receipts are excluded from collected totals. Pending void requests are not treated as approved.', 38, y, 7.5, false, '0.45 0.34 0.35');
-      txt('Generated by Tiny Toes Management System • Zimbabwe time', 38, 35, 7, false, '0.50 0.38 0.39');
+      txt('Generated by Tiny Toes Management System â¢ Zimbabwe time', 38, 35, 7, false, '0.50 0.38 0.39');
       pages.push(commands.join('\n'));
       const pageIds = [];
       pages.forEach((stream, index) => {
@@ -6278,7 +6262,7 @@ async function saveFeeCredit(e) {
         const sync = await queueWorkspaceRecord('receipt', rec);
         state.receipts.push(rec);
         opBranch.nextReceiptNo = formatReceiptNo(Math.max(parseReceiptNum(opBranch.nextReceiptNo), parseReceiptNum(recNo) + 1));
-        persistAll('Issued ' + opBranch.shortCode + ' Receipt No. ' + recNo + ' (' + centsToUSD(totalCents) + ')', { branchId: opBranch.id, type: 'receipt', title: 'New Receipt No. ' + recNo + ' (' + centsToUSD(totalCents) + ') • ' + opBranch.shortCode, message: currentUser.name + ' received ' + centsToUSD(totalCents) + ' from ' + rec.receivedFrom + ' (' + rec.paymentMethod + ') for ' + forText + '.', targetRoles: ['Admin'], receiptId: rec.id, actorRole: 'Cashier' });
+        persistAll('Issued ' + opBranch.shortCode + ' Receipt No. ' + recNo + ' (' + centsToUSD(totalCents) + ')', { branchId: opBranch.id, type: 'receipt', title: 'New Receipt No. ' + recNo + ' (' + centsToUSD(totalCents) + ') â¢ ' + opBranch.shortCode, message: currentUser.name + ' received ' + centsToUSD(totalCents) + ' from ' + rec.receivedFrom + ' (' + rec.paymentMethod + ') for ' + forText + '.', targetRoles: ['Admin'], receiptId: rec.id, actorRole: 'Cashier' });
         showToast(sync.synced ? 'Receipt No. ' + recNo + ' saved to the server' : 'Receipt No. ' + recNo + ' saved offline; waiting to sync');
         resetCashierDraft(); openSlipModal(rec.id);
       } catch (error) { showToast('Receipt was not confirmed: ' + (error.message || '')); }
@@ -6383,7 +6367,7 @@ async function saveFeeCredit(e) {
                   <div><label class="label">Description / Ref</label><input type="text" class="input exp-row-description" placeholder="e.g. Teacher payroll or kitchen supplies" required /></div>
                 </div>
               </div>
-              <button type="button" onclick="addExpenseEntryRow()" class="btn btn-plum-soft w-full">＋ Add Another Expense</button>
+              <button type="button" onclick="addExpenseEntryRow()" class="btn btn-plum-soft w-full">ï¼ Add Another Expense</button>
               <button type="submit" class="btn btn-plum w-full">Save All Expense Entries</button>
             </form>
           </div>
@@ -6400,18 +6384,18 @@ async function saveFeeCredit(e) {
                   <div><label class="label">Reason / Reference</label><input type="text" class="input rec-row-description" required /></div>
                 </div>
               </div>
-              <button type="button" onclick="addExpenseRecoveryRow()" class="btn btn-plum-soft w-full">＋ Add Another Recovery</button>
+              <button type="button" onclick="addExpenseRecoveryRow()" class="btn btn-plum-soft w-full">ï¼ Add Another Recovery</button>
               <button type="submit" class="btn btn-plum w-full">Save All Recoveries</button>
             </form>
           </div>
-          <div class="card stack-2"><h2 class="section-title">Expense Recoveries (${(state.expenseRecoveries||[]).filter(x=>matchesActiveBranch(x.branchId)).length})</h2>${(state.expenseRecoveries||[]).filter(x=>matchesActiveBranch(x.branchId)).map(x=>{const o=state.expenses.find(y=>y.id===x.expenseId);return `<div class="sub-card flex-between"><div><strong>${esc(x.description||'Recovery')}</strong><div style="font-size:11px;color:var(--muted);">${esc(x.date)} • Against: ${esc(o?.description||'Original expense')}</div></div><strong style="color:var(--emerald);">+${centsToUSD(x.amountCents)}</strong></div>`;}).join('')||'<p style="font-size:12px;color:var(--muted);">No recoveries recorded.</p>'}</div>
+          <div class="card stack-2"><h2 class="section-title">Expense Recoveries (${(state.expenseRecoveries||[]).filter(x=>matchesActiveBranch(x.branchId)).length})</h2>${(state.expenseRecoveries||[]).filter(x=>matchesActiveBranch(x.branchId)).map(x=>{const o=state.expenses.find(y=>y.id===x.expenseId);return `<div class="sub-card flex-between"><div><strong>${esc(x.description||'Recovery')}</strong><div style="font-size:11px;color:var(--muted);">${esc(x.date)} â¢ Against: ${esc(o?.description||'Original expense')}</div></div><strong style="color:var(--emerald);">+${centsToUSD(x.amountCents)}</strong></div>`;}).join('')||'<p style="font-size:12px;color:var(--muted);">No recoveries recorded.</p>'}</div>
           <div class="card stack-2">
             <h2 class="section-title">Expense &amp; Payroll Entries (${scopedExp.length})</h2>
             ${scopedExp.map(ex => `
               <div class="sub-card flex-between">
                 <div class="min-w-0">
                   <div style="font-weight:800;" class="truncate">${esc(ex.description)} <span class="badge badge-sky">${esc(getBranchById(ex.branchId).shortCode)}</span></div>
-                  <div style="font-size:11px;color:var(--muted);">${esc(ex.category)} • ${esc(ex.paymentMethod)} • ${esc(ex.date)}</div>
+                  <div style="font-size:11px;color:var(--muted);">${esc(ex.category)} â¢ ${esc(ex.paymentMethod)} â¢ ${esc(ex.date)}</div>
                 </div>
                 <strong style="color:var(--crimson);" class="shrink-0">-${centsToUSD(ex.amountCents)}</strong>
               </div>
@@ -6442,7 +6426,7 @@ async function saveFeeCredit(e) {
                 <div class="sub-card flex-between">
                   <div>
                     <div style="font-weight:800;">${esc(r.name)} <span class="badge badge-sky">${esc(getBranchById(r.branchId).shortCode)}</span></div>
-                    <div style="font-size:11.5px;color:var(--muted);">${esc(r.guardian)} • ${esc(r.phone || '')}</div>
+                    <div style="font-size:11.5px;color:var(--muted);">${esc(r.guardian)} â¢ ${esc(r.phone || '')}</div>
                   </div>
                   <div class="text-right">
                     <div style="font-weight:900;color:${r.bal > 0 ? 'var(--crimson)' : 'var(--emerald)'};">${r.bal > 0 ? centsToUSD(r.bal) : 'Paid'}</div>
@@ -6473,8 +6457,8 @@ async function saveFeeCredit(e) {
           ${recs.map(r => `
             <div class="card flex-between" style="padding:11px;">
               <div>
-                <strong style="color:var(--crimson);">No. ${esc(formatReceiptNo(r.receiptNo))}</strong> <span class="badge badge-sky">${esc(getBranchById(r.branchId).shortCode)}</span> • <span style="font-size:12px;">${esc(r.receivedFrom)}</span>
-                <div style="font-size:11px;color:var(--muted);">${esc(r.date)} • ${esc(r.paymentMethod || 'Cash')} • ${esc(r.status || 'Valid')}</div>
+                <strong style="color:var(--crimson);">No. ${esc(formatReceiptNo(r.receiptNo))}</strong> <span class="badge badge-sky">${esc(getBranchById(r.branchId).shortCode)}</span> â¢ <span style="font-size:12px;">${esc(r.receivedFrom)}</span>
+                <div style="font-size:11px;color:var(--muted);">${esc(r.date)} â¢ ${esc(r.paymentMethod || 'Cash')} â¢ ${esc(r.status || 'Valid')}</div>
               </div>
               <div class="flex-center">
                 <strong style="color:var(--plum);">${centsToUSD(r.totalCents)}</strong>
@@ -6490,7 +6474,7 @@ async function saveFeeCredit(e) {
       return state.expenses.filter(x=>matchesActiveBranch(x.branchId)).map(x=>{
         const recovered=(state.expenseRecoveries||[]).filter(y=>y.expenseId===x.id).reduce((a,y)=>a+(Number(y.amountCents)||0),0);
         const left=Math.max(0,(Number(x.amountCents)||0)-recovered);
-        return left>0?`<option value="${esc(x.id)}">${esc(getBranchById(x.branchId).shortCode)} • ${esc(x.date)} • ${esc(x.description)} • Remaining ${centsToUSD(left)}</option>`:'';
+        return left>0?`<option value="${esc(x.id)}">${esc(getBranchById(x.branchId).shortCode)} â¢ ${esc(x.date)} â¢ ${esc(x.description)} â¢ Remaining ${centsToUSD(left)}</option>`:'';
       }).join('');
     }
     function addExpenseEntryRow() {
@@ -6593,7 +6577,7 @@ async function saveFeeCredit(e) {
             <div class="flex-between">
               <div>
                 <div style="font-size:16px;font-weight:900;color:var(--plum);">${esc(child.name)}</div>
-                <div style="font-size:12px;color:var(--muted);">${esc(child.group)} • ${esc(br.name)}</div>
+                <div style="font-size:12px;color:var(--muted);">${esc(child.group)} â¢ ${esc(br.name)}</div>
               </div>
               <span class="badge ${att && (att.status === 'Present' || att.status === 'Late') ? 'badge-emerald' : 'badge-amber'}">
                 ${att ? esc(att.status) : 'Unmarked'}
@@ -6603,7 +6587,7 @@ async function saveFeeCredit(e) {
               <div class="section-title">Daily Care Notes</div>
               ${notes.map(n => `
                 <div style="padding:6px 0;border-bottom:1px solid var(--border);font-size:12px;">
-                  <div><strong>${esc(n.date)}</strong> • Meal: ${esc(n.meals)} • Nap: ${esc(n.nap)}</div>
+                  <div><strong>${esc(n.date)}</strong> â¢ Meal: ${esc(n.meals)} â¢ Nap: ${esc(n.nap)}</div>
                   <div style="margin-top:2px;">"${esc(n.note)}"</div>
                 </div>
               `).join('') || '<div style="font-size:12px;color:var(--muted);">No care notes recorded yet.</div>'}
@@ -6618,11 +6602,11 @@ async function saveFeeCredit(e) {
           .sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')));
         return `
           <div class="card stack-3">
-            <h2 class="section-title">Attendance History • ${esc(child.name)}</h2>
+            <h2 class="section-title">Attendance History â¢ ${esc(child.name)}</h2>
             <div class="stack-2">
               ${history.map(a => `
                 <div class="sub-card flex-between">
-                  <div><strong>${esc(a.date || '')}</strong><div style="font-size:11px;color:var(--muted);">${esc(a.timeIn || '')}${a.timeOut ? ' – ' + esc(a.timeOut) : ''}</div></div>
+                  <div><strong>${esc(a.date || '')}</strong><div style="font-size:11px;color:var(--muted);">${esc(a.timeIn || '')}${a.timeOut ? ' â ' + esc(a.timeOut) : ''}</div></div>
                   <span class="badge ${a.status === 'Present' || a.status === 'Late' ? 'badge-emerald' : 'badge-amber'}">${esc(a.status || 'Unmarked')}</span>
                 </div>
               `).join('') || '<div style="font-size:12px;color:var(--muted);">No attendance records have been recorded yet.</div>'}
@@ -6635,7 +6619,7 @@ async function saveFeeCredit(e) {
         return `
           ${childSwitcherHTML}
           <div class="card stack-3">
-            <h2 class="section-title">Fee Statement • 2026 Term 3</h2>
+            <h2 class="section-title">Fee Statement â¢ 2026 Term 3</h2>
             <div class="grid-3 text-center">
               <div class="sub-card"><div class="kpi-label">Term Fee</div><strong>${centsToUSD(expected)}</strong></div>
               <div class="sub-card"><div class="kpi-label">Paid</div><strong style="color:var(--emerald);">${centsToUSD(paid)}</strong></div>
@@ -6645,7 +6629,7 @@ async function saveFeeCredit(e) {
               ${slips.map(r => `
                 <div class="sub-card flex-between">
                   <div>
-                    <strong style="color:var(--crimson);">No. ${esc(formatReceiptNo(r.receiptNo))}</strong> • <span style="font-size:12px;">${esc(r.date)}</span>
+                    <strong style="color:var(--crimson);">No. ${esc(formatReceiptNo(r.receiptNo))}</strong> â¢ <span style="font-size:12px;">${esc(r.date)}</span>
                     <div style="font-size:11.5px;color:var(--muted);">${esc(r.forText)}</div>
                   </div>
                   <div class="flex-center">
@@ -6671,7 +6655,7 @@ async function saveFeeCredit(e) {
                   <span class="badge badge-plum">${esc(n.targetGroup)}</span>
                 </div>
                 <p style="margin:0;font-size:12.5px;">${esc(n.body)}</p>
-                <div style="font-size:11px;color:var(--muted);">${esc(n.date)} • ${esc(n.author)}</div>
+                <div style="font-size:11px;color:var(--muted);">${esc(n.date)} â¢ ${esc(n.author)}</div>
               </div>
             `).join('')}
           </div>
@@ -7231,7 +7215,7 @@ async function saveFeeCredit(e) {
       function setPushButtonState(enabled) {
         const button = document.getElementById('tinyToesPushEnableButton');
         if (!button) return;
-        button.textContent = enabled ? 'Device Alerts Enabled ✓' : 'Enable Device Alerts';
+        button.textContent = enabled ? 'Device Alerts Enabled â' : 'Enable Device Alerts';
         button.disabled = !!enabled;
         button.classList.toggle('btn-plum-soft', !enabled);
         button.classList.toggle('btn-emerald', !!enabled);
@@ -7239,7 +7223,7 @@ async function saveFeeCredit(e) {
       }
       window.enableTinyToesPushNotifications = async function () {
         const button = document.getElementById('tinyToesPushEnableButton');
-        if (button) { button.disabled = true; button.textContent = 'Enabling…'; }
+        if (button) { button.disabled = true; button.textContent = 'Enablingâ¦'; }
         try {
           if (!window.TinyToesAPI || !navigator.onLine) throw new Error('Connect to the internet before enabling device alerts.');
           if (!('Notification' in window)) throw new Error('This browser does not support device notifications.');
