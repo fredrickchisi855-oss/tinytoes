@@ -41,6 +41,10 @@ class TinyToesOfflineRepository(context: Context) {
         database.outboxDao().count()
     }
 
+    suspend fun pendingOperations(): List<PendingOperation> = withContext(Dispatchers.IO) {
+        database.outboxDao().pending(500)
+    }
+
     /**
      * Persist a server operation locally first, then ask WorkManager to sync.
      * opId remains stable on every retry and is used for server idempotency.
