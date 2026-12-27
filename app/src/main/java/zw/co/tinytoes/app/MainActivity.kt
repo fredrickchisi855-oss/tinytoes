@@ -543,7 +543,7 @@ private fun NativeWorkspaceShell(user: SignedInUser, onSignOut: () -> Unit) {
                         Text(learners.firstOrNull { it.id == financeLearnerId }?.fullName ?: "Choose learner")
                     }
                     DropdownMenu(expanded = learnerPickerExpanded, onDismissRequest = { learnerPickerExpanded = false }) {
-                        learners.filter { it.status.equals("active", true) }.forEach { learner ->
+                        learners.filter { it.status.equals("active", true) && (if (admin) it.branchId == selectedBranch else it.branchId == user.branchId) }.forEach { learner ->
                             DropdownMenuItem(text = { Text(learner.fullName) }, onClick = { financeLearnerId = learner.id; learnerPickerExpanded = false })
                         }
                     }
@@ -573,7 +573,7 @@ private fun NativeWorkspaceShell(user: SignedInUser, onSignOut: () -> Unit) {
                         Text(learners.firstOrNull { it.id == financeLearnerId }?.fullName ?: "Choose learner")
                     }
                     DropdownMenu(expanded = learnerPickerExpanded, onDismissRequest = { learnerPickerExpanded = false }) {
-                        learners.filter { it.status.equals("active", true) }.forEach { learner ->
+                        learners.filter { it.status.equals("active", true) && (if (admin) it.branchId == selectedBranch else it.branchId == user.branchId) }.forEach { learner ->
                             DropdownMenuItem(text = { Text(learner.fullName) }, onClick = { financeLearnerId = learner.id; learnerPickerExpanded = false })
                         }
                     }
