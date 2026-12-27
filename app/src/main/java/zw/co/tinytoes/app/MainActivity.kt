@@ -1582,8 +1582,8 @@ private fun NativeWorkspaceShell(user: SignedInUser, notificationRoute: String, 
                 val totalCents = dayReceipts.sumOf { it.optLong("totalCents", it.optLong("amount_minor")) }
                 val cashCents = dayReceipts.filter { it.optString("paymentMethod").equals("Cash", true) }
                     .sumOf { it.optLong("totalCents", it.optLong("amount_minor")) }
-                val countedCents = runCatching {
-                    java.math.BigDecimal(cashUpCountedCash.ifBlank { "0" }).multiply(java.math.BigDecimal(100)).setScale(0, java.math.RoundingMode.HALF_UP).longValueExact()
+                val countedCents = if (cashUpCountedCash.isBlank()) null else runCatching {
+                    java.math.BigDecimal(cashUpCountedCash).multiply(java.math.BigDecimal(100)).setScale(0, java.math.RoundingMode.HALF_UP).longValueExact()
                 }.getOrNull()
                 Text("Daily cashier cash-up", color = DeepPlum, fontWeight = FontWeight.Bold)
                 Text("Only receipts recorded by your signed-in cashier account are included. Voided receipts are excluded.", color = Muted, style = MaterialTheme.typography.bodySmall)
