@@ -1209,6 +1209,26 @@
       touch-action: manipulation;
     }
 
+    /* Native-app interaction: prevent accidental long-press selection/callouts.
+       Keep editable fields and explicitly editable content available to users. */
+    html, body {
+      -webkit-touch-callout: none;
+      -webkit-user-select: none;
+      user-select: none;
+    }
+
+    input, textarea, select, [contenteditable="true"], [contenteditable="true"] *,
+    .allow-text-selection, .allow-text-selection * {
+      -webkit-touch-callout: default;
+      -webkit-user-select: text;
+      user-select: text;
+    }
+
+    img, svg {
+      -webkit-user-drag: none;
+      user-drag: none;
+    }
+
     img, video, canvas, iframe {
       height: auto;
       max-width: 100%;
