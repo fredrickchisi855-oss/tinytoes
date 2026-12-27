@@ -4,7 +4,6 @@ import android.Manifest
 import android.app.DownloadManager
 import android.app.NotificationChannel
 import android.app.NotificationManager
-import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
@@ -22,8 +21,6 @@ import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.core.app.ActivityCompat
-import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
 import com.google.firebase.messaging.FirebaseMessaging
 import org.json.JSONObject
@@ -53,7 +50,6 @@ class MainActivity : ComponentActivity() {
         pendingRoute = intent?.getStringExtra(EXTRA_ROUTE)
         createNotificationChannel()
         requestNotificationPermissionIfNeeded()
-
         window.statusBarColor = android.graphics.Color.rgb(60, 27, 76)
         window.navigationBarColor = android.graphics.Color.WHITE
 
@@ -122,10 +118,7 @@ class MainActivity : ComponentActivity() {
                         .setMimeType(mimeType)
                         .addRequestHeader("User-Agent", userAgent)
                         .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
-                        .setDestinationInExternalPublicDir(
-                            Environment.DIRECTORY_DOWNLOADS,
-                            "TinyToes-" + System.currentTimeMillis()
-                        )
+                        .setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, "TinyToes-" + System.currentTimeMillis())
                     (getSystemService(DOWNLOAD_SERVICE) as DownloadManager).enqueue(request)
                     Toast.makeText(this@MainActivity, "Download started", Toast.LENGTH_SHORT).show()
                 } catch (_: Exception) {
@@ -135,8 +128,7 @@ class MainActivity : ComponentActivity() {
         }
 
         setContentView(webView)
-        if (savedInstanceState == null) webView.loadUrl(productionUrl)
-        else webView.restoreState(savedInstanceState)
+        if (savedInstanceState == null) webView.loadUrl(productionUrl) else webView.restoreState(savedInstanceState)
 
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
@@ -187,37 +179,26 @@ class MainActivity : ComponentActivity() {
 
     private fun deliverPendingRoute() {
         val route = pendingRoute ?: return
-        val allowed = setOf(
-            "dashboard", "learners", "attendance", "receipts", "reception",
-            "transport", "expenses", "alerts", "reports", "messages", "care",
-            "lesson-plans", "parent_messages"
-        )
+        val allowed = setOf("dashboard", "learners", "attendance", "receipts", "reception", "transport", "expenses", "alerts", "reports", "messages", "care", "lesson-plans", "parent_messages")
         if (route !in allowed || !::webView.isInitialized) return
         pendingRoute = null
         val quoted = JSONObject.quote(route)
-        webView.evaluateJavascript(
-            """
+        webView.evaluateJavascript("""
             (function() {
-              const route = $quoted;
-              const open = function() {
-                if (typeof window.switchRoleTab === 'function') window.switchRoleTab(route);
-              };
+              const open = function() { if (typeof window.switchRoleTab === 'function') window.switchRoleTab($quoted); };
               if (!window.__tinyToesAndroidRouteHooked) {
                 window.addEventListener('tinytoes:session-ready', open);
                 window.__tinyToesAndroidRouteHooked = true;
               }
               open();
             })();
-            """.trimIndent(),
-            null
-        )
+        """.trimIndent(), null)
     }
 
     private fun createNotificationChannel() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            val channel = NotificationChannel(
-                CHANNEL_ID, "TinyToes school alerts", NotificationManager.IMPORTANCE_HIGH
-            ).apply { description = "Important school and account activity alerts" }
+            val channel = NotificationChannel(CHANNEL_ID, "TinyToes school alerts", NotificationManager.IMPORTANCE_HIGH)
+                .apply { description = "Important school and account activity alerts" }
             getSystemService(NotificationManager::class.java).createNotificationChannel(channel)
         }
     }
@@ -225,9 +206,7 @@ class MainActivity : ComponentActivity() {
     private fun requestNotificationPermissionIfNeeded() {
         if (Build.VERSION.SDK_INT >= 33 &&
             ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
-        ) {
-            notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
-        }
+        ) notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
@@ -247,8 +226,6 @@ class MainActivity : ComponentActivity() {
 
     companion object {
         const val CHANNEL_ID = "tinytoes_school_alerts"
-        const val EXTRA_TITLE = "tinytoes_notification_title"
-        const val EXTRA_BODY = "tinytoes_notification_body"
         const val EXTRA_ROUTE = "tinytoes_notification_route"
     }
 }
