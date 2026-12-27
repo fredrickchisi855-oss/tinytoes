@@ -220,6 +220,9 @@ private fun NativeWorkspaceShell(user: SignedInUser, onSignOut: () -> Unit) {
     var qrToken by remember { mutableStateOf("") }
     var qrExpiry by remember { mutableStateOf("") }
     var qrLearnerName by remember { mutableStateOf("") }
+    var pickupTokenInput by remember { mutableStateOf("") }
+    var pickupPinInput by remember { mutableStateOf("") }
+    var pickupVerifyResult by remember { mutableStateOf("") }
 
     suspend fun loadSection(target: String) {
         section = target
@@ -284,7 +287,7 @@ private fun NativeWorkspaceShell(user: SignedInUser, onSignOut: () -> Unit) {
         if (canSeeStaff) add("Staff Accounts")
         if (canSeeAttendance) add("Attendance")
         if (canSeePerformance) add("Branch Performance")
-        if (admin || user.role == "receptionist") add("Reception & Pickup")
+        if (admin || user.role in setOf("receptionist", "branch_manager", "teacher")) add("Reception & Pickup")
     }
 
     Column(Modifier.fillMaxSize().background(Surface)) {
@@ -485,6 +488,24 @@ private fun NativeWorkspaceShell(user: SignedInUser, onSignOut: () -> Unit) {
                         }
                     }
                 }
+                Text("Staff verification", color = DeepPlum, fontWeight = FontWeight.Bold)
+                Text("Enter the QR token obtained from the scanned code, then verify the collector's six-digit PIN. A successful check is not permission to release the learner.", color = Muted, style = MaterialTheme.typography.bodySmall)
+                OutlinedTextField(value = pickupTokenInput, onValueChange = { pickupTokenInput = it.trim() }, label = { Text("Scanned QR token") }, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(value = pickupPinInput, onValueChange = { pickupPinInput = it.filter(Char::isDigit).take(6) }, label = { Text("Six-digit pickup PIN") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword), visualTransformation = PasswordVisualTransformation(), modifier = Modifier.fillMaxWidth())
+                Button(onClick = {
+                    scope.launch {
+                        loading = true
+                        pickupVerifyResult = ""
+                        try {
+                            val result = withContext(Dispatchers.IO) { api.verifyPickupQr(pickupTokenInput, pickupPinInput) }
+                            pickupVerifyResult = result.optString("message", "PIN verified. Staff confirmation is still required.")
+                        } catch (e: Exception) {
+                            pickupVerifyResult = e.message ?: "Pickup verification failed."
+                        }
+                        loading = false
+                    }
+                }, enabled = !loading && pickupTokenInput.length >= 30 && pickupPinInput.length == 6) { Text("Verify pickup PIN") }
+                if (pickupVerifyResult.isNotBlank()) NativeInfoCard("Pickup verification", pickupVerifyResult)
                 if (qrToken.isNotBlank()) {
                     NativeInfoCard("Pickup QR for $qrLearnerName", "Expires: $qrExpiry\nStaff must still confirm collection before learner release.")
                     NativeQrImage(qrToken)
