@@ -273,6 +273,13 @@ private fun NativeWorkspaceShell(user: SignedInUser, notificationRoute: String, 
     var receptionRows by remember { mutableStateOf<List<org.json.JSONObject>>(emptyList()) }
     var receptionSummaryDate by remember { mutableStateOf(java.time.LocalDate.now().toString()) }
     var receptionRegisterFilter by remember { mutableStateOf("All") }
+    var receptionEntryDate by remember { mutableStateOf(java.time.LocalDate.now().toString()) }
+    var receptionEntryKind by remember { mutableStateOf("Visitor") }
+    var receptionEntryName by remember { mutableStateOf("") }
+    var receptionEntryDetails by remember { mutableStateOf("") }
+    var receptionEntryStatus by remember { mutableStateOf("Open") }
+    var receptionNeedsAdmin by remember { mutableStateOf(false) }
+    var receptionEntryMessage by remember { mutableStateOf("") }
     var receptionActivityRows by remember { mutableStateOf<List<org.json.JSONObject>>(emptyList()) }
     var qrToken by remember { mutableStateOf("") }
     var qrExpiry by remember { mutableStateOf("") }
@@ -2063,6 +2070,67 @@ private fun NativeWorkspaceShell(user: SignedInUser, notificationRoute: String, 
                     }, enabled = !loading) { Text("Save attendance") }
                 }
             } else if (section == "Reception & Pickup") {
+                if (user.role == "receptionist") {
+                    Text("Record reception activity", color = DeepPlum, fontWeight = FontWeight.Bold)
+                    Text("Save visitors, enquiries, appointments, calls and collections. Entries are queued offline and shared with authorised school managers after sync.", color = Muted, style = MaterialTheme.typography.bodySmall)
+                    OutlinedTextField(value = receptionEntryDate, onValueChange = { receptionEntryDate = it }, label = { Text("Activity date (YYYY-MM-DD)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    Text("Activity type", color = DeepPlum, fontWeight = FontWeight.SemiBold)
+                    listOf("Visitor", "Enquiry", "Appointment", "Call", "Collection").forEach { kind ->
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            RadioButton(selected = receptionEntryKind == kind, onClick = { receptionEntryKind = kind })
+                            Text(kind, color = Ink)
+                        }
+                    }
+                    OutlinedTextField(value = receptionEntryName, onValueChange = { receptionEntryName = it.take(120) }, label = { Text("Visitor / parent / learner name") }, modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(value = receptionEntryDetails, onValueChange = { receptionEntryDetails = it.take(1000) }, label = { Text("Details / purpose / follow-up") }, modifier = Modifier.fillMaxWidth(), minLines = 2)
+                    Text("Activity status", color = DeepPlum, fontWeight = FontWeight.SemiBold)
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        RadioButton(selected = receptionEntryStatus == "Open", onClick = { receptionEntryStatus = "Open" })
+                        Text("Open", color = Ink)
+                        RadioButton(selected = receptionEntryStatus == "Completed", onClick = { receptionEntryStatus = "Completed" })
+                        Text("Completed", color = Ink)
+                    }
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Checkbox(checked = receptionNeedsAdmin, onCheckedChange = { receptionNeedsAdmin = it })
+                        Text("Requires admin action", color = Ink)
+                    }
+                    if (receptionEntryMessage.isNotBlank()) Text(receptionEntryMessage, color = Plum)
+                    Button(onClick = {
+                        scope.launch {
+                            loading = true
+                            try {
+                                val date = java.time.LocalDate.parse(receptionEntryDate)
+                                val branchId = user.branchId.orEmpty()
+                                require(branchId.isNotBlank()) { "Your receptionist account has no assigned branch." }
+                                require(receptionEntryName.isNotBlank()) { "Enter the visitor, parent or learner name." }
+                                val id = "rec-" + java.util.UUID.randomUUID().toString()
+                                val data = org.json.JSONObject()
+                                    .put("id", id)
+                                    .put("branchId", branchId)
+                                    .put("kind", receptionEntryKind.lowercase())
+                                    .put("date", date.toString())
+                                    .put("name", receptionEntryName.trim())
+                                    .put("details", receptionEntryDetails.trim())
+                                    .put("status", receptionEntryStatus)
+                                    .put("adminStatus", if (receptionNeedsAdmin) "pending" else "none")
+                                    .put("requiresAdminAction", receptionNeedsAdmin)
+                                    .put("recordedBy", user.name)
+                                    .put("createdAt", java.time.Instant.now().toString())
+                                withContext(Dispatchers.IO) {
+                                    TinyToesOfflineRepository(context).enqueue("reception_record", id, branchId, data = data)
+                                }
+                                receptionActivityRows = listOf(org.json.JSONObject(data.toString()).put("_record_id", id).put("_branch_id", branchId)) + receptionActivityRows
+                                receptionEntryName = ""
+                                receptionEntryDetails = ""
+                                receptionNeedsAdmin = false
+                                receptionEntryMessage = "Reception activity saved and queued for sync."
+                            } catch (e: Exception) {
+                                receptionEntryMessage = e.message ?: "Could not save reception activity."
+                            }
+                            loading = false
+                        }
+                    }, enabled = !loading && receptionEntryName.isNotBlank()) { Text("Save reception activity") }
+                }
                 Text("Reception activity summary", color = DeepPlum, fontWeight = FontWeight.Bold)
                 OutlinedTextField(value = receptionSummaryDate, onValueChange = { receptionSummaryDate = it }, label = { Text("Summary date (YYYY-MM-DD)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                 val dailyReceptionRows = receptionActivityRows.filter { row ->
