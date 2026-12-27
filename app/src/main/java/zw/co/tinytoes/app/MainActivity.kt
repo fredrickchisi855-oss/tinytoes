@@ -295,6 +295,12 @@ private fun NativeWorkspaceShell(user: SignedInUser, notificationRoute: String, 
     var transportDate by remember { mutableStateOf(java.time.LocalDate.now().toString()) }
     var transportRouteName by remember { mutableStateOf("") }
     var transportDetails by remember { mutableStateOf("") }
+    var transportLearnerId by remember { mutableStateOf("") }
+    var transportLearnerPickerExpanded by remember { mutableStateOf(false) }
+    var transportVehicle by remember { mutableStateOf("") }
+    var transportDriver by remember { mutableStateOf("") }
+    var transportPickupTime by remember { mutableStateOf("") }
+    var transportDropoffTime by remember { mutableStateOf("") }
     var transportMessage by remember { mutableStateOf("") }
     var transportRows by remember { mutableStateOf<List<org.json.JSONObject>>(emptyList()) }
     var financeLearnerId by remember { mutableStateOf("") }
@@ -524,7 +530,8 @@ private fun NativeWorkspaceShell(user: SignedInUser, notificationRoute: String, 
                     }
                 }
                 "Transport Management" -> {
-                    val branch = if (admin) selectedBranch else user.branchId
+                    learners = withContext(Dispatchers.IO) { loadLearnersWithCache() }
+                    val branch = if (admin) selectedBranch.takeIf { it.isNotBlank() && it != "all" } else user.branchId
                     val pulled = withContext(Dispatchers.IO) { pullRecordsWithCache(branch) }
                     val records = pulled.optJSONArray("records")
                     transportRows = (0 until (records?.length() ?: 0)).mapNotNull { i ->
@@ -1264,29 +1271,56 @@ private fun NativeWorkspaceShell(user: SignedInUser, notificationRoute: String, 
                 }
                 if (filteredExpenses.isEmpty()) Text("No expense entries in this date range.", color = Muted)
             } else if (section == "Transport Management") {
-                Text("Add a transport route or service", color = DeepPlum, fontWeight = FontWeight.Bold)
+                val transportBranch = if (admin) selectedBranch.takeIf { it.isNotBlank() && it != "all" } else user.branchId
+                val transportLearners = learners.filter { it.status.equals("active", true) && it.branchId == transportBranch }
+                Text("Add a learner transport service", color = DeepPlum, fontWeight = FontWeight.Bold)
+                Text("Link each service to a learner so the correct parent account can see route and pickup information.", color = Muted, style = MaterialTheme.typography.bodySmall)
+                Box {
+                    OutlinedButton(onClick = { transportLearnerPickerExpanded = true }, modifier = Modifier.fillMaxWidth()) {
+                        Text(transportLearners.firstOrNull { it.id == transportLearnerId }?.fullName ?: "Select active learner")
+                    }
+                    DropdownMenu(expanded = transportLearnerPickerExpanded, onDismissRequest = { transportLearnerPickerExpanded = false }) {
+                        transportLearners.forEach { learner ->
+                            DropdownMenuItem(text = { Text(learner.fullName + " • " + (learner.className ?: "")) }, onClick = { transportLearnerId = learner.id; transportLearnerPickerExpanded = false })
+                        }
+                    }
+                }
                 OutlinedTextField(value = transportDate, onValueChange = { transportDate = it }, label = { Text("Service date (YYYY-MM-DD)") }, modifier = Modifier.fillMaxWidth())
-                OutlinedTextField(value = transportRouteName, onValueChange = { transportRouteName = it }, label = { Text("Route or service name") }, modifier = Modifier.fillMaxWidth())
-                OutlinedTextField(value = transportDetails, onValueChange = { transportDetails = it }, label = { Text("Details (optional)") }, minLines = 2, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(value = transportRouteName, onValueChange = { transportRouteName = it.take(120) }, label = { Text("Route or service name") }, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(value = transportVehicle, onValueChange = { transportVehicle = it.take(100) }, label = { Text("Vehicle / registration (optional)") }, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(value = transportDriver, onValueChange = { transportDriver = it.take(120) }, label = { Text("Driver / contact (optional)") }, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(value = transportPickupTime, onValueChange = { transportPickupTime = it.take(20) }, label = { Text("Pickup time (optional)") }, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(value = transportDropoffTime, onValueChange = { transportDropoffTime = it.take(20) }, label = { Text("Drop-off time (optional)") }, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(value = transportDetails, onValueChange = { transportDetails = it.take(1000) }, label = { Text("Details (optional)") }, minLines = 2, modifier = Modifier.fillMaxWidth())
                 Button(onClick = {
                     scope.launch {
                         loading = true
                         error = ""
                         transportMessage = ""
                         try {
-                            val branchId = if (admin) selectedBranch else user.branchId.orEmpty()
-                            require(branchId.isNotBlank()) { "Choose a branch first." }
+                            val branchId = transportBranch.orEmpty()
+                            require(branchId.isNotBlank()) { "Select one branch before adding transport." }
+                            require(transportLearners.any { it.id == transportLearnerId }) { "Select an active learner in this branch." }
                             require(runCatching { java.time.LocalDate.parse(transportDate) }.isSuccess) { "Enter a valid service date." }
                             require(transportRouteName.isNotBlank()) { "Enter a route or service name." }
                             val payload = org.json.JSONObject()
                                 .put("routeName", transportRouteName.trim())
                                 .put("date", transportDate)
+                                .put("learnerId", transportLearnerId)
+                                .put("vehicle", transportVehicle.trim())
+                                .put("driver", transportDriver.trim())
+                                .put("pickupTime", transportPickupTime.trim())
+                                .put("dropoffTime", transportDropoffTime.trim())
                                 .put("details", transportDetails.trim())
                                 .put("branchId", branchId)
                             withContext(Dispatchers.IO) {
                                 TinyToesOfflineRepository(context).enqueue("transport", java.util.UUID.randomUUID().toString(), branchId, data = payload)
                             }
                             transportRouteName = ""
+                            transportVehicle = ""
+                            transportDriver = ""
+                            transportPickupTime = ""
+                            transportDropoffTime = ""
                             transportDetails = ""
                             transportMessage = "Transport entry saved on this device and queued for secure sync."
                         } catch (e: Exception) {
@@ -1294,13 +1328,22 @@ private fun NativeWorkspaceShell(user: SignedInUser, notificationRoute: String, 
                         }
                         loading = false
                     }
-                }, enabled = !loading && transportRouteName.isNotBlank()) { Text("Save transport entry") }
+                }, enabled = !loading && transportLearnerId.isNotBlank() && transportRouteName.isNotBlank()) { Text("Save transport entry") }
                 if (transportMessage.isNotBlank()) Text(transportMessage, color = Color(0xFF047857))
                 Text("Recent transport entries", color = DeepPlum, fontWeight = FontWeight.Bold)
                 transportRows.forEach { row ->
+                    val learnerName = learners.firstOrNull { it.id == row.optString("learnerId") }?.fullName
                     NativeInfoCard(
                         row.optString("routeName").ifBlank { row.optString("name").ifBlank { "Transport service" } },
-                        row.optString("date") + if (row.optString("details").isNotBlank()) "\\n" + row.optString("details") else ""
+                        listOfNotNull(
+                            learnerName?.let { "Learner: " + it },
+                            row.optString("date").takeIf { it.isNotBlank() }?.let { "Date: " + it },
+                            row.optString("vehicle").takeIf { it.isNotBlank() }?.let { "Vehicle: " + it },
+                            row.optString("driver").takeIf { it.isNotBlank() }?.let { "Driver: " + it },
+                            row.optString("pickupTime").takeIf { it.isNotBlank() }?.let { "Pickup: " + it },
+                            row.optString("dropoffTime").takeIf { it.isNotBlank() }?.let { "Drop-off: " + it },
+                            row.optString("details").takeIf { it.isNotBlank() }
+                        ).joinToString("\\n")
                     )
                 }
                 if (transportRows.isEmpty()) Text("No synced transport entries are available yet.", color = Muted)
