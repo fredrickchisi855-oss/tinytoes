@@ -1306,6 +1306,7 @@ private fun NativeWorkspaceShell(user: SignedInUser, notificationRoute: String, 
                         listOfNotNull(
                             "Status: " + status,
                             "Cashier: " + request.optString("cashier_name").ifBlank { request.optString("cashierName") },
+                            branches.firstOrNull { it.id == request.optString("branch_id") }?.name?.let { "Branch: " + it },
                             "Date: " + request.optString("created_at").take(10),
                             "Amount: $" + "%.2f".format(amount / 100.0),
                             "Reason: " + request.optString("reason"),
