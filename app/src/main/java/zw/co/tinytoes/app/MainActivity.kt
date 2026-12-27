@@ -324,6 +324,8 @@ private fun NativeWorkspaceShell(user: SignedInUser, notificationRoute: String, 
     var cashierReceiptAcademicYear by remember { mutableStateOf(java.time.LocalDate.now().year.toString()) }
     var cashierReceiptAcademicTerm by remember { mutableStateOf("1") }
     var cashierReceiptMessage by remember { mutableStateOf("") }
+    var cashUpDate by remember { mutableStateOf(java.time.LocalDate.now().toString()) }
+    var cashUpCountedCash by remember { mutableStateOf("") }
     var cashierReceiptRows by remember { mutableStateOf<List<org.json.JSONObject>>(emptyList()) }
     var cashierVoidReason by remember { mutableStateOf("") }
     var cashierVoidMessage by remember { mutableStateOf("") }
@@ -607,6 +609,17 @@ private fun NativeWorkspaceShell(user: SignedInUser, notificationRoute: String, 
                         row.optString("record_id") to org.json.JSONObject(data.toString())
                     }.toMap()
                     if (academicLearnerId.isBlank()) academicLearnerId = learners.firstOrNull { it.status.equals("active", true) && (admin.not() || it.branchId == branch) }?.id.orEmpty()
+                }
+                "Cash-Up" -> {
+                    val branch = user.branchId
+                    val pulled = withContext(Dispatchers.IO) { pullRecordsWithCache(branch) }
+                    val records = pulled.optJSONArray("records")
+                    cashierReceiptRows = (0 until (records?.length() ?: 0)).mapNotNull { i ->
+                        val row = records?.optJSONObject(i) ?: return@mapNotNull null
+                        if (row.optString("entity_type") != "receipt" || row.optString("deleted_at").isNotBlank()) return@mapNotNull null
+                        val data = row.optJSONObject("data") ?: return@mapNotNull null
+                        org.json.JSONObject(data.toString()).put("_record_id", row.optString("record_id"))
+                    }.sortedByDescending { it.optString("date") }
                 }
                 "Cashier POS" -> {
                     learners = withContext(Dispatchers.IO) { loadLearnersWithCache() }
@@ -925,6 +938,7 @@ private fun NativeWorkspaceShell(user: SignedInUser, notificationRoute: String, 
         if (user.role in setOf("owner", "administrator", "accountant")) add("Expense Management")
         if (user.role in setOf("owner", "administrator", "accountant", "branch_manager")) add("Transport Management")
         if (user.role == "cashier") add("Cashier POS")
+        if (user.role == "cashier") add("Cash-Up")
         if (user.role in setOf("owner", "administrator", "accountant", "cashier")) add("Fee Credits & Pay Later")
         if (admin || user.role in setOf("receptionist", "branch_manager", "teacher")) add("Reception & Pickup")
     }
@@ -1434,6 +1448,38 @@ private fun NativeWorkspaceShell(user: SignedInUser, notificationRoute: String, 
                     }) { Text("Delete alert") }
                 }
                 Button(onClick = { scope.launch { loadSection("Activity Alerts") } }, enabled = !loading) { Text("Refresh activity alerts") }
+            } else if (section == "Cash-Up") {
+                val dayReceipts = cashierReceiptRows.filter { receipt ->
+                    receipt.optString("date") == cashUpDate &&
+                        receipt.optString("recordedBy") == user.name &&
+                        receipt.optString("status") != "Voided"
+                }
+                val totalCents = dayReceipts.sumOf { it.optLong("totalCents", it.optLong("amount_minor")) }
+                val cashCents = dayReceipts.filter { it.optString("paymentMethod").equals("Cash", true) }
+                    .sumOf { it.optLong("totalCents", it.optLong("amount_minor")) }
+                val countedCents = runCatching {
+                    java.math.BigDecimal(cashUpCountedCash.ifBlank { "0" }).multiply(java.math.BigDecimal(100)).setScale(0, java.math.RoundingMode.HALF_UP).longValueExact()
+                }.getOrNull()
+                Text("Daily cashier cash-up", color = DeepPlum, fontWeight = FontWeight.Bold)
+                Text("Only receipts recorded by your signed-in cashier account are included. Voided receipts are excluded.", color = Muted, style = MaterialTheme.typography.bodySmall)
+                OutlinedTextField(value = cashUpDate, onValueChange = { cashUpDate = it }, label = { Text("Cash-up date (YYYY-MM-DD)") }, modifier = Modifier.fillMaxWidth())
+                NativeInfoCard("Receipts recorded", dayReceipts.size.toString())
+                NativeInfoCard("Total collections", "$" + "%.2f".format(totalCents / 100.0))
+                NativeInfoCard("Cash expected", "$" + "%.2f".format(cashCents / 100.0))
+                OutlinedTextField(value = cashUpCountedCash, onValueChange = { cashUpCountedCash = it.filter { ch -> ch.isDigit() || ch == '.' }.take(12) }, label = { Text("Physical cash counted (USD)") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), modifier = Modifier.fillMaxWidth())
+                if (countedCents != null) {
+                    val variance = countedCents - cashCents
+                    NativeInfoCard("Cash variance", (if (variance > 0) "+" else "") + "$" + "%.2f".format(variance / 100.0))
+                } else {
+                    Text("Enter a valid cash count to calculate the variance.", color = Muted, style = MaterialTheme.typography.bodySmall)
+                }
+                Text("Collections by payment method", color = DeepPlum, fontWeight = FontWeight.Bold)
+                dayReceipts.groupBy { it.optString("paymentMethod").ifBlank { "Unspecified" } }.toSortedMap().forEach { (method, rows) ->
+                    val amount = rows.sumOf { it.optLong("totalCents", it.optLong("amount_minor")) }
+                    NativeInfoCard(method, "$" + "%.2f".format(amount / 100.0) + " • " + rows.size + " receipt(s)")
+                }
+                if (dayReceipts.isEmpty()) NativeInfoCard("No receipts for this date", "No non-voided receipts were recorded by your account on this date.")
+                Button(onClick = { scope.launch { loadSection("Cash-Up") } }, enabled = !loading) { Text("Refresh cash-up") }
             } else if (section == "Cashier POS") {
                 val branchId = user.branchId.orEmpty()
                 val activeLearners = learners.filter { it.status.equals("active", true) && it.branchId == branchId }
