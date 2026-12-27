@@ -1,3 +1,11 @@
+import org.gradle.api.tasks.Copy
+
+val prepareTinyToesLauncher by tasks.registering(Copy::class) {
+    from(rootProject.file("source/tinytoes-official-logo.jpg"))
+    into(layout.buildDirectory.dir("generated/tinytoesLauncherRes/drawable-nodpi"))
+    rename { "tinytoes_launcher.jpg" }
+}
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
@@ -22,6 +30,7 @@ android {
     }
     kotlinOptions { jvmTarget = "17" }
     buildFeatures { compose = true }
+    sourceSets.getByName("main").res.srcDir(layout.buildDirectory.dir("generated/tinytoesLauncherRes"))
 }
 
 dependencies {
@@ -39,3 +48,5 @@ dependencies {
     implementation("androidx.core:core-ktx:1.15.0")
     debugImplementation("androidx.compose.ui:ui-tooling")
 }
+
+tasks.named("preBuild").configure { dependsOn(prepareTinyToesLauncher) }

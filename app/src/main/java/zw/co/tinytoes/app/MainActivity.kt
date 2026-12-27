@@ -131,6 +131,12 @@ class MainActivity : ComponentActivity() {
             }
 
             setDownloadListener(DownloadListener { url, userAgent, _, mimeType, _ ->
+                // Blob/data PDFs are saved through TinyToesDownloadBridge by the web app.
+                // DownloadManager cannot fetch a WebView blob URL; ignoring it avoids a
+                // second, misleading "unable to download" message.
+                if (url.startsWith("blob:", ignoreCase = true) || url.startsWith("data:", ignoreCase = true)) {
+                    return@DownloadListener
+                }
                 try {
                     val request = DownloadManager.Request(Uri.parse(url))
                         .setMimeType(mimeType)
