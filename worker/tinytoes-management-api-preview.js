@@ -257,8 +257,8 @@ export default {async fetch(req,env){
   }
   if(path==="/api/push/test"&&req.method==="POST"){
    if(!u||!["owner","administrator"].includes(u.role))return send({error:"Only an Owner or Administrator can send a test notification"},403);
-   const devices=await env.DB.prepare("SELECT id,token FROM push_devices WHERE user_id=? AND platform='web' ORDER BY last_seen_at DESC").bind(u.id).all();
-   if(!devices.results?.length)return send({error:"This Admin device is not registered for browser push. Enable Device Alerts and sign in again."},404);
+   const devices=await env.DB.prepare("SELECT id,token,platform FROM push_devices WHERE user_id=? ORDER BY last_seen_at DESC").bind(u.id).all();
+   if(!devices.results?.length)return send({error:"No device is registered for push notifications. Enable Device Alerts or allow notifications in Android settings, then sign in again."},404);
    const results=[];
    for(const device of devices.results){
     try{
