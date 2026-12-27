@@ -2564,13 +2564,18 @@ private fun writeReceiptPdf(
             color = android.graphics.Color.BLACK
             textSize = 12f
         }
-        var y = 72f
-        canvas.drawText("TINY TOES DAYCARE & PRE-SCHOOL", 48f, y, titlePaint)
+        val logo = android.graphics.BitmapFactory.decodeResource(context.resources, R.drawable.tinytoes_logo)
+        if (logo != null) {
+            canvas.drawBitmap(logo, null, android.graphics.Rect(48, 28, 100, 80), Paint(Paint.ANTI_ALIAS_FLAG))
+        }
+        var y = 60f
+        canvas.drawText("TINY TOES DAYCARE & PRE-SCHOOL", 116f, y, titlePaint)
         y += 28f
         if (branchName.isNotBlank()) {
-            canvas.drawText(branchName, 48f, y, valuePaint)
+            canvas.drawText(branchName, 116f, y, valuePaint)
             y += 22f
         }
+        y = maxOf(y, 96f)
         canvas.drawLine(48f, y, 547f, y, valuePaint)
         y += 34f
         canvas.drawText("PAYMENT RECEIPT", 48f, y, titlePaint)
@@ -2597,6 +2602,7 @@ private fun writeReceiptPdf(
         canvas.drawText("Thank you for your payment.", 48f, y, valuePaint)
         canvas.drawText("Keep this receipt for your records.", 48f, y + 22f, valuePaint)
         document.finishPage(page)
+        logo?.recycle()
         context.contentResolver.openOutputStream(uri)?.use { output -> document.writeTo(output) }
             ?: error("Could not open the selected destination.")
     } finally {
