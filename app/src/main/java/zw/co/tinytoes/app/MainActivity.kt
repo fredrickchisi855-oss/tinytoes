@@ -576,7 +576,7 @@ private fun NativeWorkspaceShell(user: SignedInUser, notificationRoute: String, 
                         Text(learners.firstOrNull { it.id == academicLearnerId }?.fullName ?: "Choose active learner")
                     }
                     DropdownMenu(expanded = learnerMenuExpanded, onDismissRequest = { learnerMenuExpanded = false }) {
-                        learners.filter { it.status.equals("active", true) && (admin.not() || it.branchId == selectedBranch) }.forEach { learner ->
+                        learners.filter { it.status.equals("active", true) && it.branchId == (if (admin) selectedBranch else user.branchId) }.forEach { learner ->
                             DropdownMenuItem(text = { Text(learner.fullName) }, onClick = { academicLearnerId = learner.id; learnerMenuExpanded = false })
                         }
                     }
@@ -594,14 +594,14 @@ private fun NativeWorkspaceShell(user: SignedInUser, notificationRoute: String, 
                             val year = academicYearInput.toInt()
                             val term = academicTermInput.toInt()
                             require(year in 2026..2100 && term in 1..3) { "Choose a valid academic year and term." }
-                            val learner = learners.firstOrNull { it.id == academicLearnerId && it.status.equals("active", true) } ?: error("Choose an active learner.")
+                            val learner = learners.firstOrNull { it.id == academicLearnerId && it.status.equals("active", true) } ?: throw IllegalArgumentException("Choose an active learner.")
                             val branchId = learner.branchId ?: selectedBranch
                             require(branchId.isNotBlank()) { "Learner branch is missing." }
                             val cents = academicFeeInputs.map { raw -> java.math.BigDecimal(raw.ifBlank { "0" }).multiply(java.math.BigDecimal(100)).setScale(0, java.math.RoundingMode.HALF_UP).longValueExact().also { require(it >= 0) } }
                             val categories = org.json.JSONObject().put("schoolFees", cents[0]).put("uniforms", cents[1]).put("registrations", cents[2]).put("meals", cents[3]).put("sportsFee", cents[4])
                             val total = cents.sum()
                             val data = org.json.JSONObject(academicRecords[learner.id]?.toString() ?: "{}")
-                                .put("id", learner.id).put("full_name", learner.fullName).put("branch_id", branchId)
+                                .put("id", learner.id).put("name", learner.fullName).put("full_name", learner.fullName).put("branchId", branchId).put("branch_id", branchId).put("group", learner.className ?: "")
                             val schedules = data.optJSONObject("termFeesByPeriod") ?: org.json.JSONObject()
                             val key = "$year-T$term"
                             val previous = schedules.optJSONObject(key) ?: org.json.JSONObject()
