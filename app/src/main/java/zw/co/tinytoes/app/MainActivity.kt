@@ -199,7 +199,11 @@ private fun TinyToesNativeRoot(notificationRoute: String, onNotificationRouteCon
     } else {
         NativeWorkspaceShell(user = user!!, notificationRoute = notificationRoute, onNotificationRouteConsumed = onNotificationRouteConsumed, onSignOut = {
             scope.launch {
-                withContext(Dispatchers.IO) { TinyToesApi(context).logout() }
+                withContext(Dispatchers.IO) {
+                    val api = TinyToesApi(context)
+                    runCatching { TinyToesPush.unregisterCurrentToken(context, api) }
+                    api.logout()
+                }
                 user = null
                 username = ""
                 password = ""
