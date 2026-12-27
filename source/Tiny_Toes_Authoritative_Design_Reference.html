@@ -916,7 +916,14 @@
     }
 
     .top-header {
+      top: env(safe-area-inset-top, 0px);
       padding-top: env(safe-area-inset-top, 0px);
+    }
+
+    #roleMainContainer { padding-top: calc(86px + env(safe-area-inset-top, 0px)); }
+    @media (min-width: 700px) {
+      .top-header-inner { max-width: 960px; padding-left: 24px; padding-right: 24px; }
+      #roleMainContainer { padding-left: max(20px, env(safe-area-inset-left, 0px)); padding-right: max(20px, env(safe-area-inset-right, 0px)); }
     }
 
     .login-screen {

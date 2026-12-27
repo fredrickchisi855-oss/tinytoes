@@ -1,11 +1,15 @@
 'use strict';
-const CACHE_NAME = 'tinytoes-shell-v6';
-const SHELL_URLS = ['/', '/index.html', '/tinytoes-api.js', '/manifest.webmanifest', '/tinytoes-icon.svg'];
+const CACHE_NAME = 'tinytoes-shell-v7';
+const SHELL_URLS = ['/', '/index.html', '/tinytoes-api.js', '/manifest.webmanifest', '/tinytoes-icon.svg', '/tinytoes-official-logo.jpg'];
 
 self.addEventListener('install', event => {
   event.waitUntil((async () => {
     const cache = await caches.open(CACHE_NAME);
-    await cache.addAll(SHELL_URLS);
+    // Cache each shell resource independently so one missing alias cannot abort install.
+    await Promise.all(SHELL_URLS.map(async path => {
+      try { const response = await fetch(path, { cache: 'reload' }); if (response && response.ok) await cache.put(path, response); }
+      catch (error) { /* A later online visit can fill this cache entry. */ }
+    }));
     await self.skipWaiting();
   })());
 });
@@ -30,11 +34,13 @@ self.addEventListener('fetch', event => {
         const response = await fetch(request);
         if (response && response.ok) {
           const cache = await caches.open(CACHE_NAME);
+          await cache.put(request, response.clone());
           await cache.put('/index.html', response.clone());
+          await cache.put('/', response.clone());
         }
         return response;
       } catch {
-        return (await caches.match('/index.html')) || (await caches.match('/')) || Response.error();
+        return (await caches.match(request)) || (await caches.match('/index.html')) || (await caches.match('/')) || Response.error();
       }
     })());
     return;
