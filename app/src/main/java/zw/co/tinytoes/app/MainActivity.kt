@@ -464,7 +464,7 @@ private fun NativeWorkspaceShell(user: SignedInUser, notificationRoute: String, 
                             .put("branch_id", operation.branchId)
                             .put("revision", 0)
                             .put("updated_at", operation.createdAt)
-                            .put("deleted_at", org.json.JSONObject.NULL)
+                            .put("deleted_at", "")
                             .put("data", org.json.JSONObject(operation.dataJson))
                             .put("pending_offline", true)
                     }
