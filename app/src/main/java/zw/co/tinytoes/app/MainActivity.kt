@@ -347,8 +347,52 @@ private fun NativeWorkspaceShell(user: SignedInUser, onSignOut: () -> Unit) {
                 }
                 Button(onClick = { scope.launch { loadSection("Attendance") } }, enabled = !loading) { Text("Load attendance") }
                 if (attendanceSummary.isNotBlank()) NativeInfoCard("Attendance", attendanceSummary)
-                attendanceRows.forEach { row ->
-                    NativeInfoCard(row.fullName, "Class: " + row.className + "\nStatus: " + row.status)
+                attendanceRows.forEachIndexed { index, row ->
+                    Card(colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(12.dp)) {
+                        Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Text(row.fullName, color = DeepPlum, fontWeight = FontWeight.SemiBold)
+                            Text(row.className, color = Muted, style = MaterialTheme.typography.labelSmall)
+                            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                listOf("present", "absent", "late", "excused").forEach { choice ->
+                                    FilterChip(
+                                        selected = row.status == choice,
+                                        onClick = {
+                                            attendanceRows = attendanceRows.toMutableList().also {
+                                                it[index] = row.copy(status = choice)
+                                            }
+                                        },
+                                        label = { Text(choice.replaceFirstChar { it.uppercase() }) }
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+                if (attendanceRows.isNotEmpty()) {
+                    Button(onClick = {
+                        scope.launch {
+                            loading = true
+                            error = ""
+                            try {
+                                val payload = org.json.JSONObject()
+                                    .put("date", attendanceDate)
+                                    .put("branch_id", selectedBranch)
+                                    .put("records", org.json.JSONArray().apply {
+                                        attendanceRows.forEach { item ->
+                                            put(org.json.JSONObject()
+                                                .put("learner_id", item.learnerId)
+                                                .put("status", item.status)
+                                                .put("notes", item.notes))
+                                        }
+                                    })
+                                withContext(Dispatchers.IO) { api.saveAttendance(payload) }
+                                attendanceSummary = "Attendance saved for ${attendanceRows.size} learners."
+                            } catch (e: Exception) {
+                                error = e.message ?: "Could not save attendance."
+                            }
+                            loading = false
+                        }
+                    }, enabled = !loading) { Text("Save attendance") }
                 }
             } else if (section == "Branch Performance") {
                 Button(onClick = { scope.launch { loadSection("Branch Performance") } }, enabled = !loading) { Text("Refresh weekly performance") }
