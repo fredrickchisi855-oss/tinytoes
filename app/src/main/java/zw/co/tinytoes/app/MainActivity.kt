@@ -2,6 +2,8 @@ package zw.co.tinytoes.app
 
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -23,6 +25,10 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Paint
+import android.graphics.pdf.PdfDocument
+import android.net.Uri
 import com.google.zxing.BarcodeFormat
 import com.google.zxing.qrcode.QRCodeWriter
 import kotlinx.coroutines.Dispatchers
@@ -193,6 +199,16 @@ private fun NativeWorkspaceShell(user: SignedInUser, onSignOut: () -> Unit) {
     val context = androidx.compose.ui.platform.LocalContext.current
     val scope = rememberCoroutineScope()
     val api = remember { TinyToesApi(context) }
+    var pdfExportMessage by remember { mutableStateOf("") }
+    var pendingPdfRange by remember { mutableStateOf<Pair<String, String>?>(null) }
+    val pdfLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/pdf")) { uri: Uri? ->
+        val range = pendingPdfRange
+        if (uri != null && range != null) {
+            runCatching { writeExpenseReportPdf(context, uri, range.first, range.second, expenseRows) }
+                .onSuccess { pdfExportMessage = "PDF report saved successfully." }
+                .onFailure { pdfExportMessage = "Could not save PDF: ${it.message ?: "unknown error"}" }
+        } else if (uri == null) pdfExportMessage = "PDF export cancelled."
+    }
     val admin = user.role in setOf("owner", "administrator")
     val canSeeBranches = admin || user.role == "branch_manager"
     val canSeeLearners = user.role in setOf("owner", "administrator", "branch_manager", "accountant", "cashier", "teacher", "receptionist", "parent")
@@ -464,6 +480,13 @@ private fun NativeWorkspaceShell(user: SignedInUser, onSignOut: () -> Unit) {
                 val filteredExpenseCents = filteredExpenses.sumOf { it.optLong("amountCents", it.optLong("amount_minor", 0L)) }
                 if (!validRange) Text("Enter a valid date range.", color = Color(0xFFB42318))
                 else NativeInfoCard("Total expenses", "$" + "%.2f".format(filteredExpenseCents / 100.0) + "\\n" + filteredExpenses.size + " entries • " + expenseFromDate + " to " + expenseToDate)
+                Button(onClick = {
+                    if (validRange) {
+                        pendingPdfRange = expenseFromDate to expenseToDate
+                        pdfLauncher.launch("TinyToes_Expenses_${expenseFromDate}_to_${expenseToDate}.pdf")
+                    }
+                }, enabled = validRange && !loading) { Text("Download PDF report") }
+                if (pdfExportMessage.isNotBlank()) Text(pdfExportMessage, color = Muted)
                 Text("Expense entries in selected period", color = DeepPlum, fontWeight = FontWeight.Bold)
                 filteredExpenses.forEach { row ->
                     val cents = row.optLong("amountCents", row.optLong("amount_minor", 0L))
@@ -779,5 +802,81 @@ private fun NativeMetricCard(label: String, value: String, modifier: Modifier = 
             Text(value, color = DeepPlum, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
             Text(label, color = Muted, style = MaterialTheme.typography.labelSmall)
         }
+    }
+}
+
+
+private fun writeExpenseReportPdf(
+    context: android.content.Context,
+    uri: Uri,
+    fromDate: String,
+    toDate: String,
+    rows: List<org.json.JSONObject>
+) {
+    val start = java.time.LocalDate.parse(fromDate)
+    val end = java.time.LocalDate.parse(toDate)
+    require(!start.isAfter(end)) { "The report date range is invalid." }
+    val filtered = rows.filter { row ->
+        val date = runCatching { java.time.LocalDate.parse(row.optString("date")) }.getOrNull()
+        date != null && !date.isBefore(start) && !date.isAfter(end)
+    }
+    val document = PdfDocument()
+    val pageWidth = 595
+    val pageHeight = 842
+    val margin = 42f
+    val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = android.graphics.Color.BLACK; textSize = 10f }
+    val titlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = android.graphics.Color.rgb(100, 24, 32); textSize = 18f; typeface = android.graphics.Typeface.create("sans-serif", android.graphics.Typeface.BOLD) }
+    val headerPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = android.graphics.Color.DKGRAY; textSize = 10f; typeface = android.graphics.Typeface.create("sans-serif", android.graphics.Typeface.BOLD) }
+    val totalCents = filtered.sumOf { it.optLong("amountCents", it.optLong("amount_minor", 0L)) }
+    var pageNumber = 1
+    var page = document.startPage(PdfDocument.PageInfo.Builder(pageWidth, pageHeight, pageNumber).create())
+    var canvas: Canvas = page.canvas
+    var y = 52f
+    fun header() {
+        canvas.drawText("TINY TOES DAYCARE & PRE-SCHOOL", margin, y, titlePaint); y += 25f
+        canvas.drawText("Expense report: $fromDate to $toDate", margin, y, paint); y += 26f
+        canvas.drawText("DATE", margin, y, headerPaint)
+        canvas.drawText("DESCRIPTION / CATEGORY", 125f, y, headerPaint)
+        canvas.drawText("AMOUNT (USD)", 465f, y, headerPaint)
+        y += 9f
+        canvas.drawLine(margin, y, pageWidth - margin, y, paint); y += 18f
+    }
+    header()
+    filtered.forEach { row ->
+        if (y > pageHeight - 90f) {
+            document.finishPage(page)
+            pageNumber++
+            page = document.startPage(PdfDocument.PageInfo.Builder(pageWidth, pageHeight, pageNumber).create())
+            canvas = page.canvas
+            y = 52f
+            header()
+        }
+        val description = row.optString("description").ifBlank { "Expense" }.take(42)
+        val category = row.optString("category").take(28)
+        val cents = row.optLong("amountCents", row.optLong("amount_minor", 0L))
+        canvas.drawText(row.optString("date").take(10), margin, y, paint)
+        canvas.drawText(description, 125f, y, paint)
+        canvas.drawText(category, 125f, y + 13f, paint)
+        canvas.drawText("$" + "%.2f".format(java.util.Locale.US, cents / 100.0), 465f, y, paint)
+        y += 29f
+    }
+    if (y > pageHeight - 75f) {
+        document.finishPage(page)
+        pageNumber++
+        page = document.startPage(PdfDocument.PageInfo.Builder(pageWidth, pageHeight, pageNumber).create())
+        canvas = page.canvas
+        y = 52f
+    }
+    y += 8f
+    canvas.drawLine(margin, y, pageWidth - margin, y, paint)
+    y += 22f
+    canvas.drawText("TOTAL: $" + "%.2f".format(java.util.Locale.US, totalCents / 100.0), margin, y, titlePaint)
+    canvas.drawText("Entries: ${filtered.size}", margin, y + 22f, paint)
+    document.finishPage(page)
+    try {
+        context.contentResolver.openOutputStream(uri)?.use { output -> document.writeTo(output) }
+            ?: error("Could not open the selected destination.")
+    } finally {
+        document.close()
     }
 }
