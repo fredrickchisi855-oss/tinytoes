@@ -535,7 +535,7 @@ private fun NativeWorkspaceShell(user: SignedInUser, notificationRoute: String, 
                         org.json.JSONObject(data.toString()).put("_record_id", row.optString("record_id"))
                     }.sortedBy { it.optString("date") }
                 }
-                "My Fees & Slips" -> {
+                "My Fees & Slips", "My Credits & Pay Later" -> {
                     learners = withContext(Dispatchers.IO) { api.learners() }
                     val childId = learners.firstOrNull()?.id.orEmpty()
                     val branch = user.branchId
@@ -669,6 +669,7 @@ private fun NativeWorkspaceShell(user: SignedInUser, notificationRoute: String, 
         if (user.role == "parent") add("My Transport")
         if (user.role == "parent") add("My Attendance")
         if (user.role == "parent") add("My Fees & Slips")
+        if (user.role == "parent") add("My Credits & Pay Later")
         if (user.role == "parent") add("School Info")
         if (canSeeBranches) add("Branches")
         if (user.role in setOf("owner", "administrator", "branch_manager", "teacher")) add("My Class")
@@ -1232,7 +1233,39 @@ private fun NativeWorkspaceShell(user: SignedInUser, notificationRoute: String, 
                     Text("Amounts reflect records synced by the school. Contact the school office for an official statement or any correction.", color = Muted, style = MaterialTheme.typography.bodySmall)
                 }
                 Button(onClick = { scope.launch { loadSection("My Fees & Slips") } }, enabled = !loading) { Text("Refresh fees and slips") }
-            } else if (section == "My Attendance") {            } else if (section == "My Attendance") {
+            } else if (section == "My Credits & Pay Later") {
+                val child = learners.firstOrNull()
+                val credits = financeRows.filter { it.first == "fee_credit" }
+                val accounts = financeRows.filter { it.first == "credit_account" }
+                val creditRemaining = credits.sumOf { it.second.optLong("remainingCents") }
+                val payLaterRemaining = accounts.sumOf { it.second.optLong("outstandingCents") }
+                Text("Credits and pay-later for your linked child", color = DeepPlum, fontWeight = FontWeight.Bold)
+                if (child == null) NativeInfoCard("No linked learner", "Please contact the school office to link your parent account.")
+                else {
+                    NativeInfoCard("Fee credit remaining", "$" + "%.2f".format(creditRemaining / 100.0) + "\\n" + credits.size + " credit record(s)")
+                    NativeInfoCard("Pay-later outstanding", "$" + "%.2f".format(payLaterRemaining / 100.0) + "\\n" + accounts.size + " account(s)")
+                    Text("Fee credits", color = DeepPlum, fontWeight = FontWeight.Bold)
+                    if (credits.isEmpty()) Text("No fee credits are recorded.", color = Muted)
+                    credits.forEach { (_, item) ->
+                        NativeInfoCard(item.optString("description").ifBlank { "Fee credit" }, listOfNotNull(
+                            item.optString("date").takeIf { it.isNotBlank() }?.let { "Date: $it" },
+                            item.optString("status").takeIf { it.isNotBlank() }?.let { "Status: $it" },
+                            ("Remaining: $" + "%.2f".format(item.optLong("remainingCents") / 100.0))
+                        ).joinToString("\\n"))
+                    }
+                    Text("Pay-later accounts", color = DeepPlum, fontWeight = FontWeight.Bold)
+                    if (accounts.isEmpty()) Text("No pay-later accounts are recorded.", color = Muted)
+                    accounts.forEach { (_, item) ->
+                        NativeInfoCard(item.optString("description").ifBlank { "Pay-later account" }, listOfNotNull(
+                            item.optString("date").takeIf { it.isNotBlank() }?.let { "Date: $it" },
+                            item.optString("status").takeIf { it.isNotBlank() }?.let { "Status: $it" },
+                            ("Outstanding: $" + "%.2f".format(item.optLong("outstandingCents") / 100.0))
+                        ).joinToString("\\n"))
+                    }
+                    Text("Balances reflect school records synced to this device. Contact the school office for an official statement or correction.", color = Muted, style = MaterialTheme.typography.bodySmall)
+                }
+                Button(onClick = { scope.launch { loadSection("My Credits & Pay Later") } }, enabled = !loading) { Text("Refresh credits and pay-later") }
+            } else if (section == "My Attendance") {
                 val child = learners.firstOrNull()
                 Text("Attendance history for your linked child", color = DeepPlum, fontWeight = FontWeight.Bold)
                 if (child == null) NativeInfoCard("No linked learner", "Please contact the school office to link your parent account.")
