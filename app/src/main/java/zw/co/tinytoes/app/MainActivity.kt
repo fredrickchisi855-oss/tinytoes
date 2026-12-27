@@ -1279,9 +1279,6 @@ private fun NativeWorkspaceShell(user: SignedInUser, notificationRoute: String, 
                         schoolBranch.phone.takeIf { it.isNotBlank() }?.let { "Phone: $it" },
                         schoolBranch.email.takeIf { it.isNotBlank() }?.let { "Email: $it" }
                     ).joinToString("\n").ifBlank { "Please contact the school office for more information." })
-                    if (schoolBranch.phone.isNotBlank()) {
-                        Text("Phone: ${schoolBranch.phone}", color = Ink)
-                    }
                 }
                 Button(onClick = { scope.launch { loadSection("School Info") } }, enabled = !loading) { Text("Refresh school information") }
             } else if (section == "My Child") {            } else if (section == "My Child") {
