@@ -247,7 +247,8 @@ private fun NativeWorkspaceShell(user: SignedInUser, notificationRoute: String, 
     var guardianNameInput by remember { mutableStateOf("") }
     var guardianPhoneInput by remember { mutableStateOf("") }
     var learnerSaveMessage by remember { mutableStateOf("") }
-    var performanceSummary by remember { mutableStateOf("") }
+    var performanceBranches by remember { mutableStateOf<List<org.json.JSONObject>>(emptyList()) }
+    var performancePeriod by remember { mutableStateOf("") }
     var weeklyReviews by remember { mutableStateOf<List<org.json.JSONObject>>(emptyList()) }
     var receptionRows by remember { mutableStateOf<List<org.json.JSONObject>>(emptyList()) }
     var receptionActivityRows by remember { mutableStateOf<List<org.json.JSONObject>>(emptyList()) }
@@ -361,7 +362,10 @@ private fun NativeWorkspaceShell(user: SignedInUser, notificationRoute: String, 
                 }
                 "Branch Performance" -> {
                     val result = withContext(Dispatchers.IO) { api.branchPerformance() }
-                    performanceSummary = result.toString(2)
+                    val branchItems = result.optJSONArray("branches")
+                    performanceBranches = (0 until (branchItems?.length() ?: 0)).mapNotNull { index -> branchItems?.optJSONObject(index) }
+                    val period = result.optJSONObject("period")
+                    performancePeriod = if (period != null) period.optString("label").ifBlank { period.optString("from") + " to " + period.optString("to") } else ""
                     val reviewsResult = withContext(Dispatchers.IO) { api.weeklyBranchReviews() }
                     val items = reviewsResult.optJSONArray("reviews")
                     weeklyReviews = (0 until (items?.length() ?: 0)).mapNotNull { index -> items?.optJSONObject(index) }
@@ -847,7 +851,9 @@ pickupVerifiedIdentity = if (result.optBoolean("verified") && !result.optBoolean
                 Text("Weekly branch performance", color = DeepPlum, fontWeight = FontWeight.Bold)
                 Text("Review branch strengths and areas needing attention. New weekly reminders appear here for the Owner/Admin.", color = Muted, style = MaterialTheme.typography.bodySmall)
                 Button(onClick = { scope.launch { loadSection("Branch Performance") } }, enabled = !loading) { Text("Refresh weekly performance") }
-                if (performanceSummary.isNotBlank()) NativeInfoCard("Branch performance data", performanceSummary)
+                if (performancePeriod.isNotBlank()) Text("Period: $performancePeriod", color = Muted, style = MaterialTheme.typography.labelMedium)
+                if (performanceBranches.isEmpty()) NativeInfoCard("No branch results", "There are no active branch performance records for this period yet.")
+                performanceBranches.forEachIndexed { index, branch -> NativeBranchPerformanceCard(branch, index + 1) }
                 Text("Weekly review reminders", color = DeepPlum, fontWeight = FontWeight.Bold)
                 if (weeklyReviews.isEmpty()) Text("No weekly review reminders are available yet.", color = Muted)
                 weeklyReviews.forEach { review ->
@@ -893,6 +899,59 @@ private fun NativeInfoCard(title: String, detail: String) {
         Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
             Text(title, color = DeepPlum, fontWeight = FontWeight.Bold)
             Text(detail.ifBlank { "No additional details" }, color = Muted, style = MaterialTheme.typography.bodySmall)
+        }
+    }
+}
+
+
+@Composable
+private fun NativeBranchPerformanceCard(branch: org.json.JSONObject, displayRank: Int) {
+    val name = branch.optString("name").ifBlank { "Branch" }
+    val status = branch.optString("status").ifBlank { "Not enough data" }
+    val rate = if (branch.isNull("attendanceRate")) "" else "${branch.optInt("attendanceRate")}%"
+    val payments = branch.optLong("paymentsMinor", 0L) / 100.0
+    val expenses = branch.optLong("expensesMinor", 0L) / 100.0
+    val strengths = branch.optJSONArray("strengths")
+    val attention = branch.optJSONArray("attention")
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(containerColor = Color.White),
+        shape = RoundedCornerShape(14.dp)
+    ) {
+        Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text(name, color = DeepPlum, fontWeight = FontWeight.Bold)
+                    Text("Rank ${branch.optInt("rank", displayRank)} " Score ${if (branch.isNull("score")) "" else branch.optString("score")}", color = Muted, style = MaterialTheme.typography.labelSmall)
+                }
+                Text(status, color = when (status) {
+                    "Strong" -> Color(0xFF047857)
+                    "Needs attention" -> Color(0xFFB45309)
+                    else -> Color(0xFF0369A1)
+                }, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelMedium)
+            }
+            HorizontalDivider(color = Color(0xFFE2E8F0))
+            Text("Attendance", color = DeepPlum, fontWeight = FontWeight.SemiBold)
+            Text("$rate attendance " ${branch.optInt("present")} present " ${branch.optInt("late")} late " ${branch.optInt("absent")} absent " ${branch.optInt("attendanceTotal")} recorded", color = Muted, style = MaterialTheme.typography.bodySmall)
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Column(Modifier.weight(1f)) {
+                    Text("Learners / Staff", color = Muted, style = MaterialTheme.typography.labelSmall)
+                    Text("${branch.optInt("learners")} / ${branch.optInt("staff")}", color = DeepPlum, fontWeight = FontWeight.Bold)
+                }
+                Column(Modifier.weight(1f)) {
+                    Text("Payments / Expenses", color = Muted, style = MaterialTheme.typography.labelSmall)
+                    Text(String.format(java.util.Locale.US, "$%.2f / $%.2f", payments, expenses), color = DeepPlum, fontWeight = FontWeight.Bold)
+                }
+            }
+            Text("Reception: ${branch.optInt("receptionCount")} " Pending approvals: ${branch.optInt("pendingApprovals")}", color = Muted, style = MaterialTheme.typography.bodySmall)
+            if (strengths != null && strengths.length() > 0) {
+                Text("Strengths", color = Color(0xFF047857), fontWeight = FontWeight.SemiBold)
+                for (i in 0 until strengths.length()) Text("" ${strengths.optString(i)}", color = Muted, style = MaterialTheme.typography.bodySmall)
+            }
+            if (attention != null && attention.length() > 0) {
+                Text("Needs attention", color = Color(0xFFB45309), fontWeight = FontWeight.SemiBold)
+                for (i in 0 until attention.length()) Text("" ${attention.optString(i)}", color = Muted, style = MaterialTheme.typography.bodySmall)
+            }
         }
     }
 }
