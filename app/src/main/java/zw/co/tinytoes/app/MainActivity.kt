@@ -346,8 +346,28 @@ private fun NativeWorkspaceShell(user: SignedInUser, onSignOut: () -> Unit) {
                 }
             } else if (section == "Branches") {
                 branches.forEach { branch ->
-                    NativeInfoCard(branch.name, "${branch.address}\n${branch.phone}\n${branch.email}\nStatus: ${branch.status}")
+                    Card(colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(14.dp)) {
+                        Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text(branch.name, color = DeepPlum, fontWeight = FontWeight.Bold)
+                            Text("${branch.address}\n${branch.phone}\n${branch.email}\nStatus: ${branch.status}", color = Muted)
+                            if (admin) {
+                                OutlinedButton(onClick = {
+                                    scope.launch {
+                                        loading = true
+                                        error = ""
+                                        try {
+                                            val nextStatus = if (branch.status.equals("active", true)) "inactive" else "active"
+                                            withContext(Dispatchers.IO) { api.updateBranch(branch.id, org.json.JSONObject().put("status", nextStatus)) }
+                                            branches = withContext(Dispatchers.IO) { api.branches() }
+                                        } catch (e: Exception) { error = e.message ?: "Could not update branch status." }
+                                        loading = false
+                                    }
+                                }, enabled = !loading) { Text(if (branch.status.equals("active", true)) "Deactivate branch" else "Reactivate branch") }
+                            }
+                        }
+                    }
                 }
+                Text("Branch records are retained. Deactivation does not delete historical school records.", color = Muted, style = MaterialTheme.typography.bodySmall)
             } else if (section == "Learners") {
                 if (user.role in setOf("owner", "administrator", "branch_manager", "receptionist")) {
                     Text("Register a learner", color = DeepPlum, fontWeight = FontWeight.Bold)
