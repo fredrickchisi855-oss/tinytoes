@@ -23,16 +23,16 @@ class TinyToesOfflineRepository(context: Context) {
 
     private fun currentUserId(): String? = TinyToesApi(appContext).cachedUserId()
 
-    private fun ownsCache(userId: String): Boolean =
+    private fun ownsCache(userScope: String): Boolean =
         appContext.getSharedPreferences("tinytoes_sync_state", Context.MODE_PRIVATE)
-            .getString("cache_owner_user_id", null) == userId
+            .getString("cache_owner_scope", null) == userScope
 
     suspend fun cachedRecords(
         entityType: String? = null,
         branchId: String? = null
     ): List<CachedServerRecord> = withContext(Dispatchers.IO) {
-        val userId = currentUserId() ?: return@withContext emptyList()
-        if (!ownsCache(userId)) return@withContext emptyList()
+        val userScope = TinyToesApi(appContext).cachedUserScopeKey() ?: return@withContext emptyList()
+        if (!ownsCache(userScope)) return@withContext emptyList()
         database.serverRecordDao().activeRecords().filter { record ->
             (entityType.isNullOrBlank() || record.entityType == entityType) &&
                 (branchId.isNullOrBlank() || record.branchId == branchId)
@@ -41,8 +41,8 @@ class TinyToesOfflineRepository(context: Context) {
 
     suspend fun cachedRecord(entityType: String, recordId: String): CachedServerRecord? =
         withContext(Dispatchers.IO) {
-            val userId = currentUserId() ?: return@withContext null
-            if (!ownsCache(userId)) return@withContext null
+            val userScope = TinyToesApi(appContext).cachedUserScopeKey() ?: return@withContext null
+            if (!ownsCache(userScope)) return@withContext null
             database.serverRecordDao().find(entityType, recordId)
                 ?.takeUnless { it.deletedAt != null }
         }
