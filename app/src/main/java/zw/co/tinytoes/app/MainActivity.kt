@@ -306,6 +306,13 @@ private fun NativeWorkspaceShell(user: SignedInUser, notificationRoute: String, 
     var reportRows by remember { mutableStateOf<List<Pair<String, org.json.JSONObject>>>(emptyList()) }
     var paymentBalanceRows by remember { mutableStateOf<List<Pair<String, org.json.JSONObject>>>(emptyList()) }
     var managementRows by remember { mutableStateOf<List<Pair<String, org.json.JSONObject>>>(emptyList()) }
+    var lessonRows by remember { mutableStateOf<List<org.json.JSONObject>>(emptyList()) }
+    var lessonDateInput by remember { mutableStateOf(java.time.LocalDate.now().toString()) }
+    var lessonClassInput by remember { mutableStateOf("") }
+    var lessonTitleInput by remember { mutableStateOf("") }
+    var lessonObjectivesInput by remember { mutableStateOf("") }
+    var lessonMaterialsInput by remember { mutableStateOf("") }
+    var lessonMessage by remember { mutableStateOf("") }
     var pdfExportMessage by remember { mutableStateOf("") }
     var pendingPdfRange by remember { mutableStateOf<Pair<String, String>?>(null) }
     val pickupScanLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
@@ -441,6 +448,18 @@ private fun NativeWorkspaceShell(user: SignedInUser, notificationRoute: String, 
                         type to data
                     }
                 }
+                "Lesson Planner" -> {
+                    val branch = if (admin) selectedBranch else user.branchId
+                    learners = withContext(Dispatchers.IO) { api.learners() }
+                    val pulled = withContext(Dispatchers.IO) { api.pullRecords(branch) }
+                    val records = pulled.optJSONArray("records")
+                    lessonRows = (0 until (records?.length() ?: 0)).mapNotNull { i ->
+                        val row = records?.optJSONObject(i) ?: return@mapNotNull null
+                        if (row.optString("entity_type") != "lesson_plan" || row.optString("deleted_at").isNotBlank()) return@mapNotNull null
+                        val data = row.optJSONObject("data") ?: return@mapNotNull null
+                        org.json.JSONObject(data.toString()).put("_record_id", row.optString("record_id"))
+                    }.sortedByDescending { it.optString("date") }
+                }
                 "Learners" -> learners = withContext(Dispatchers.IO) { api.learners() }
                 "Staff Accounts", "Parent Portal Accounts" -> {
                     staff = withContext(Dispatchers.IO) { api.staffUsers() }
@@ -508,6 +527,7 @@ private fun NativeWorkspaceShell(user: SignedInUser, notificationRoute: String, 
         if (admin) add("Parent Portal Accounts")
         if (admin || user.role == "accountant") { add("Academic Terms"); add("Term Balances") }
         if (canSeeAttendance) add("Attendance")
+        if (user.role in setOf("owner", "administrator", "branch_manager", "teacher")) add("Lesson Planner")
         if (canSeePerformance) add("Branch Performance")
         if (user.role in setOf("owner", "administrator", "accountant")) add("Reports & Balances")
         if (admin) add("Payment Balances")
@@ -1125,6 +1145,41 @@ private fun NativeWorkspaceShell(user: SignedInUser, notificationRoute: String, 
                     NativeInfoCard(member.fullName, "@${member.username} • ${if (member.active) "Active" else "Inactive"}")
                 }
                 if (staff.none { it.role == "parent" }) Text("No parent portal accounts have been created yet.", color = Muted)
+            } else if (section == "Lesson Planner") {
+                Text("Create and review class lesson plans. Plans are saved locally and synchronised when connectivity returns.", color = Muted, style = MaterialTheme.typography.bodySmall)
+                OutlinedTextField(value = lessonDateInput, onValueChange = { lessonDateInput = it }, label = { Text("Lesson date (YYYY-MM-DD)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(value = lessonClassInput, onValueChange = { lessonClassInput = it }, label = { Text("Class / group") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(value = lessonTitleInput, onValueChange = { lessonTitleInput = it }, label = { Text("Lesson / activity title") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(value = lessonObjectivesInput, onValueChange = { lessonObjectivesInput = it }, label = { Text("Learning objectives") }, modifier = Modifier.fillMaxWidth(), minLines = 2)
+                OutlinedTextField(value = lessonMaterialsInput, onValueChange = { lessonMaterialsInput = it }, label = { Text("Materials and activities") }, modifier = Modifier.fillMaxWidth(), minLines = 2)
+                if (lessonMessage.isNotBlank()) Text(lessonMessage, color = Plum)
+                Button(onClick = {
+                    val dateOk = runCatching { java.time.LocalDate.parse(lessonDateInput); true }.getOrDefault(false)
+                    val branchId = if (admin) selectedBranch else user.branchId.orEmpty()
+                    if (!dateOk || branchId.isBlank() || lessonClassInput.isBlank() || lessonTitleInput.isBlank() || lessonObjectivesInput.isBlank()) {
+                        lessonMessage = "Enter a valid date, class, title and learning objectives."
+                    } else scope.launch {
+                        val id = "lp-" + java.util.UUID.randomUUID().toString()
+                        val data = org.json.JSONObject()
+                            .put("id", id).put("branchId", branchId)
+                            .put("date", lessonDateInput).put("className", lessonClassInput.trim())
+                            .put("title", lessonTitleInput.trim()).put("objectives", lessonObjectivesInput.trim())
+                            .put("materials", lessonMaterialsInput.trim()).put("teacherName", user.name)
+                        runCatching {
+                            withContext(Dispatchers.IO) { offlineRepository.enqueue("lesson_plan", id, branchId, "upsert", data) }
+                        }.onSuccess {
+                            lessonRows = listOf(org.json.JSONObject(data.toString())) + lessonRows
+                            lessonTitleInput = ""; lessonObjectivesInput = ""; lessonMaterialsInput = ""
+                            lessonMessage = "Lesson plan saved and queued for sync."
+                        }.onFailure { lessonMessage = it.message ?: "Could not save lesson plan." }
+                    }
+                }, enabled = !loading) { Text("Save lesson plan") }
+                Text("Saved lesson plans", color = DeepPlum, fontWeight = FontWeight.Bold)
+                lessonRows.forEach { row ->
+                    NativeInfoCard(row.optString("title", "Lesson"), row.optString("date") + " • " + row.optString("className") + "\n" + row.optString("objectives") + (row.optString("materials").takeIf { it.isNotBlank() }?.let { "\nMaterials: " + it } ?: ""))
+                }
+                if (lessonRows.isEmpty()) Text("No lesson plans recorded for this branch yet.", color = Muted)
+                Button(onClick = { scope.launch { loadSection("Lesson Planner") } }, enabled = !loading) { Text("Refresh lesson plans") }
             } else if (section == "Attendance") {
                 OutlinedTextField(
                     value = attendanceDate, onValueChange = { attendanceDate = it },
