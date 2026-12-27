@@ -1202,6 +1202,115 @@ private fun NativeWorkspaceShell(user: SignedInUser, notificationRoute: String, 
                     )
                 }
                 if (transportRows.isEmpty()) Text("No synced transport entries are available yet.", color = Muted)
+            } else if (section == "Cashier POS") {
+                val branchId = user.branchId.orEmpty()
+                val activeLearners = learners.filter { it.status.equals("active", true) && it.branchId == branchId }
+                Text("Cashier receipts", color = DeepPlum, fontWeight = FontWeight.Bold)
+                Text("Issue receipts for payments received in your assigned branch. Receipts are saved locally first and synchronised when a connection is available.", color = Muted, style = MaterialTheme.typography.bodySmall)
+                if (activeLearners.isEmpty()) NativeInfoCard("No active learners available", "Refresh when connected or contact the school administrator.")
+                else {
+                    Box {
+                        OutlinedButton(onClick = { cashierLearnerPickerExpanded = true }, modifier = Modifier.fillMaxWidth()) {
+                            Text(activeLearners.firstOrNull { it.id == cashierLearnerId }?.fullName ?: "Select learner")
+                        }
+                        DropdownMenu(expanded = cashierLearnerPickerExpanded, onDismissRequest = { cashierLearnerPickerExpanded = false }) {
+                            activeLearners.forEach { learner ->
+                                DropdownMenuItem(
+                                    text = { Text(learner.fullName + " • " + (learner.className ?: "")) },
+                                    onClick = { cashierLearnerId = learner.id; cashierLearnerPickerExpanded = false }
+                                )
+                            }
+                        }
+                    }
+                    OutlinedTextField(value = cashierReceiptDate, onValueChange = { cashierReceiptDate = it }, label = { Text("Payment date (YYYY-MM-DD)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(value = cashierReceiptAmount, onValueChange = { cashierReceiptAmount = it.filter { ch -> ch.isDigit() || ch == '.' }.take(12) }, label = { Text("Amount received (USD)") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(value = cashierReceiptPurpose, onValueChange = { cashierReceiptPurpose = it.take(120) }, label = { Text("Payment purpose") }, modifier = Modifier.fillMaxWidth())
+                    Text("Payment method", color = DeepPlum, fontWeight = FontWeight.SemiBold)
+                    listOf("Cash", "EcoCash", "Bank/Swipe", "POS/Card", "Other").forEach { method ->
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            RadioButton(selected = cashierReceiptMethod == method, onClick = { cashierReceiptMethod = method })
+                            Text(method, color = Ink)
+                        }
+                    }
+                    if (cashierReceiptMessage.isNotBlank()) Text(cashierReceiptMessage, color = if (cashierReceiptMessage.startsWith("Receipt ")) Color(0xFF047857) else Color(0xFFB45309))
+                    Button(onClick = {
+                        scope.launch {
+                            try {
+                                val learner = activeLearners.firstOrNull { it.id == cashierLearnerId } ?: error("Select an active learner in your assigned branch.")
+                                val date = java.time.LocalDate.parse(cashierReceiptDate)
+                                val cents = java.math.BigDecimal(cashierReceiptAmount).movePointRight(2).setScale(0, java.math.RoundingMode.HALF_UP).longValueExact()
+                                require(cents > 0L) { "Enter an amount greater than zero." }
+                                require(branchId.isNotBlank()) { "Your account has no assigned branch." }
+                                require(cashierReceiptPurpose.isNotBlank()) { "Enter the payment purpose." }
+                                val id = java.util.UUID.randomUUID().toString()
+                                val receiptNo = "TT-" + date.format(java.time.format.DateTimeFormatter.BASIC_ISO_DATE) + "-" + id.take(8).uppercase()
+                                val data = org.json.JSONObject()
+                                    .put("id", id)
+                                    .put("receiptNo", receiptNo)
+                                    .put("receiptNumber", receiptNo)
+                                    .put("totalCents", cents)
+                                    .put("amount_minor", cents)
+                                    .put("learnerId", learner.id)
+                                    .put("receivedFrom", learner.guardianName ?: learner.fullName)
+                                    .put("date", date.toString())
+                                    .put("paymentMethod", cashierReceiptMethod)
+                                    .put("forText", cashierReceiptPurpose.trim())
+                                    .put("description", cashierReceiptPurpose.trim())
+                                    .put("status", "Paid")
+                                    .put("recordedBy", user.name)
+                                withContext(Dispatchers.IO) {
+                                    TinyToesOfflineRepository(context).enqueue("receipt", id, branchId, data = data)
+                                }
+                                cashierReceiptRows = listOf(org.json.JSONObject(data.toString()).put("_record_id", id).put("_branch_id", branchId).put("pending_offline", true)) + cashierReceiptRows
+                                cashierReceiptAmount = ""
+                                cashierReceiptMessage = "Receipt " + receiptNo + " saved and queued for synchronisation."
+                            } catch (e: Exception) {
+                                cashierReceiptMessage = e.message ?: "Could not issue receipt."
+                            }
+                        }
+                    }, enabled = !loading && cashierLearnerId.isNotBlank() && cashierReceiptAmount.isNotBlank()) { Text("Save and issue receipt") }
+                }
+                Text("Recent receipts", color = DeepPlum, fontWeight = FontWeight.Bold)
+                cashierReceiptRows.forEach { receipt ->
+                    val learner = learners.firstOrNull { it.id == receipt.optString("learnerId") }
+                    NativeInfoCard(
+                        receipt.optString("receiptNo").ifBlank { receipt.optString("receiptNumber").ifBlank { "Receipt" } },
+                        listOfNotNull(
+                            learner?.fullName?.let { "Learner: " + it },
+                            receipt.optString("date").takeIf { it.isNotBlank() }?.let { "Date: " + it },
+                            receipt.optString("forText").takeIf { it.isNotBlank() }?.let { "Purpose: " + it },
+                            receipt.optString("paymentMethod").takeIf { it.isNotBlank() }?.let { "Method: " + it },
+                            "Amount: $" + "%.2f".format(receipt.optLong("totalCents", receipt.optLong("amount_minor")) / 100.0),
+                            receipt.optString("status").takeIf { it.isNotBlank() }?.let { "Status: " + it },
+                            if (receipt.optBoolean("pending_offline")) "Waiting to sync" else null
+                        ).joinToString("\n")
+                    )
+                    if (receipt.optString("status") !in setOf("Voided", "Void Requested")) {
+                        OutlinedTextField(value = cashierVoidReason, onValueChange = { cashierVoidReason = it.take(500) }, label = { Text("Reason for void request") }, modifier = Modifier.fillMaxWidth())
+                        TextButton(onClick = {
+                            scope.launch {
+                                val reason = cashierVoidReason.trim()
+                                if (reason.length < 3) cashierVoidMessage = "Enter a clear reason (at least 3 characters)."
+                                else {
+                                    val requestId = "void-" + java.util.UUID.randomUUID().toString()
+                                    val payload = org.json.JSONObject().put("receiptId", receipt.optString("_record_id")).put("reason", reason)
+                                    runCatching {
+                                        withContext(Dispatchers.IO) { TinyToesOfflineRepository(context).enqueue("receipt_void_request", requestId, branchId, data = payload) }
+                                    }.onSuccess {
+                                        cashierReceiptRows = cashierReceiptRows.map { row ->
+                                            if (row.optString("_record_id") == receipt.optString("_record_id")) org.json.JSONObject(row.toString()).put("status", "Void Requested") else row
+                                        }
+                                        cashierVoidReason = ""
+                                        cashierVoidMessage = "Void request queued. The server will apply the authorised void decision."
+                                    }.onFailure { cashierVoidMessage = it.message ?: "Could not queue void request." }
+                                }
+                            }
+                        }) { Text("Request void for this receipt") }
+                    }
+                }
+                if (cashierReceiptRows.isEmpty()) Text("No receipts are available for this branch yet.", color = Muted)
+                if (cashierVoidMessage.isNotBlank()) Text(cashierVoidMessage, color = Plum)
+                Button(onClick = { scope.launch { loadSection("Cashier POS") } }, enabled = !loading) { Text("Refresh receipts") }
             } else if (section == "Fee Credits & Pay Later") {
                 if (user.role == "cashier") {
                     Text("Record pay-later repayment", color = DeepPlum, fontWeight = FontWeight.Bold)
