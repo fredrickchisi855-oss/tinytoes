@@ -2436,16 +2436,16 @@
     async function queueWorkspaceRecord(entityType, record, action = 'upsert') {
       if (!window.TinyToesAPI) throw new Error('Secure data service is unavailable.');
       if (!record || !record.id || !record.branchId || record.branchId === 'all') throw new Error('A valid server branch and record ID are required before saving.');
-      await TinyToesAPI.enqueue(entityType, record.id, action, record.branchId, record);
+      const queuedOperation = await TinyToesAPI.enqueue(entityType, record.id, action, record.branchId, record);
       if (navigator.onLine) {
         try {
           const result = await TinyToesAPI.flushQueue();
-          return { synced: result.pending === 0, pending: result.pending };
+          return { synced: result.pending === 0, pending: result.pending, opId: queuedOperation.op_id };
         } catch (error) {
-          return { synced: false, pending: (await TinyToesAPI.pending()).length, error };
+          return { synced: false, pending: (await TinyToesAPI.pending()).length, error, opId: queuedOperation.op_id };
         }
       }
-      return { synced: false, pending: (await TinyToesAPI.pending()).length };
+      return { synced: false, pending: (await TinyToesAPI.pending()).length, opId: queuedOperation.op_id };
     }
 
     async function saveLearnerToServerOrQueue(learner) {
@@ -2603,6 +2603,19 @@
     function parseReceiptNum(recNo) {
       const n = parseInt(String(recNo ?? '').replace(/\D/g, ''), 10);
       return isNaN(n) ? 0 : n;
+    }
+
+    // Suggest the next number not already present in this branch's local receipt register.
+    // The server remains the final authority for cross-device duplicate prevention.
+    function getNextAvailableReceiptNo(branch) {
+      const branchId = String(branch?.id || '');
+      const used = new Set((state.receipts || [])
+        .filter(receipt => String(receipt.branchId || '') === branchId)
+        .map(receipt => parseReceiptNum(receipt.receiptNo))
+        .filter(number => number > 0));
+      let candidate = Math.max(1, parseReceiptNum(branch?.nextReceiptNo));
+      while (used.has(candidate) && candidate < 999999999999) candidate++;
+      return String(candidate).padStart(4, '0');
     }
 
     function inferReceiptCategorySplit(rec) {
@@ -3478,6 +3491,9 @@
     document.addEventListener('change', event => { if (event.target?.closest?.('#roleMainContainer')) captureWorkspaceFormDrafts(); }, true);
     document.addEventListener('reset', event => { if (event.target?.closest?.('#roleMainContainer')) { const key = workspaceDraftKey(); setTimeout(() => { try { localStorage.removeItem(key); } catch (error) {} }, 0); } }, true);
     window.addEventListener('pagehide', captureWorkspaceFormDrafts);
+    window.addEventListener('beforeunload', captureWorkspaceFormDrafts);
+    window.addEventListener('freeze', captureWorkspaceFormDrafts);
+    document.addEventListener('focusout', event => { if (event.target?.closest?.('#roleMainContainer')) captureWorkspaceFormDrafts(); }, true);
     document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') captureWorkspaceFormDrafts(); });
 
     // =========================================================================
@@ -4173,7 +4189,7 @@ async function saveFeeCredit(e) {
     function renderCreditRepaymentsTab() {
       const branch=getOperationalBranch(),accounts=(state.creditAccounts||[]).filter(c=>c.branchId===branch.id&&Number(c.outstandingCents)>0);
       const options=accounts.map(c=>{const l=state.learners.find(x=>x.id===c.learnerId);return '<option value="'+esc(c.id)+'">'+esc(l?.name||c.learnerId)+' • Due '+centsToUSD(c.outstandingCents)+'</option>'}).join("");
-      return featureBackButton("history","Receipts")+'<div class="card stack-3"><h2 class="section-title">Credit Repayments</h2><p style="font-size:12px;color:var(--muted);margin:0;">A repayment creates a normal official receipt and reduces the approved pay-later balance. The receipt is the cash record.</p><form onsubmit="saveCreditRepayment(event)" class="stack-2"><label class="field-label">Pay-later account</label><select id="repayCreditAccount" class="input" required><option value="">Select account</option>'+options+'</select><label class="field-label">Receipt number</label><input id="repayCreditReceiptNo" class="input" required inputmode="numeric" autocomplete="off" maxlength="12" pattern="[0-9]{1,12}" placeholder="Enter receipt number" value="'+esc(formatReceiptNo(branch.nextReceiptNo))+'"><small style="color:var(--muted);font-size:11px;">Use the next number or enter your own. It must be unique within this branch.</small><label class="field-label">Received from</label><input id="repayCreditPayer" class="input" required placeholder="Parent / guardian name"><div class="grid-2"><div><label class="field-label">Amount received (USD)</label><input id="repayCreditAmount" class="input" type="number" min="0.01" step="0.01" required placeholder="0.00"></div><div><label class="field-label">Payment method</label><select id="repayCreditMethod" class="input"><option>Cash</option><option>EcoCash</option><option>Bank</option><option>Swipe</option></select></div></div><button class="btn btn-plum w-full" type="submit" '+(options?"":"disabled")+'>Record Repayment & Issue Receipt</button></form></div><div class="card stack-2"><h3 class="section-title">Open Pay-Later Balances</h3>'+(accounts.length?accounts.map(c=>{const l=state.learners.find(x=>x.id===c.learnerId);return '<div class="sub-card flex-between"><span><strong>'+esc(l?.name||c.learnerId)+'</strong><small style="display:block;color:var(--muted);">Due '+esc(c.dueDate||"Not set")+'</small></span><strong>'+centsToUSD(c.outstandingCents)+'</strong></div>'}).join(""):'<p style="font-size:12px;color:var(--muted);">No outstanding pay-later accounts at this branch.</p>')+'</div>';
+      return featureBackButton("history","Receipts")+'<div class="card stack-3"><h2 class="section-title">Credit Repayments</h2><p style="font-size:12px;color:var(--muted);margin:0;">A repayment creates a normal official receipt and reduces the approved pay-later balance. The receipt is the cash record.</p><form onsubmit="saveCreditRepayment(event)" class="stack-2"><label class="field-label">Pay-later account</label><select id="repayCreditAccount" class="input" required><option value="">Select account</option>'+options+'</select><label class="field-label">Receipt number</label><input id="repayCreditReceiptNo" class="input" required inputmode="numeric" autocomplete="off" maxlength="12" pattern="[0-9]{1,12}" placeholder="Enter receipt number" value="'+esc(getNextAvailableReceiptNo(branch))+'"><small style="color:var(--muted);font-size:11px;">Enter the number from your receipt book, or use the suggested next unused number. Duplicate numbers are rejected within this branch.</small><label class="field-label">Received from</label><input id="repayCreditPayer" class="input" required placeholder="Parent / guardian name"><div class="grid-2"><div><label class="field-label">Amount received (USD)</label><input id="repayCreditAmount" class="input" type="number" min="0.01" step="0.01" required placeholder="0.00"></div><div><label class="field-label">Payment method</label><select id="repayCreditMethod" class="input"><option>Cash</option><option>EcoCash</option><option>Bank</option><option>Swipe</option></select></div></div><button class="btn btn-plum w-full" type="submit" '+(options?"":"disabled")+'>Record Repayment & Issue Receipt</button></form></div><div class="card stack-2"><h3 class="section-title">Open Pay-Later Balances</h3>'+(accounts.length?accounts.map(c=>{const l=state.learners.find(x=>x.id===c.learnerId);return '<div class="sub-card flex-between"><span><strong>'+esc(l?.name||c.learnerId)+'</strong><small style="display:block;color:var(--muted);">Due '+esc(c.dueDate||"Not set")+'</small></span><strong>'+centsToUSD(c.outstandingCents)+'</strong></div>'}).join(""):'<p style="font-size:12px;color:var(--muted);">No outstanding pay-later accounts at this branch.</p>')+'</div>';
     }
 
     async function saveCreditRepayment(e) {
@@ -4189,6 +4205,11 @@ async function saveFeeCredit(e) {
       const receipt={id:receiptId,branchId:branch.id,receiptNo:normalizedReceiptNo,date:getTodayISO(),academicYear:Number(account.academicYear||CURRENT_ACADEMIC_YEAR),academicTerm:Number(account.academicTerm||CURRENT_ACADEMIC_TERM),academicTermLabel:ACADEMIC_TERM_LABELS[Number(account.academicTerm||CURRENT_ACADEMIC_TERM)],learnerId:learner.id,receivedFrom:payer,dollars:d,cents:c,totalCents:amount,categorySplitCents:split,forText:"School Fees — Pay-later repayment",paymentMethod:method,signature:"",issuedBy:currentUser.name,issuedById:currentUser.id,sumWords:buildAmountWords(d,c),status:"Valid",voidReason:"",creditAccountId:account.id,creditRepayment:true};
       try{
        const receiptSync=await queueWorkspaceRecord("receipt",receipt);
+       if (receiptSync.error && /already in use/i.test(String(receiptSync.error.message || '')) &&
+           String(receiptSync.error.message || '').includes('[op_id:'+receiptSync.opId+']')) {
+         await TinyToesAPI.discardPending(receiptSync.opId);
+         throw receiptSync.error;
+       }
        state.receipts.push(receipt);if(/^\d+$/.test(receiptNo)){branch.nextReceiptNo=formatReceiptNo(Math.max(parseReceiptNum(branch.nextReceiptNo),parseReceiptNum(receiptNo)+1));}
        const nextOutstanding=Number(account.outstandingCents)-amount,history=[...(account.repaymentHistory||[]),{receiptId,amountCents:amount,date:receipt.date,method,receiptNo,recordedBy:currentUser.id}];
        const updated={...account,outstandingCents:nextOutstanding,status:nextOutstanding===0?"settled":"open",repaymentHistory:history,lastRepaymentReceiptId:receiptId,lastRepaymentAmountCents:amount,lastRepaymentAt:new Date().toISOString()};

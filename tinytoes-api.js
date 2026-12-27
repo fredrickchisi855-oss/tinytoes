@@ -381,6 +381,20 @@
     }), 'The offline queue did not respond. Your queued records have not been changed.'); 
   }
 
+  async function discardPending(opId) {
+    if (!opId) return;
+    const db = await openDb();
+    await withLocalTimeout(new Promise((resolve, reject) => {
+      let tx;
+      try { tx = db.transaction(STORE, 'readwrite'); }
+      catch (error) { reject(error); return; }
+      tx.objectStore(STORE).delete(String(opId));
+      tx.oncomplete = resolve;
+      tx.onerror = () => reject(tx.error || new Error('Could not remove the rejected operation.'));
+      tx.onabort = () => reject(tx.error || new Error('Removing the rejected operation was interrupted.'));
+    }), 'The rejected operation could not be removed from the offline queue.');
+  }
+
   async function acknowledge(opIds) {
     if (!Array.isArray(opIds) || !opIds.length) return;
     const db = await openDb();
@@ -411,7 +425,7 @@
       accepted += Number(result.accepted || 0);
       if (skippedIds.size) {
         const first = (result.skipped || []).find(item => skippedIds.has(item.op_id));
-        throw new Error(first && first.error ? 'Sync blocked: ' + first.error : 'Sync blocked: the server rejected one or more queued records.');
+        throw new Error((first && first.error ? 'Sync blocked: ' + first.error : 'Sync blocked: the server rejected one or more queued records.') + (first && first.op_id ? ' [op_id:' + first.op_id + ']' : ''));
       }
       if (ack.length !== batch.length) throw new Error('Sync incomplete: the server did not confirm every queued record. They remain safely stored.');
     }
@@ -692,7 +706,7 @@
   window.TinyToesAPI = Object.freeze({
     API_BASE, request, connectionTest, login, me, logout, registerPushToken, unregisterPushToken, sendPushTest, restoreOfflineSession, clearLastAccount,
     branches, createBranch, updateBranch, mapBranch, learners, createLearner, users, cachedUsers, createUser, updateUser,
-    attendance, saveAttendance, voidSettings, updateVoidSettings, submitReceiptVoid, voidRequests, decideVoidRequest, workspaceSnapshot, enqueue, pending, flushQueue, pull, syncDown, cachedRecords,
+    attendance, saveAttendance, voidSettings, updateVoidSettings, submitReceiptVoid, voidRequests, decideVoidRequest, workspaceSnapshot, enqueue, pending, discardPending, flushQueue, pull, syncDown, cachedRecords,
     issuePickupQr, verifyPickupQr, revokePickupQr, branchPerformance, weeklyBranchReviews, markWeeklyBranchReviewRead,
     isOnline: () => navigator.onLine
   });
