@@ -2,6 +2,7 @@ image: gradle:8.9-jdk17
 
 stages:
   - validate
+  - release
 
 android_native_compile_validation:
   stage: validate
@@ -23,3 +24,40 @@ android_native_compile_validation:
     - export ANDROID_HOME="$CI_PROJECT_DIR/android-sdk"
     - export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools:$PATH"
     - gradle --no-daemon :app:compileDebugKotlin :app:testDebugUnitTest
+
+# This is intentionally manual: no interim APKs are published.
+# Configure ANDROID_KEYSTORE_BASE64, ANDROID_KEYSTORE_PASSWORD,
+# ANDROID_KEY_ALIAS, and ANDROID_KEY_PASSWORD as protected CI/CD variables.
+android_native_signed_release:
+  stage: release
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "native-android-rebuild"'
+      when: manual
+      allow_failure: false
+  before_script:
+    - test -n "$ANDROID_KEYSTORE_BASE64" || (echo "Missing ANDROID_KEYSTORE_BASE64 CI variable" && exit 1)
+    - test -n "$ANDROID_KEYSTORE_PASSWORD" || (echo "Missing ANDROID_KEYSTORE_PASSWORD CI variable" && exit 1)
+    - test -n "$ANDROID_KEY_ALIAS" || (echo "Missing ANDROID_KEY_ALIAS CI variable" && exit 1)
+    - test -n "$ANDROID_KEY_PASSWORD" || (echo "Missing ANDROID_KEY_PASSWORD CI variable" && exit 1)
+    - apt-get update -qq
+    - apt-get install -y -qq wget unzip
+    - export ANDROID_HOME="$CI_PROJECT_DIR/android-sdk"
+    - mkdir -p "$ANDROID_HOME/cmdline-tools"
+    - wget -q https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip -O /tmp/android-cmdline-tools.zip
+    - unzip -q /tmp/android-cmdline-tools.zip -d "$ANDROID_HOME/cmdline-tools"
+    - mkdir -p "$ANDROID_HOME/cmdline-tools/latest"
+    - mv "$ANDROID_HOME/cmdline-tools/cmdline-tools/"* "$ANDROID_HOME/cmdline-tools/latest/"
+    - export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools:$PATH"
+    - yes | sdkmanager --licenses >/dev/null || true
+    - sdkmanager "platform-tools" "platforms;android-35" "build-tools;35.0.0"
+    - echo "$ANDROID_KEYSTORE_BASE64" | base64 -d > "$CI_PROJECT_DIR/android-release-key.jks"
+  script:
+    - export ANDROID_HOME="$CI_PROJECT_DIR/android-sdk"
+    - export ANDROID_KEYSTORE_PATH="$CI_PROJECT_DIR/android-release-key.jks"
+    - export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools:$PATH"
+    - gradle --no-daemon :app:assembleRelease
+  artifacts:
+    name: "tinytoes-native-1.0.0"
+    paths:
+      - app/build/outputs/apk/release/app-release.apk
+    expire_in: 30 days
