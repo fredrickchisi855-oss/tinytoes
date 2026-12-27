@@ -224,6 +224,12 @@ private fun NativeWorkspaceShell(user: SignedInUser, onSignOut: () -> Unit) {
     var pickupTokenInput by remember { mutableStateOf("") }
     var pickupPinInput by remember { mutableStateOf("") }
     var pickupVerifyResult by remember { mutableStateOf("") }
+    var expenseDate by remember { mutableStateOf(java.time.LocalDate.now().toString()) }
+    var expenseDescription by remember { mutableStateOf("") }
+    var expenseCategory by remember { mutableStateOf("") }
+    var expenseAmount by remember { mutableStateOf("") }
+    var expenseMessage by remember { mutableStateOf("") }
+    var expenseRows by remember { mutableStateOf<List<org.json.JSONObject>>(emptyList()) }
 
     suspend fun loadSection(target: String) {
         section = target
@@ -232,6 +238,16 @@ private fun NativeWorkspaceShell(user: SignedInUser, onSignOut: () -> Unit) {
         try {
             when (target) {
                 "Branches" -> branches = withContext(Dispatchers.IO) { api.branches() }
+                "Expense Management" -> {
+                    val branch = if (admin) selectedBranch else user.branchId
+                    val pulled = withContext(Dispatchers.IO) { api.pullRecords(branch) }
+                    val records = pulled.optJSONArray("records")
+                    expenseRows = (0 until (records?.length() ?: 0)).mapNotNull { i ->
+                        val row = records?.optJSONObject(i) ?: return@mapNotNull null
+                        if (row.optString("entity_type") != "expense" || row.optString("deleted_at").isNotBlank()) return@mapNotNull null
+                        row.optJSONObject("data")
+                    }
+                }
                 "Learners" -> learners = withContext(Dispatchers.IO) { api.learners() }
                 "Staff Accounts" -> staff = withContext(Dispatchers.IO) { api.staffUsers() }
                 "Attendance" -> {
@@ -288,6 +304,7 @@ private fun NativeWorkspaceShell(user: SignedInUser, onSignOut: () -> Unit) {
         if (canSeeStaff) add("Staff Accounts")
         if (canSeeAttendance) add("Attendance")
         if (canSeePerformance) add("Branch Performance")
+        if (user.role in setOf("owner", "administrator", "accountant")) add("Expense Management")
         if (admin || user.role in setOf("receptionist", "branch_manager", "teacher")) add("Reception & Pickup")
     }
 
@@ -368,6 +385,40 @@ private fun NativeWorkspaceShell(user: SignedInUser, onSignOut: () -> Unit) {
                     }
                 }
                 Text("Branch records are retained. Deactivation does not delete historical school records.", color = Muted, style = MaterialTheme.typography.bodySmall)
+            } else if (section == "Expense Management") {
+                Text("Record an expense", color = DeepPlum, fontWeight = FontWeight.Bold)
+                OutlinedTextField(value = expenseDate, onValueChange = { expenseDate = it }, label = { Text("Date (YYYY-MM-DD)") }, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(value = expenseDescription, onValueChange = { expenseDescription = it }, label = { Text("Description") }, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(value = expenseCategory, onValueChange = { expenseCategory = it }, label = { Text("Category") }, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(value = expenseAmount, onValueChange = { expenseAmount = it.filter { ch -> ch.isDigit() || ch == '.' }.take(12) }, label = { Text("Amount (USD)") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), modifier = Modifier.fillMaxWidth())
+                Button(onClick = {
+                    scope.launch {
+                        loading = true
+                        error = ""
+                        expenseMessage = ""
+                        try {
+                            val branchId = if (admin) selectedBranch else user.branchId.orEmpty()
+                            require(branchId.isNotBlank()) { "Choose a branch first." }
+                            require(expenseDate.length == 10) { "Enter the date as YYYY-MM-DD." }
+                            val amountCents = java.math.BigDecimal(expenseAmount).movePointRight(2).setScale(0, java.math.RoundingMode.HALF_UP).longValueExact()
+                            require(amountCents > 0) { "Enter an amount greater than zero." }
+                            val data = org.json.JSONObject().put("date", expenseDate).put("description", expenseDescription.trim()).put("category", expenseCategory.trim()).put("amountCents", amountCents).put("branchId", branchId)
+                            withContext(Dispatchers.IO) { TinyToesOfflineRepository(context).enqueue("expense", java.util.UUID.randomUUID().toString(), branchId, data = data) }
+                            expenseDescription = ""
+                            expenseCategory = ""
+                            expenseAmount = ""
+                            expenseMessage = "Expense saved on this device and queued for secure sync."
+                        } catch (e: Exception) { error = e.message ?: "Could not save expense." }
+                        loading = false
+                    }
+                }, enabled = !loading && expenseDescription.isNotBlank() && expenseAmount.isNotBlank()) { Text("Save expense") }
+                if (expenseMessage.isNotBlank()) Text(expenseMessage, color = Color(0xFF047857))
+                Text("Recent expenses", color = DeepPlum, fontWeight = FontWeight.Bold)
+                expenseRows.forEach { row ->
+                    val cents = row.optLong("amountCents", row.optLong("amount_minor", 0L))
+                    NativeInfoCard(row.optString("description").ifBlank { "Expense" }, row.optString("date") + " • " + row.optString("category") + "\n$" + "%.2f".format(cents / 100.0))
+                }
+                if (expenseRows.isEmpty()) Text("No synced expense entries are available yet.", color = Muted)
             } else if (section == "Learners") {
                 if (user.role in setOf("owner", "administrator", "branch_manager", "receptionist")) {
                     Text("Register a learner", color = DeepPlum, fontWeight = FontWeight.Bold)
