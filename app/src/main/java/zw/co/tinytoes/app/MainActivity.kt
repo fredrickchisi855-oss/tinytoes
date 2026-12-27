@@ -1993,13 +1993,26 @@ private fun NativeWorkspaceShell(user: SignedInUser, notificationRoute: String, 
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) { NativeMetricCard("Collections", receptionCount("collection").toString(), Modifier.weight(1f)); NativeMetricCard("Pending admin", pendingAdmin.toString(), Modifier.weight(1f)) }
                 Text("Reception register", color = DeepPlum, fontWeight = FontWeight.Bold)
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    listOf("All", "Visitors", "Enquiries", "Appointments", "Calls", "Collections", "Pickups").forEach { filter ->
+                    listOf("All", "Visitors", "Enquiries", "Appointments").forEach { filter ->
                         FilterChip(selected = receptionRegisterFilter == filter, onClick = { receptionRegisterFilter = filter }, label = { Text(filter) })
                     }
                 }
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    listOf("Calls", "Collections", "Pickups").forEach { filter ->
+                        FilterChip(selected = receptionRegisterFilter == filter, onClick = { receptionRegisterFilter = filter }, label = { Text(filter) })
+                    }
+                }
+                val receptionFilterKey = when (receptionRegisterFilter) {
+                    "Visitors" -> "visitor"
+                    "Enquiries" -> "enquir"
+                    "Appointments" -> "appointment"
+                    "Calls" -> "call"
+                    "Collections" -> "collection"
+                    "Pickups" -> "pickup"
+                    else -> ""
+                }
                 val filteredReceptionRecords = receptionActivityRows.filter { row ->
-                    receptionRegisterFilter == "All" ||
-                        (if (receptionRegisterFilter == "Pickups") row.optString("kind").contains("pickup", true) else row.optString("kind").contains(receptionRegisterFilter.removeSuffix("s"), true))
+                    receptionFilterKey.isBlank() || row.optString("kind").contains(receptionFilterKey, true)
                 }
                 if (filteredReceptionRecords.isEmpty()) Text("No reception records match this filter.", color = Muted)
                 filteredReceptionRecords.forEach { row ->
