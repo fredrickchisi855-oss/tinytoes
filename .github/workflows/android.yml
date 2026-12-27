@@ -5,6 +5,7 @@ on:
     branches: [native-apk-wrapper]
     paths:
       - "app/**"
+      - "source/**"
       - "build.gradle.kts"
       - "settings.gradle.kts"
       - ".github/workflows/android.yml"
