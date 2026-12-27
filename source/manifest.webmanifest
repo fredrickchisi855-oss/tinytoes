@@ -8,10 +8,10 @@
   "theme_color": "#8f252c",
   "icons": [
     {
-      "src": "./tinytoes-official-logo.jpg",
-      "sizes": "512x512",
+      "src": "/tinytoes-official-logo.jpg",
+      "sizes": "1536x1536",
       "type": "image/jpeg",
-      "purpose": "any maskable"
+      "purpose": "any"
     }
   ]
 }
