@@ -1455,7 +1455,7 @@ private fun NativeWorkspaceShell(user: SignedInUser, notificationRoute: String, 
                 Button(onClick = { scope.launch { loadSection("Financial CSV") } }, enabled = !loading) { Text("Refresh financial records") }
             } else if (section == "Void Rules") {
                 Text("Receipt void approval rules", color = DeepPlum, fontWeight = FontWeight.Bold)
-                Text("Set the maximum receipt amount that can be automatically voided. Requests above this limit require an authorised administrator or branch manager to review.", color = Muted, style = MaterialTheme.typography.bodySmall)
+                Text("Set the maximum receipt amount eligible for automatic approval. Only the first void request per cashier per day can be auto-approved; all other requests require an authorised administrator or branch manager to review.", color = Muted, style = MaterialTheme.typography.bodySmall)
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     RadioButton(selected = !voidSettingsUnlimited, onClick = { voidSettingsUnlimited = false; unlimitedVoidConfirmed = false })
                     Text("Set automatic approval limit", color = Ink)
@@ -1469,10 +1469,10 @@ private fun NativeWorkspaceShell(user: SignedInUser, notificationRoute: String, 
                     Text("Unlimited automatic approval", color = Ink)
                 }
                 if (voidSettingsUnlimited) {
-                    NativeInfoCard("Important", "Unlimited mode can automatically approve every cashier void request. Use it only if this is the school's approved policy.")
+                    NativeInfoCard("Important", "Unlimited mode can auto-approve the first void request per cashier per day, regardless of amount. Use it only if this is the school's approved policy.")
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Checkbox(checked = unlimitedVoidConfirmed, onCheckedChange = { unlimitedVoidConfirmed = it })
-                        Text("I confirm unlimited automatic void approvals are authorised.", color = Ink)
+                        Text("I confirm first-request-per-day unlimited auto-approval is authorised.", color = Ink)
                     }
                 }
                 if (voidSettingsMessage.isNotBlank()) Text(voidSettingsMessage, color = Plum)
