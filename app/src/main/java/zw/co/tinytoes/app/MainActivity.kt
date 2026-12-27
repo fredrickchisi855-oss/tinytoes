@@ -410,9 +410,8 @@ private fun NativeWorkspaceShell(user: SignedInUser, notificationRoute: String, 
     suspend fun loadLearnersWithCache(): List<NativeLearner> {
         return try {
             withContext(Dispatchers.IO) { api.learners() }
-        } catch (error: ApiException) {
-            throw error
         } catch (error: java.io.IOException) {
+            if (error is ApiException && error.statusCode !in 500..599) throw error
             withContext(Dispatchers.IO) {
                 val cacheBranch = if (admin) selectedBranch.takeIf { it.isNotBlank() && it != "all" } else user.branchId
                 val repository = TinyToesOfflineRepository(context)
@@ -447,9 +446,8 @@ private fun NativeWorkspaceShell(user: SignedInUser, notificationRoute: String, 
     suspend fun pullRecordsWithCache(branchId: String?): org.json.JSONObject {
         return try {
             withContext(Dispatchers.IO) { api.pullRecords(branchId) }
-        } catch (error: ApiException) {
-            throw error
         } catch (error: java.io.IOException) {
+            if (error is ApiException && error.statusCode !in 500..599) throw error
             withContext(Dispatchers.IO) {
                 val cacheBranch = branchId?.takeIf { it.isNotBlank() && it != "all" }
                 val repository = TinyToesOfflineRepository(context)
