@@ -7,7 +7,7 @@
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <link rel="manifest" href="./manifest.webmanifest" />
-  <link rel="icon" type="image/svg+xml" href="./tinytoes-official-logo.jpg" />
+  <link rel="icon" type="image/jpeg" href="./tinytoes-official-logo.jpg" />
   <title>Tiny Toes Daycare &amp; Pre-School Management System</title>
   <style>
     /* =========================================================================
@@ -916,7 +916,18 @@
     }
 
     .top-header {
+      top: env(safe-area-inset-top, 0px);
       padding-top: env(safe-area-inset-top, 0px);
+    }
+
+    /* Keep the first row below the full safe-area-aware header on phones and tablets. */
+    #roleMainContainer {
+      padding-top: calc(86px + env(safe-area-inset-top, 0px));
+    }
+
+    @media (min-width: 700px) {
+      .top-header-inner { max-width: 960px; padding-left: 24px; padding-right: 24px; }
+      #roleMainContainer { padding-left: max(20px, env(safe-area-inset-left, 0px)); padding-right: max(20px, env(safe-area-inset-right, 0px)); }
     }
 
     .login-screen {

@@ -22,6 +22,10 @@ import androidx.activity.ComponentActivity
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import com.google.firebase.messaging.FirebaseMessaging
 import org.json.JSONObject
 
@@ -50,11 +54,24 @@ class MainActivity : ComponentActivity() {
         pendingRoute = intent?.getStringExtra(EXTRA_ROUTE)
         createNotificationChannel()
         requestNotificationPermissionIfNeeded()
-        window.statusBarColor = android.graphics.Color.rgb(60, 27, 76)
+        // Android 15+ enforces edge-to-edge for target SDK 35. Apply system-bar insets
+        // to the WebView itself so the school header and bottom actions stay visible.
+        WindowCompat.setDecorFitsSystemWindows(window, false)
+        window.statusBarColor = android.graphics.Color.WHITE
         window.navigationBarColor = android.graphics.Color.WHITE
+        WindowInsetsControllerCompat(window, window.decorView).apply {
+            isAppearanceLightStatusBars = true
+            isAppearanceLightNavigationBars = true
+        }
 
         webView = WebView(this).apply {
             setBackgroundColor(android.graphics.Color.WHITE)
+            clipToPadding = false
+            ViewCompat.setOnApplyWindowInsetsListener(this) { view, insets ->
+                val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
+                view.setPadding(bars.left, bars.top, bars.right, bars.bottom)
+                insets
+            }
             settings.javaScriptEnabled = true
             settings.domStorageEnabled = true
             settings.databaseEnabled = true
@@ -128,6 +145,7 @@ class MainActivity : ComponentActivity() {
         }
 
         setContentView(webView)
+        ViewCompat.requestApplyInsets(webView)
         if (savedInstanceState == null) webView.loadUrl(productionUrl) else webView.restoreState(savedInstanceState)
 
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
