@@ -1048,8 +1048,8 @@ private fun NativeWorkspaceShell(user: SignedInUser, notificationRoute: String, 
                         } else schedule?.optLong("termFeeCents", 0L) ?: 0L
                         val paid = termBalanceRows.filter { it.first == "receipt" }.sumOf { (type, receipt) ->
                             val sameLearner = receipt.optString("learnerId") == id
-                            val hasTerm = receipt.has("academicYear") && receipt.has("academicTerm")
-                            val sameTerm = !hasTerm || (receipt.optInt("academicYear") == chosenYear && receipt.optInt("academicTerm") == chosenTerm)
+                            val hasTerm = receipt.optInt("academicYear") > 0 && receipt.optInt("academicTerm") in 1..3
+                            val sameTerm = hasTerm && receipt.optInt("academicYear") == chosenYear && receipt.optInt("academicTerm") == chosenTerm
                             if (sameLearner && sameTerm && receipt.optString("status") != "Voided") receipt.optLong("totalCents", receipt.optLong("amount_minor")) else 0L
                         }
                         val credits = termBalanceRows.filter { it.first == "fee_credit" }.sumOf { (_, credit) ->
@@ -1063,6 +1063,11 @@ private fun NativeWorkspaceShell(user: SignedInUser, notificationRoute: String, 
                 val totalPaid = configured.sumOf { it.third }
                 NativeInfoCard("Configured term fees", "$" + "%.2f".format(totalExpected / 100.0))
                 NativeInfoCard("Payments and applied credits", "$" + "%.2f".format(totalPaid / 100.0))
+                val unallocatedReceiptCents = termBalanceRows.filter { it.first == "receipt" }.sumOf { (_, receipt) ->
+                    val hasTerm = receipt.optInt("academicYear") > 0 && receipt.optInt("academicTerm") in 1..3
+                    if (!hasTerm && receipt.optString("status") != "Voided") receipt.optLong("totalCents", receipt.optLong("amount_minor")) else 0L
+                }
+                NativeInfoCard("Receipts awaiting term allocation", "$" + "%.2f".format(unallocatedReceiptCents / 100.0))
                 NativeInfoCard("Outstanding balances", "$" + "%.2f".format((configured.sumOf { (it.second - it.third).coerceAtLeast(0L) }) / 100.0))
                 Text("Learner balances", color = DeepPlum, fontWeight = FontWeight.Bold)
                 learnerRows.forEach { (name, expected, paid) ->
@@ -1070,7 +1075,7 @@ private fun NativeWorkspaceShell(user: SignedInUser, notificationRoute: String, 
                     else NativeInfoCard(name, "No fee schedule configured for $chosenYear Term $chosenTerm.")
                 }
                 if (learnerRows.isEmpty()) Text("No learner records were returned for this branch.", color = Muted)
-                Text("Only configured schedules are included in arrears totals. Receipts without an academic year/term are counted in the selected term; confirm term assignment before relying on historical reports.", color = Muted, style = MaterialTheme.typography.bodySmall)
+                Text("Only receipts explicitly assigned to this academic year and term are included in term arrears. Unassigned receipts are shown separately and are not silently allocated to the selected term.", color = Muted, style = MaterialTheme.typography.bodySmall)
             } else if (section == "Academic Terms") {
                 Text("Active academic period", color = DeepPlum, fontWeight = FontWeight.Bold)
                 OutlinedTextField(value = academicYearInput, onValueChange = { academicYearInput = it.filter(Char::isDigit).take(4) }, label = { Text("Academic year") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.fillMaxWidth())
