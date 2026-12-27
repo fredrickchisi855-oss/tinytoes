@@ -336,6 +336,9 @@ private fun NativeWorkspaceShell(user: SignedInUser, onSignOut: () -> Unit) {
                 }
                 Button(onClick = { scope.launch { loadSection("Attendance") } }, enabled = !loading) { Text("Load attendance") }
                 if (attendanceSummary.isNotBlank()) NativeInfoCard("Attendance", attendanceSummary)
+                attendanceRows.forEach { row ->
+                    NativeInfoCard(row.fullName, "Class: " + row.className + "\nStatus: " + row.status)
+                }
             } else if (section == "Branch Performance") {
                 Button(onClick = { scope.launch { loadSection("Branch Performance") } }, enabled = !loading) { Text("Refresh weekly performance") }
                 if (performanceSummary.isNotBlank()) NativeInfoCard("Branch performance data", performanceSummary)
