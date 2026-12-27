@@ -144,6 +144,18 @@ class TinyToesApi(context: Context) {
 
     fun saveAttendance(data: JSONObject): JSONObject = post("/api/attendance", data)
 
+    fun receptionRecords(branchId: String? = null): List<JSONObject> {
+        val response = pullRecords(branchId)
+        val items = response.optJSONArray("records") ?: return emptyList()
+        return (0 until items.length()).mapNotNull { index ->
+            val item = items.optJSONObject(index) ?: return@mapNotNull null
+            if (item.optString("entity_type") != "reception_record" || item.optString("deleted_at").isNotBlank()) return@mapNotNull null
+            val data = item.optJSONObject("data") ?: JSONObject()
+            JSONObject(data.toString()).put("_record_id", item.optString("record_id"))
+                .put("_branch_id", item.optString("branch_id"))
+        }
+    }
+
     fun issuePickupQr(pickupRecordId: String, expiresInHours: Int = 24): JSONObject {
         require(pickupRecordId.isNotBlank()) { "Select an approved pickup record first." }
         require(expiresInHours in 1..168) { "QR validity must be between 1 and 168 hours." }
