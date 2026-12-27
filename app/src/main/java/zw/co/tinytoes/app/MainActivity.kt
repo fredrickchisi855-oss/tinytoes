@@ -203,6 +203,7 @@ private fun TinyToesNativeRoot(notificationRoute: String, onNotificationRouteCon
                     val api = TinyToesApi(context)
                     runCatching { TinyToesPush.unregisterCurrentToken(context, api) }
                     TinyToesPush.clearLocalAlerts(context)
+                    TinyToesSync.cancel(context)
                     api.logout()
                 }
                 user = null
