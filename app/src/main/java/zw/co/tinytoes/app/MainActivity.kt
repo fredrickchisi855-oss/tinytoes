@@ -237,6 +237,13 @@ private fun NativeWorkspaceShell(user: SignedInUser, onSignOut: () -> Unit) {
     var transportDetails by remember { mutableStateOf("") }
     var transportMessage by remember { mutableStateOf("") }
     var transportRows by remember { mutableStateOf<List<org.json.JSONObject>>(emptyList()) }
+    var financeLearnerId by remember { mutableStateOf("") }
+    var financeAmount by remember { mutableStateOf("") }
+    var financeYear by remember { mutableStateOf(java.time.LocalDate.now().year.toString()) }
+    var financeTerm by remember { mutableStateOf("1") }
+    var financeDescription by remember { mutableStateOf("") }
+    var financeMessage by remember { mutableStateOf("") }
+    var financeRows by remember { mutableStateOf<List<Pair<String, org.json.JSONObject>>>(emptyList()) }
 
     suspend fun loadSection(target: String) {
         section = target
@@ -263,6 +270,18 @@ private fun NativeWorkspaceShell(user: SignedInUser, onSignOut: () -> Unit) {
                         val row = records?.optJSONObject(i) ?: return@mapNotNull null
                         if (row.optString("entity_type") != "transport" || row.optString("deleted_at").isNotBlank()) return@mapNotNull null
                         row.optJSONObject("data")
+                    }
+                }
+                "Fee Credits & Pay Later" -> {
+                    val branch = if (admin) selectedBranch else user.branchId
+                    val pulled = withContext(Dispatchers.IO) { api.pullRecords(branch) }
+                    val records = pulled.optJSONArray("records")
+                    financeRows = (0 until (records?.length() ?: 0)).mapNotNull { i ->
+                        val row = records?.optJSONObject(i) ?: return@mapNotNull null
+                        val type = row.optString("entity_type")
+                        if (type !in setOf("fee_credit", "credit_account") || row.optString("deleted_at").isNotBlank()) return@mapNotNull null
+                        val data = row.optJSONObject("data") ?: return@mapNotNull null
+                        type to data
                     }
                 }
                 "Learners" -> learners = withContext(Dispatchers.IO) { api.learners() }
@@ -323,6 +342,7 @@ private fun NativeWorkspaceShell(user: SignedInUser, onSignOut: () -> Unit) {
         if (canSeePerformance) add("Branch Performance")
         if (user.role in setOf("owner", "administrator", "accountant")) add("Expense Management")
         if (user.role in setOf("owner", "administrator", "accountant", "branch_manager")) add("Transport Management")
+        if (user.role in setOf("owner", "administrator", "accountant")) add("Fee Credits & Pay Later")
         if (admin || user.role in setOf("receptionist", "branch_manager", "teacher")) add("Reception & Pickup")
     }
 
@@ -491,6 +511,51 @@ private fun NativeWorkspaceShell(user: SignedInUser, onSignOut: () -> Unit) {
                     )
                 }
                 if (transportRows.isEmpty()) Text("No synced transport entries are available yet.", color = Muted)
+            } else if (section == "Fee Credits & Pay Later") {
+                Text("Learner fee credit", color = DeepPlum, fontWeight = FontWeight.Bold)
+                OutlinedTextField(value = financeLearnerId, onValueChange = { financeLearnerId = it }, label = { Text("Learner ID") }, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(value = financeAmount, onValueChange = { financeAmount = it.filter { ch -> ch.isDigit() || ch == '.' }.take(12) }, label = { Text("Credit amount (USD)") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(value = financeYear, onValueChange = { financeYear = it.filter(Char::isDigit).take(4) }, label = { Text("Academic year") }, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(value = financeTerm, onValueChange = { financeTerm = it.filter(Char::isDigit).take(1) }, label = { Text("Academic term (1–3)") }, modifier = Modifier.fillMaxWidth())
+                Button(onClick = {
+                    scope.launch {
+                        try {
+                            val branchId = if (admin) selectedBranch else user.branchId.orEmpty()
+                            require(branchId.isNotBlank() && financeLearnerId.isNotBlank()) { "Choose a branch and enter a learner ID." }
+                            val cents = java.math.BigDecimal(financeAmount).movePointRight(2).setScale(0, java.math.RoundingMode.HALF_UP).longValueExact()
+                            val year = financeYear.toInt()
+                            val term = financeTerm.toInt()
+                            require(cents > 0 && term in 1..3) { "Enter a positive amount and term 1, 2 or 3." }
+                            val data = org.json.JSONObject().put("learnerId", financeLearnerId.trim()).put("amountCents", cents).put("remainingCents", cents).put("academicYear", year).put("academicTerm", term).put("createdAt", java.time.Instant.now().toString())
+                            withContext(Dispatchers.IO) { TinyToesOfflineRepository(context).enqueue("fee_credit", java.util.UUID.randomUUID().toString(), branchId, data = data) }
+                            financeMessage = "Fee credit saved on this device and queued for secure sync."
+                        } catch (e: Exception) { error = e.message ?: "Could not save fee credit." }
+                    }
+                }, enabled = !loading && financeLearnerId.isNotBlank() && financeAmount.isNotBlank()) { Text("Save fee credit") }
+                Divider(color = Border)
+                Text("Pay-later account", color = DeepPlum, fontWeight = FontWeight.Bold)
+                OutlinedTextField(value = financeLearnerId, onValueChange = { financeLearnerId = it }, label = { Text("Learner ID") }, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(value = financeAmount, onValueChange = { financeAmount = it.filter { ch -> ch.isDigit() || ch == '.' }.take(12) }, label = { Text("Original amount (USD)") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), modifier = Modifier.fillMaxWidth())
+                Button(onClick = {
+                    scope.launch {
+                        try {
+                            val branchId = if (admin) selectedBranch else user.branchId.orEmpty()
+                            require(branchId.isNotBlank() && financeLearnerId.isNotBlank()) { "Choose a branch and enter a learner ID." }
+                            val cents = java.math.BigDecimal(financeAmount).movePointRight(2).setScale(0, java.math.RoundingMode.HALF_UP).longValueExact()
+                            require(cents > 0) { "Enter an amount greater than zero." }
+                            val data = org.json.JSONObject().put("learnerId", financeLearnerId.trim()).put("originalAmountCents", cents).put("outstandingCents", cents).put("createdAt", java.time.Instant.now().toString())
+                            withContext(Dispatchers.IO) { TinyToesOfflineRepository(context).enqueue("credit_account", java.util.UUID.randomUUID().toString(), branchId, data = data) }
+                            financeMessage = "Pay-later account saved on this device and queued for secure sync."
+                        } catch (e: Exception) { error = e.message ?: "Could not save pay-later account." }
+                    }
+                }, enabled = !loading && financeLearnerId.isNotBlank() && financeAmount.isNotBlank()) { Text("Create pay-later account") }
+                if (financeMessage.isNotBlank()) Text(financeMessage, color = Color(0xFF047857))
+                Text("Existing balances", color = DeepPlum, fontWeight = FontWeight.Bold)
+                financeRows.forEach { (type, row) ->
+                    val cents = if (type == "fee_credit") row.optLong("remainingCents", row.optLong("amountCents")) else row.optLong("outstandingCents", row.optLong("originalAmountCents"))
+                    NativeInfoCard(if (type == "fee_credit") "Fee credit • " + row.optString("learnerId") else "Pay later • " + row.optString("learnerId"), "$" + "%.2f".format(cents / 100.0))
+                }
+                if (financeRows.isEmpty()) Text("No synced fee credits or pay-later accounts.", color = Muted)
             } else if (section == "Learners") {
                 if (user.role in setOf("owner", "administrator", "branch_manager", "receptionist")) {
                     Text("Register a learner", color = DeepPlum, fontWeight = FontWeight.Bold)
