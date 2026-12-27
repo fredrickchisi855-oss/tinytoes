@@ -1574,7 +1574,8 @@ private fun NativeWorkspaceShell(user: SignedInUser, notificationRoute: String, 
                 }
                 Button(onClick = { scope.launch { loadSection("Activity Alerts") } }, enabled = !loading) { Text("Refresh activity alerts") }
             } else if (section == "Cash-Up") {
-                val dayReceipts = cashierReceiptRows.filter { receipt ->
+                val cashUpDateValid = runCatching { java.time.LocalDate.parse(cashUpDate); true }.getOrDefault(false)
+                val dayReceipts = if (!cashUpDateValid) emptyList() else cashierReceiptRows.filter { receipt ->
                     receipt.optString("date") == cashUpDate &&
                         receipt.optString("recordedBy") == user.name &&
                         receipt.optString("status") != "Voided"
@@ -1588,6 +1589,7 @@ private fun NativeWorkspaceShell(user: SignedInUser, notificationRoute: String, 
                 Text("Daily cashier cash-up", color = DeepPlum, fontWeight = FontWeight.Bold)
                 Text("Only receipts recorded by your signed-in cashier account are included. Voided receipts are excluded.", color = Muted, style = MaterialTheme.typography.bodySmall)
                 OutlinedTextField(value = cashUpDate, onValueChange = { cashUpDate = it }, label = { Text("Cash-up date (YYYY-MM-DD)") }, modifier = Modifier.fillMaxWidth())
+                if (!cashUpDateValid) Text("Enter a valid cash-up date in YYYY-MM-DD format.", color = Plum)
                 NativeInfoCard("Receipts recorded", dayReceipts.size.toString())
                 NativeInfoCard("Total collections", "$" + "%.2f".format(totalCents / 100.0))
                 NativeInfoCard("Cash expected", "$" + "%.2f".format(cashCents / 100.0))
