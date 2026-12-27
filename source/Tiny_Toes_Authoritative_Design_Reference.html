@@ -1313,20 +1313,24 @@
     }
 
   
-    /* TinyToes fixed header and full-height navigation. */
-    :root { --tt-safe-top: env(safe-area-inset-top, 0px); }
-    .top-header { position:fixed!important; top:var(--tt-safe-top)!important; left:0!important; right:0!important; width:100%!important; z-index:5000!important; isolation:isolate!important; opacity:1!important; background:#7d2028!important; background-image:linear-gradient(135deg,#8f252c 0%,#641820 100%)!important; background-clip:padding-box!important; box-shadow:0 3px 12px rgba(20,10,12,.22)!important; padding:0!important; transform:translateZ(0); }
+    /* TinyToes fixed header: reserve the Android status-bar area and mask all scrolling content. */
+    :root { --tt-safe-top: max(env(safe-area-inset-top, 0px), 24px); --tt-header-height: 56px; }
+    html, body { background:var(--surface)!important; overscroll-behavior-y:none; }
+    body::before { content:''; position:fixed; top:0; left:0; right:0; height:var(--tt-safe-top); z-index:4999; background:#7d2028; pointer-events:none; }
+    .top-header { position:fixed!important; top:var(--tt-safe-top)!important; left:0!important; right:0!important; width:100%!important; height:var(--tt-header-height)!important; min-height:var(--tt-header-height)!important; z-index:5000!important; isolation:isolate!important; opacity:1!important; background:#7d2028!important; background-image:linear-gradient(135deg,#8f252c 0%,#641820 100%)!important; background-clip:padding-box!important; box-shadow:0 3px 12px rgba(20,10,12,.22)!important; padding:0!important; transform:translateZ(0); contain:paint; }
     .top-header-inner { box-sizing:border-box!important; min-height:56px!important; height:56px!important; padding:6px max(12px,env(safe-area-inset-right,0px)) 6px max(12px,env(safe-area-inset-left,0px))!important; gap:8px!important; }
-    #roleMainContainer { padding-top:calc(56px + var(--tt-safe-top) + 12px)!important; scroll-margin-top:calc(68px + var(--tt-safe-top))!important; }
-    html { scroll-padding-top:calc(68px + var(--tt-safe-top))!important; }
-    .btn,button { scroll-margin-top:calc(68px + var(--tt-safe-top)); }
+    #roleMainContainer { padding-top:calc(var(--tt-safe-top) + var(--tt-header-height) + 14px)!important; scroll-margin-top:calc(var(--tt-safe-top) + var(--tt-header-height) + 14px)!important; }
+    html { scroll-padding-top:calc(var(--tt-safe-top) + var(--tt-header-height) + 14px)!important; }
+    .btn,button { scroll-margin-top:calc(var(--tt-safe-top) + var(--tt-header-height) + 14px); }
     .card .flex-between { align-items:center; }
     .card .flex-between > .btn,.card .flex-between > button { flex-shrink:0; min-height:36px; }
     .menu-backdrop { position:fixed!important; inset:0!important; z-index:6000!important; overflow:hidden!important; overscroll-behavior:contain!important; }
     .role-menu-panel { position:fixed!important; inset:0 auto 0 0!important; display:flex!important; flex-direction:column!important; width:min(88vw,340px)!important; height:100vh!important; height:100dvh!important; max-height:100vh!important; max-height:100dvh!important; box-sizing:border-box!important; padding-top:calc(var(--tt-safe-top) + 14px)!important; padding-bottom:max(18px,env(safe-area-inset-bottom,0px))!important; overflow:hidden!important; overscroll-behavior:contain!important; -webkit-overflow-scrolling:touch!important; z-index:6001!important; background:#fff!important; }
     .role-menu-heading,.role-menu-subtitle,.role-menu-footer { flex:0 0 auto!important; }
     .role-menu-list { flex:1 1 auto!important; min-height:0!important; max-height:none!important; overflow-y:auto!important; overflow-x:hidden!important; overscroll-behavior:contain!important; -webkit-overflow-scrolling:touch!important; padding-bottom:12px!important; }
-</style>
+    @media(min-width:700px){ :root{ --tt-safe-top:env(safe-area-inset-top,0px); } }
+
+  </style>
   <script id="tinyToesEarlyBootGuard">
     (function () {
       function revealSignIn(message) {
