@@ -206,6 +206,11 @@ private fun NativeWorkspaceShell(user: SignedInUser, onSignOut: () -> Unit) {
     var attendanceDate by remember { mutableStateOf(java.time.LocalDate.now().toString()) }
     var attendanceSummary by remember { mutableStateOf("") }
     var attendanceRows by remember { mutableStateOf<List<NativeAttendanceRecord>>(emptyList()) }
+    var learnerNameInput by remember { mutableStateOf("") }
+    var learnerClassInput by remember { mutableStateOf("") }
+    var guardianNameInput by remember { mutableStateOf("") }
+    var guardianPhoneInput by remember { mutableStateOf("") }
+    var learnerSaveMessage by remember { mutableStateOf("") }
     var performanceSummary by remember { mutableStateOf("") }
 
     suspend fun loadSection(target: String) {
@@ -326,6 +331,41 @@ private fun NativeWorkspaceShell(user: SignedInUser, onSignOut: () -> Unit) {
                     NativeInfoCard(branch.name, "${branch.address}\n${branch.phone}\n${branch.email}\nStatus: ${branch.status}")
                 }
             } else if (section == "Learners") {
+                if (user.role in setOf("owner", "administrator", "branch_manager", "receptionist")) {
+                    Text("Register a learner", color = DeepPlum, fontWeight = FontWeight.Bold)
+                    OutlinedTextField(value = learnerNameInput, onValueChange = { learnerNameInput = it }, label = { Text("Learner full name") }, modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(value = learnerClassInput, onValueChange = { learnerClassInput = it }, label = { Text("Class") }, modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(value = guardianNameInput, onValueChange = { guardianNameInput = it }, label = { Text("Guardian name") }, modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(value = guardianPhoneInput, onValueChange = { guardianPhoneInput = it }, label = { Text("Guardian phone") }, modifier = Modifier.fillMaxWidth())
+                    Button(onClick = {
+                        scope.launch {
+                            loading = true
+                            error = ""
+                            learnerSaveMessage = ""
+                            try {
+                                val branchId = if (admin) selectedBranch else user.branchId.orEmpty()
+                                require(branchId.isNotBlank()) { "Select a branch before registering a learner." }
+                                val payload = org.json.JSONObject()
+                                    .put("full_name", learnerNameInput.trim())
+                                    .put("class_name", learnerClassInput.trim())
+                                    .put("guardian_name", guardianNameInput.trim())
+                                    .put("guardian_phone", guardianPhoneInput.trim())
+                                    .put("branch_id", branchId)
+                                withContext(Dispatchers.IO) { api.createLearner(payload) }
+                                learnerNameInput = ""
+                                learnerClassInput = ""
+                                guardianNameInput = ""
+                                guardianPhoneInput = ""
+                                learners = withContext(Dispatchers.IO) { api.learners() }
+                                learnerSaveMessage = "Learner registered successfully."
+                            } catch (e: Exception) {
+                                error = e.message ?: "Learner registration failed."
+                            }
+                            loading = false
+                        }
+                    }, enabled = learnerNameInput.isNotBlank() && !loading) { Text("Save learner") }
+                    if (learnerSaveMessage.isNotBlank()) Text(learnerSaveMessage, color = Color(0xFF047857))
+                }
                 Text("${learners.size} learner records", color = Muted)
                 learners.filter { selectedBranch.isBlank() || it.branchId == selectedBranch || !admin }.forEach { learner ->
                     NativeInfoCard(learner.fullName, "Class: ${learner.className ?: "Not set"}\nStatus: ${learner.status}\nLearner ID: ${learner.id}")
