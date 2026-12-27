@@ -4217,8 +4217,16 @@ async function saveFeeCredit(e) {
        state.creditAccounts=state.creditAccounts.map(c=>c.id===account.id?updated:c);
        persistAll("Recorded pay-later repayment "+receiptNo+" for "+learner.name,{branchId:branch.id,type:"receipt",title:"Pay-later repayment receipt "+receiptNo,message:currentUser.name+" received "+centsToUSD(amount)+" from "+payer+" for "+learner.name+".",targetRoles:["Admin","Accountant"],receiptId,actorRole:"Cashier"});
        showToast(receiptSync.synced&&accountSync.synced?"Repayment recorded and receipt synced":"Receipt and repayment saved; waiting to sync");
-       e.target.reset();openSlipModal(receiptId);renderCurrentRoleView();
-      }catch(err){persistAll("Pay-later repayment sync needs attention");showToast("Repayment receipt was created or queued, but account update needs attention: "+(err.message||""));renderCurrentRoleView()}
+       e.target.reset();clearWorkspaceFormDrafts();openSlipModal(receiptId);renderCurrentRoleView();
+      }catch(err){
+        if(/already in use/i.test(String(err && err.message || ''))){
+          showToast("Receipt No. "+receiptNo+" is already used in this branch. Enter a different receipt-book number; your other entries have been kept.");
+        }else{
+          persistAll("Pay-later repayment sync needs attention");
+          showToast("Repayment could not be fully synced yet: "+(err.message||"Your entries have been kept."));
+        }
+        renderCurrentRoleView();
+      }
     }
 
     function renderParentCreditsTab(child) {
