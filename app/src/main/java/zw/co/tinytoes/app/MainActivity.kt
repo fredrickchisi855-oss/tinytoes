@@ -313,6 +313,13 @@ private fun NativeWorkspaceShell(user: SignedInUser, notificationRoute: String, 
     var lessonObjectivesInput by remember { mutableStateOf("") }
     var lessonMaterialsInput by remember { mutableStateOf("") }
     var lessonMessage by remember { mutableStateOf("") }
+    var careLogRows by remember { mutableStateOf<List<org.json.JSONObject>>(emptyList()) }
+    var careDateInput by remember { mutableStateOf(java.time.LocalDate.now().toString()) }
+    var careLearnerId by remember { mutableStateOf("") }
+    var careMealInput by remember { mutableStateOf("") }
+    var careNapInput by remember { mutableStateOf("") }
+    var careNoteInput by remember { mutableStateOf("") }
+    var careLogStatus by remember { mutableStateOf("") }
     var parentMessageRows by remember { mutableStateOf<List<org.json.JSONObject>>(emptyList()) }
     var messageLearnerId by remember { mutableStateOf("") }
     var messageBodyInput by remember { mutableStateOf("") }
@@ -452,6 +459,21 @@ private fun NativeWorkspaceShell(user: SignedInUser, notificationRoute: String, 
                         type to data
                     }
                 }
+                "Care & Meals" -> {
+                    val branch = if (admin) selectedBranch else user.branchId
+                    learners = withContext(Dispatchers.IO) { api.learners() }
+                    val allowedIds = learners.filter { admin || it.branchId == branch }.map { it.id }.toSet()
+                    if (careLearnerId !in allowedIds) careLearnerId = allowedIds.firstOrNull().orEmpty()
+                    val pulled = withContext(Dispatchers.IO) { api.pullRecords(branch) }
+                    val records = pulled.optJSONArray("records")
+                    careLogRows = (0 until (records?.length() ?: 0)).mapNotNull { i ->
+                        val row = records?.optJSONObject(i) ?: return@mapNotNull null
+                        if (row.optString("entity_type") != "care_log" || row.optString("deleted_at").isNotBlank()) return@mapNotNull null
+                        val data = row.optJSONObject("data") ?: return@mapNotNull null
+                        if (data.optString("learnerId") !in allowedIds) return@mapNotNull null
+                        org.json.JSONObject(data.toString()).put("_record_id", row.optString("record_id"))
+                    }.sortedByDescending { it.optString("date") }
+                }
                 "Parent Messages" -> {
                     learners = withContext(Dispatchers.IO) { api.learners() }
                     val branch = if (admin) selectedBranch else user.branchId
@@ -547,6 +569,7 @@ private fun NativeWorkspaceShell(user: SignedInUser, notificationRoute: String, 
         if (admin) add("Parent Portal Accounts")
         if (admin || user.role == "accountant") { add("Academic Terms"); add("Term Balances") }
         if (canSeeAttendance) add("Attendance")
+        if (user.role in setOf("owner", "administrator", "branch_manager", "teacher")) add("Care & Meals")
         if (user.role in setOf("owner", "administrator", "branch_manager", "teacher")) add("Lesson Planner")
         if (user.role in setOf("owner", "administrator", "branch_manager", "teacher", "parent")) add("Parent Messages")
         if (canSeePerformance) add("Branch Performance")
@@ -1166,6 +1189,52 @@ private fun NativeWorkspaceShell(user: SignedInUser, notificationRoute: String, 
                     NativeInfoCard(member.fullName, "@${member.username} • ${if (member.active) "Active" else "Inactive"}")
                 }
                 if (staff.none { it.role == "parent" }) Text("No parent portal accounts have been created yet.", color = Muted)
+            } else if (section == "Care & Meals") {
+                val careLearners = learners.filter { admin || it.branchId == user.branchId }
+                Text("Daily Care Log", color = DeepPlum, fontWeight = FontWeight.Bold)
+                Text("Record meals, rest and daily wellbeing notes for each learner. Entries remain queued offline until they synchronise.", color = Muted, style = MaterialTheme.typography.bodySmall)
+                if (careLearners.isEmpty()) Text("No learners are available for this branch.", color = Muted)
+                else {
+                    careLearners.forEach { learner ->
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            RadioButton(selected = careLearnerId == learner.id, onClick = { careLearnerId = learner.id })
+                            Text(learner.fullName + " • " + (learner.className ?: ""), color = Ink)
+                        }
+                    }
+                    OutlinedTextField(value = careDateInput, onValueChange = { careDateInput = it }, label = { Text("Care date (YYYY-MM-DD)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(value = careMealInput, onValueChange = { careMealInput = it }, label = { Text("Meal") }, modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(value = careNapInput, onValueChange = { careNapInput = it }, label = { Text("Nap / rest") }, modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(value = careNoteInput, onValueChange = { careNoteInput = it }, label = { Text("Daily activity or care note") }, modifier = Modifier.fillMaxWidth(), minLines = 2)
+                    if (careLogStatus.isNotBlank()) Text(careLogStatus, color = Plum)
+                    Button(onClick = {
+                        val validDate = runCatching { java.time.LocalDate.parse(careDateInput); true }.getOrDefault(false)
+                        val learner = careLearners.firstOrNull { it.id == careLearnerId }
+                        if (!validDate || learner == null || careMealInput.isBlank() || careNapInput.isBlank() || careNoteInput.isBlank()) {
+                            careLogStatus = "Enter a valid date and complete all care details."
+                        } else scope.launch {
+                            val id = "care-" + java.util.UUID.randomUUID().toString()
+                            val branchId = learner.branchId ?: user.branchId.orEmpty()
+                            val data = org.json.JSONObject().put("id", id).put("branchId", branchId)
+                                .put("date", careDateInput).put("learnerId", learner.id)
+                                .put("meals", careMealInput.trim()).put("nap", careNapInput.trim())
+                                .put("mood", "Not specified").put("note", careNoteInput.trim()).put("loggedBy", user.name)
+                            runCatching { withContext(Dispatchers.IO) { TinyToesOfflineRepository(context).enqueue("care_log", id, branchId, data = data) } }
+                                .onSuccess {
+                                    careLogRows = listOf(org.json.JSONObject(data.toString())) + careLogRows
+                                    careMealInput = ""; careNapInput = ""; careNoteInput = ""
+                                    careLogStatus = "Care log saved and queued for synchronisation."
+                                }.onFailure { careLogStatus = it.message ?: "Care log could not be saved." }
+                        }
+                    }, enabled = careLearnerId.isNotBlank()) { Text("Save care log") }
+                }
+                Text("Care Logs", color = DeepPlum, fontWeight = FontWeight.Bold)
+                val careNames = careLearners.associateBy { it.id }
+                careLogRows.forEach { row ->
+                    val learnerName = careNames[row.optString("learnerId")]?.fullName ?: "Learner"
+                    NativeInfoCard(learnerName, row.optString("date") + "\nMeal: " + row.optString("meals") + "\nNap: " + row.optString("nap") + "\nNote: " + row.optString("note"))
+                }
+                if (careLogRows.isEmpty()) Text("No care logs have been recorded for this branch.", color = Muted)
+                Button(onClick = { scope.launch { loadSection("Care & Meals") } }, enabled = !loading) { Text("Refresh care logs") }
             } else if (section == "Parent Messages") {
                 val availableLearners = if (user.role == "parent") learners.take(1) else learners.filter { user.role in setOf("owner", "administrator") || it.branchId == user.branchId }
                 val isParent = user.role == "parent"
