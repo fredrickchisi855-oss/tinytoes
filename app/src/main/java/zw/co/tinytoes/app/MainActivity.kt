@@ -471,6 +471,7 @@ private fun NativeWorkspaceShell(user: SignedInUser, onSignOut: () -> Unit) {
                         Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
                             Text(learner, color = DeepPlum, fontWeight = FontWeight.Bold)
                             Text("Collector: $collector", color = Muted, style = MaterialTheme.typography.bodySmall)
+                            if (admin || user.role == "receptionist") {
                             Button(onClick = {
                                 scope.launch {
                                     loading = true
@@ -492,6 +493,7 @@ private fun NativeWorkspaceShell(user: SignedInUser, onSignOut: () -> Unit) {
                                     loading = false
                                 }
                             }, enabled = !loading && recordId.isNotBlank()) { Text("Revoke QR") }
+                            }
                         }
                     }
                 }
