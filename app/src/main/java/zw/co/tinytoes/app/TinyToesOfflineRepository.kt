@@ -21,10 +21,18 @@ class TinyToesOfflineRepository(context: Context) {
     private val appContext = context.applicationContext
     private val database = TinyToesDatabase.get(appContext)
 
+    private fun currentUserId(): String? = TinyToesApi(appContext).cachedUserId()
+
+    private fun ownsCache(userId: String): Boolean =
+        appContext.getSharedPreferences("tinytoes_sync_state", Context.MODE_PRIVATE)
+            .getString("cache_owner_user_id", null) == userId
+
     suspend fun cachedRecords(
         entityType: String? = null,
         branchId: String? = null
     ): List<CachedServerRecord> = withContext(Dispatchers.IO) {
+        val userId = currentUserId() ?: return@withContext emptyList()
+        if (!ownsCache(userId)) return@withContext emptyList()
         database.serverRecordDao().activeRecords().filter { record ->
             (entityType.isNullOrBlank() || record.entityType == entityType) &&
                 (branchId.isNullOrBlank() || record.branchId == branchId)
@@ -33,16 +41,20 @@ class TinyToesOfflineRepository(context: Context) {
 
     suspend fun cachedRecord(entityType: String, recordId: String): CachedServerRecord? =
         withContext(Dispatchers.IO) {
+            val userId = currentUserId() ?: return@withContext null
+            if (!ownsCache(userId)) return@withContext null
             database.serverRecordDao().find(entityType, recordId)
                 ?.takeUnless { it.deletedAt != null }
         }
 
     suspend fun pendingCount(): Int = withContext(Dispatchers.IO) {
-        database.outboxDao().count()
+        val userId = currentUserId() ?: return@withContext 0
+        database.outboxDao().countForUser(userId)
     }
 
     suspend fun pendingOperations(): List<PendingOperation> = withContext(Dispatchers.IO) {
-        database.outboxDao().pending(500)
+        val userId = currentUserId() ?: return@withContext emptyList()
+        database.outboxDao().pendingForUser(userId, 500)
     }
 
     /**
@@ -68,6 +80,7 @@ class TinyToesOfflineRepository(context: Context) {
             "Record data is required for an upsert."
         }
 
+        val ownerUserId = currentUserId() ?: error("Sign in before saving offline school changes.")
         val opId = UUID.randomUUID().toString()
         database.outboxDao().enqueue(
             PendingOperation(
@@ -77,7 +90,8 @@ class TinyToesOfflineRepository(context: Context) {
                 branchId = branchId,
                 action = action,
                 dataJson = data.toString(),
-                createdAt = Instant.now().toString()
+                createdAt = Instant.now().toString(),
+                userId = ownerUserId
             )
         )
         TinyToesSync.syncNow(appContext)
