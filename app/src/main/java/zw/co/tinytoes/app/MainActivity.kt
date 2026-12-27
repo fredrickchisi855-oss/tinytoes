@@ -32,6 +32,7 @@ import android.graphics.pdf.PdfDocument
 import android.net.Uri
 import com.google.zxing.BarcodeFormat
 import com.google.zxing.qrcode.QRCodeWriter
+import com.journeyapps.barcodescanner.ScanOptions
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -283,6 +284,20 @@ private fun NativeWorkspaceShell(user: SignedInUser, notificationRoute: String, 
     var financeRows by remember { mutableStateOf<List<Pair<String, org.json.JSONObject>>>(emptyList()) }
     var pdfExportMessage by remember { mutableStateOf("") }
     var pendingPdfRange by remember { mutableStateOf<Pair<String, String>?>(null) }
+    val pickupScanLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        if (result.resultCode == android.app.Activity.RESULT_OK) {
+            val scanned = result.data?.getStringExtra("SCAN_RESULT").orEmpty()
+            if (scanned.isNotBlank()) {
+                pickupTokenInput = scanned.trim()
+                pickupVerifyResult = "QR scanned. Enter the collector's six-digit PIN to continue."
+                pickupVerifiedIdentity = ""
+            } else {
+                pickupVerifyResult = "No QR token was returned. Please scan again."
+            }
+        } else {
+            pickupVerifyResult = "QR scanning cancelled."
+        }
+    }
     val pdfLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/pdf")) { uri: Uri? ->
         val range = pendingPdfRange
         if (uri != null && range != null) {
@@ -824,7 +839,19 @@ private fun NativeWorkspaceShell(user: SignedInUser, notificationRoute: String, 
                 }
                 Text("Staff verification", color = DeepPlum, fontWeight = FontWeight.Bold)
                 Text("Enter the QR token obtained from the scanned code, then verify the collector's six-digit PIN. A successful check is not permission to release the learner.", color = Muted, style = MaterialTheme.typography.bodySmall)
-                OutlinedTextField(value = pickupTokenInput, onValueChange = { pickupTokenInput = it.trim() }, label = { Text("Scanned QR token") }, modifier = Modifier.fillMaxWidth())
+                Button(onClick = {
+                    val activity = context as? android.app.Activity
+                    if (activity == null) {
+                        pickupVerifyResult = "Camera scanner is unavailable in this screen."
+                    } else {
+                        val options = ScanOptions().setDesiredBarcodeFormats(ScanOptions.QR_CODE)
+                            .setPrompt("Scan the authorised pickup QR code")
+                            .setBeepEnabled(false)
+                            .setOrientationLocked(false)
+                        pickupScanLauncher.launch(options.createScanIntent(activity))
+                    }
+                }, enabled = !loading) { Text("Scan pickup QR with camera") }
+                OutlinedTextField(value = pickupTokenInput, onValueChange = { pickupTokenInput = it.trim() }, label = { Text("Scanned QR token (or enter manually)") }, modifier = Modifier.fillMaxWidth())
                 OutlinedTextField(value = pickupPinInput, onValueChange = { pickupPinInput = it.filter(Char::isDigit).take(6) }, label = { Text("Six-digit pickup PIN") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword), visualTransformation = PasswordVisualTransformation(), modifier = Modifier.fillMaxWidth())
                 Button(onClick = {
                     scope.launch {
