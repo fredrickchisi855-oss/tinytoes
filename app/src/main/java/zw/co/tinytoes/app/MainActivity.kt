@@ -524,6 +524,17 @@ private fun NativeWorkspaceShell(user: SignedInUser, notificationRoute: String, 
                         org.json.JSONObject(data.toString()).put("_record_id", row.optString("record_id"))
                     }.sortedByDescending { it.optString("date") }
                 }
+                "Lesson Schedule" -> {
+                    val branch = if (admin) selectedBranch else user.branchId
+                    val pulled = withContext(Dispatchers.IO) { api.pullRecords(branch) }
+                    val records = pulled.optJSONArray("records")
+                    lessonRows = (0 until (records?.length() ?: 0)).mapNotNull { i ->
+                        val row = records?.optJSONObject(i) ?: return@mapNotNull null
+                        if (row.optString("entity_type") != "lesson_plan" || row.optString("deleted_at").isNotBlank()) return@mapNotNull null
+                        val data = row.optJSONObject("data") ?: return@mapNotNull null
+                        org.json.JSONObject(data.toString()).put("_record_id", row.optString("record_id"))
+                    }.sortedBy { it.optString("date") }
+                }
                 "My Class" -> {
                     learners = withContext(Dispatchers.IO) { api.learners() }
                 }
@@ -598,6 +609,7 @@ private fun NativeWorkspaceShell(user: SignedInUser, notificationRoute: String, 
         if (user.role in setOf("owner", "administrator", "branch_manager", "teacher", "parent")) add("School Notices")
         if (user.role in setOf("owner", "administrator", "branch_manager", "teacher")) add("Care & Meals")
         if (user.role in setOf("owner", "administrator", "branch_manager", "teacher")) add("Lesson Planner")
+        if (user.role in setOf("owner", "administrator", "branch_manager", "teacher")) add("Lesson Schedule")
         if (user.role in setOf("owner", "administrator", "branch_manager", "teacher", "parent")) add("Parent Messages")
         if (canSeePerformance) add("Branch Performance")
         if (user.role in setOf("owner", "administrator", "accountant")) add("Reports & Balances")
@@ -1375,6 +1387,24 @@ private fun NativeWorkspaceShell(user: SignedInUser, notificationRoute: String, 
                 }
                 if (visibleMessages.isEmpty()) Text("No messages yet.", color = Muted)
                 Button(onClick = { scope.launch { loadSection("Parent Messages") } }, enabled = !loading) { Text("Refresh conversation") }
+            } else if (section == "Lesson Schedule") {
+                Text("Published lesson plans for the ${if (admin) "selected" else "assigned"} branch. This is a read-only view of existing lesson records.", color = Muted, style = MaterialTheme.typography.bodySmall)
+                Button(onClick = { scope.launch { loadSection("Lesson Schedule") } }, enabled = !loading) { Text("Refresh lesson schedule") }
+                if (lessonRows.isEmpty()) {
+                    NativeInfoCard("No lesson plans yet", "Lesson plans created by authorised teachers and administrators will appear here after they synchronise.")
+                } else {
+                    lessonRows.sortedWith(compareBy<org.json.JSONObject> { it.optString("date") }.thenBy { it.optString("className") }).forEach { plan ->
+                        NativeInfoCard(
+                            plan.optString("date") + " • " + plan.optString("className", "Class not assigned"),
+                            listOf(
+                                plan.optString("title"),
+                                "Learning objectives: " + plan.optString("objectives"),
+                                plan.optString("materials").takeIf { it.isNotBlank() }?.let { "Materials / activities: " + it }.orEmpty(),
+                                plan.optString("teacherName").takeIf { it.isNotBlank() }?.let { "Teacher: " + it }.orEmpty()
+                            ).filter { it.isNotBlank() }.joinToString("\n")
+                        )
+                    }
+                }
             } else if (section == "Lesson Planner") {
                 Text("Create and review class lesson plans. Plans are saved locally and synchronised when connectivity returns.", color = Muted, style = MaterialTheme.typography.bodySmall)
                 OutlinedTextField(value = lessonDateInput, onValueChange = { lessonDateInput = it }, label = { Text("Lesson date (YYYY-MM-DD)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
