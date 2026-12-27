@@ -334,6 +334,34 @@ export default {async fetch(req,env){
    try{await dispatchRolePush(env,row.branch_id,["receptionist"],u.id,{title:"Pickup identity verified",body:"A pickup PIN was verified. Staff confirmation is still required before release.",route:"reception"})}catch(e){}
    return send({ok:true,verified:true,release_authorized:false,learner_name:String(data.learner||""),collector_name:String(data.name||""),relationship:String(data.relationship||""),message:"PIN verified. Staff confirmation is still required before release."});
   }
+  if(path==="/api/pickup-qr/confirm-release"&&req.method==="POST"){
+   if(!u||!["owner","administrator","branch_manager","receptionist","teacher"].includes(u.role))return send({error:"Only authorised school staff can confirm learner release"},403);
+   const x=await req.json(),token=String(x.token||"").trim();
+   if(token.length<30||token.length>100)return send({error:"A valid scanned pickup QR token is required"},400);
+   const tokenHash=await sha(token);
+   const row=await env.DB.prepare("SELECT t.branch_id,t.learner_id,t.pickup_record_id,t.expires_at,t.revoked_at,r.data_json,r.revision,r.deleted_at FROM pickup_qr_tokens t JOIN app_records r ON r.entity_type='reception_record' AND r.record_id=t.pickup_record_id WHERE t.token_hash=?").bind(tokenHash).first();
+   if(!row||row.deleted_at)return send({error:"Pickup registration was not found"},404);
+   if(u.role!=="owner"&&u.role!=="administrator"&&row.branch_id!==u.branch_id)return send({error:"This pickup belongs to another branch"},403);
+   const data=JSON.parse(row.data_json||"{}");
+   if(data.kind!=="authorized_pickup")return send({error:"This record is not an authorised pickup"},409);
+   if(data.status==="Collected"||data.pickupReleasedAt)return send({error:"This learner has already been marked as collected"},409);
+   if(row.revoked_at||new Date(row.expires_at).getTime()<=Date.now())return send({error:"QR code is expired or revoked. Do not release the learner."},409);
+   if(data.status!=="Approved")return send({error:"Pickup authorisation is no longer approved"},409);
+   const verified=await env.DB.prepare("SELECT id FROM pickup_scan_events WHERE token_hash=? AND result='pin_verified_staff_confirmation_required' ORDER BY created_at DESC LIMIT 1").bind(tokenHash).first();
+   if(!verified)return send({error:"The QR and six-digit PIN must be verified before staff can confirm release"},409);
+   const prior=await env.DB.prepare("SELECT id FROM pickup_scan_events WHERE token_hash=? AND result='release_confirmed' LIMIT 1").bind(tokenHash).first();
+   if(prior)return send({error:"This pickup has already been confirmed"},409);
+   const now=new Date().toISOString(),updated={...data,status:"Collected",pickupReleasedAt:now,pickupReleasedBy:u.id};
+   const results=await env.DB.batch([
+    env.DB.prepare("UPDATE app_records SET data_json=?,revision=revision+1,updated_at=?,updated_by=? WHERE entity_type='reception_record' AND record_id=? AND branch_id=? AND revision=? AND deleted_at IS NULL").bind(JSON.stringify(updated),now,u.id,row.pickup_record_id,row.branch_id,Number(row.revision||0)),
+    env.DB.prepare("UPDATE pickup_qr_tokens SET revoked_at=? WHERE token_hash=? AND revoked_at IS NULL").bind(now,tokenHash),
+    env.DB.prepare("INSERT INTO pickup_scan_events (id,token_hash,branch_id,learner_id,pickup_record_id,scanned_by_user_id,scan_type,result,created_at) VALUES (?,?,?,?,?,?, 'release_confirmation','release_confirmed',?)").bind(crypto.randomUUID(),tokenHash,row.branch_id,row.learner_id,row.pickup_record_id,u.id,now)
+   ]);
+   if(Number(results[0]?.meta?.changes||0)!==1)return send({error:"Pickup record changed on another device. Refresh and verify again; release was not confirmed."},409);
+   await audit(env,u,row.branch_id,"pickup.release_confirmed","authorized_pickup",row.pickup_record_id,{learner_id:row.learner_id,verified_scan_id:verified.id});
+   try{await dispatchRolePush(env,row.branch_id,["receptionist"],u.id,{title:"Learner pickup confirmed",body:"An authorised learner collection has been confirmed and recorded.",route:"reception"})}catch(e){}
+   return send({ok:true,release_authorized:true,status:"Collected",released_at:now,message:"Staff confirmation recorded. The pickup QR has been invalidated."});
+  }
   if(path==="/api/void-settings"&&req.method==="GET"){
    if(!u)return send({error:"Authentication required"},401);
    const row=await env.DB.prepare("SELECT auto_limit_minor,updated_at FROM void_settings WHERE id=1").first();
