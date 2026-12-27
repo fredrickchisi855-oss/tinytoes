@@ -54,9 +54,9 @@ class MainActivity : ComponentActivity() {
         pendingRoute = intent?.getStringExtra(EXTRA_ROUTE)
         createNotificationChannel()
         requestNotificationPermissionIfNeeded()
-        // Android 15+ enforces edge-to-edge for target SDK 35. Apply system-bar insets
-        // to the WebView itself so the school header and bottom actions stay visible.
-        WindowCompat.setDecorFitsSystemWindows(window, false)
+        // Keep Android system bars outside the WebView viewport. This prevents
+        // the clock, battery and Wi-Fi indicators from drawing over the school header.
+        WindowCompat.setDecorFitsSystemWindows(window, true)
         window.statusBarColor = android.graphics.Color.WHITE
         window.navigationBarColor = android.graphics.Color.WHITE
         WindowInsetsControllerCompat(window, window.decorView).apply {
@@ -66,12 +66,6 @@ class MainActivity : ComponentActivity() {
 
         webView = WebView(this).apply {
             setBackgroundColor(android.graphics.Color.WHITE)
-            clipToPadding = false
-            ViewCompat.setOnApplyWindowInsetsListener(this) { view, insets ->
-                val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
-                view.setPadding(bars.left, bars.top, bars.right, bars.bottom)
-                insets
-            }
             settings.javaScriptEnabled = true
             settings.domStorageEnabled = true
             settings.databaseEnabled = true
