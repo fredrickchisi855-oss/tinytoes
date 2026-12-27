@@ -1991,6 +1991,27 @@ private fun NativeWorkspaceShell(user: SignedInUser, notificationRoute: String, 
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) { NativeMetricCard("Visitors", receptionCount("visitor").toString(), Modifier.weight(1f)); NativeMetricCard("Enquiries", receptionCount("enquir").toString(), Modifier.weight(1f)) }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) { NativeMetricCard("Appointments", receptionCount("appointment").toString(), Modifier.weight(1f)); NativeMetricCard("Calls", receptionCount("call").toString(), Modifier.weight(1f)) }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) { NativeMetricCard("Collections", receptionCount("collection").toString(), Modifier.weight(1f)); NativeMetricCard("Pending admin", pendingAdmin.toString(), Modifier.weight(1f)) }
+                Text("Reception register", color = DeepPlum, fontWeight = FontWeight.Bold)
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    listOf("All", "Visitors", "Enquiries", "Appointments", "Calls", "Collections", "Pickups").forEach { filter ->
+                        FilterChip(selected = receptionRegisterFilter == filter, onClick = { receptionRegisterFilter = filter }, label = { Text(filter) })
+                    }
+                }
+                val filteredReceptionRecords = receptionActivityRows.filter { row ->
+                    receptionRegisterFilter == "All" ||
+                        (if (receptionRegisterFilter == "Pickups") row.optString("kind").contains("pickup", true) else row.optString("kind").contains(receptionRegisterFilter.removeSuffix("s"), true))
+                }
+                if (filteredReceptionRecords.isEmpty()) Text("No reception records match this filter.", color = Muted)
+                filteredReceptionRecords.forEach { row ->
+                    val title = row.optString("kind").replace('_', ' ').replaceFirstChar { it.uppercase() }.ifBlank { "Reception activity" }
+                    val person = row.optString("name").ifBlank { row.optString("visitorName").ifBlank { row.optString("learner") } }
+                    NativeInfoCard(title, listOfNotNull(
+                        person.takeIf { it.isNotBlank() },
+                        row.optString("date").ifBlank { row.optString("createdAt").take(10) }.takeIf { it.isNotBlank() },
+                        row.optString("status").takeIf { it.isNotBlank() },
+                        row.optString("details").ifBlank { row.optString("message").ifBlank { row.optString("purpose") } }.takeIf { it.isNotBlank() }
+                    ).joinToString("\n"))
+                }
                 Text("Approved pickup authorisations", color = DeepPlum, fontWeight = FontWeight.Bold)
                 Text("Generate QR codes for approved authorisations. Default validity is 24 hours. A valid PIN check never replaces staff confirmation.", color = Muted, style = MaterialTheme.typography.bodySmall)
                 Button(onClick = { scope.launch { loadSection("Reception & Pickup") } }, enabled = !loading) { Text("Refresh pickup register") }
