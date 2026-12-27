@@ -6838,15 +6838,33 @@ async function saveFeeCredit(e) {
       return 'TinyToes-Receipt-'+String(formatReceiptNo(r?.receiptNo || '')).replace(/[^a-zA-Z0-9_-]/g,'')+'.pdf';
     }
 
+    async function saveBlobToDevice(blob, filename) {
+      if (window.TinyToesAndroid && typeof window.TinyToesAndroid.saveBase64File === 'function') {
+        const dataUrl = await new Promise((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onload = () => resolve(String(reader.result || ''));
+          reader.onerror = () => reject(reader.error || new Error('Could not read file data'));
+          reader.readAsDataURL(blob);
+        });
+        const base64 = dataUrl.slice(dataUrl.indexOf(',') + 1);
+        if (!window.TinyToesAndroid.saveBase64File(base64, filename, blob.type || 'application/octet-stream')) throw new Error('Android could not save the file');
+        return 'android';
+      }
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a'); a.href = url; a.download = filename;
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 60000);
+      return 'browser';
+    }
+
     async function downloadCurrentReceiptPDF() {
       if (!modalReceiptCache) { showToast('Open a receipt first'); return; }
-      const blob = await buildCurrentReceiptPDFBlob();
-      if (!blob) return;
-      const url=URL.createObjectURL(blob);
-      const a=document.createElement('a'); a.href=url; a.download=currentReceiptPdfFilename();
-      document.body.appendChild(a); a.click(); a.remove();
-      setTimeout(()=>URL.revokeObjectURL(url),60000);
-      showToast('Receipt PDF download started');
+      try {
+        const blob = await buildCurrentReceiptPDFBlob();
+        if (!blob) return;
+        const destination = await saveBlobToDevice(blob, currentReceiptPdfFilename());
+        if (destination === 'browser') showToast('Receipt PDF download started');
+      } catch (error) { showToast('PDF could not be saved: ' + (error?.message || 'Please try again')); }
     }
 
     async function sendCurrentReceiptPDFWhatsApp() {
@@ -6863,7 +6881,6 @@ async function saveFeeCredit(e) {
         return;
       }
       await downloadCurrentReceiptPDF();
-      showToast('PDF downloaded. Attach it in WhatsApp to send.');
     }
 
     function closeSlipModal() {
@@ -6899,17 +6916,8 @@ async function saveFeeCredit(e) {
     function triggerDownload(content, filename, mimeType) {
       try {
         const blob = new Blob([content], { type: mimeType });
-        const url = URL.createObjectURL(blob);
-        const link = document.createElement('a');
-        link.href = url;
-        link.download = filename;
-        document.body.appendChild(link);
-        link.click();
-        link.remove();
-        setTimeout(() => URL.revokeObjectURL(url), 500);
-      } catch (e) {
-        showToast('Export unsupported in sandbox');
-      }
+        saveBlobToDevice(blob, filename).catch(error => showToast('Download failed: ' + (error?.message || 'Please try again')));
+      } catch (e) { showToast('Export could not be prepared'); }
     }
 
     function exportReceiptsCSV() {
