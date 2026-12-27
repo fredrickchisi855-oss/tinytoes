@@ -205,6 +205,7 @@ private fun NativeWorkspaceShell(user: SignedInUser, onSignOut: () -> Unit) {
     var error by remember { mutableStateOf("") }
     var attendanceDate by remember { mutableStateOf(java.time.LocalDate.now().toString()) }
     var attendanceSummary by remember { mutableStateOf("") }
+    var attendanceRows by remember { mutableStateOf<List<NativeAttendanceRecord>>(emptyList()) }
     var performanceSummary by remember { mutableStateOf("") }
 
     suspend fun loadSection(target: String) {
@@ -223,7 +224,17 @@ private fun NativeWorkspaceShell(user: SignedInUser, onSignOut: () -> Unit) {
                         selectedBranch = branch
                         val result = withContext(Dispatchers.IO) { api.attendance(attendanceDate, branch) }
                         val rows = result.optJSONArray("records")
-                        attendanceSummary = "${rows?.length() ?: 0} learner records for $attendanceDate"
+                        attendanceRows = (0 until (rows?.length() ?: 0)).mapNotNull { index ->
+                            val row = rows?.optJSONObject(index) ?: return@mapNotNull null
+                            NativeAttendanceRecord(
+                                learnerId = row.optString("learner_id"),
+                                fullName = row.optString("full_name"),
+                                className = row.optString("class_name"),
+                                status = row.optString("attendance_status").ifBlank { "Not marked" },
+                                notes = row.optString("attendance_notes")
+                            )
+                        }
+                        attendanceSummary = "${attendanceRows.size} learner records for $attendanceDate"
                     }
                 }
                 "Branch Performance" -> {
