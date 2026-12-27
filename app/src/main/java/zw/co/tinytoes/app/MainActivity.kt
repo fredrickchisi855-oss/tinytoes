@@ -238,6 +238,7 @@ private fun NativeWorkspaceShell(user: SignedInUser, onSignOut: () -> Unit) {
     var expenseAmount by remember { mutableStateOf("") }
     var expenseMessage by remember { mutableStateOf("") }
     var expenseRows by remember { mutableStateOf<List<org.json.JSONObject>>(emptyList()) }
+    var pendingExpenseDelete by remember { mutableStateOf<org.json.JSONObject?>(null) }
     var transportDate by remember { mutableStateOf(java.time.LocalDate.now().toString()) }
     var transportRouteName by remember { mutableStateOf("") }
     var transportDetails by remember { mutableStateOf("") }
@@ -276,7 +277,8 @@ private fun NativeWorkspaceShell(user: SignedInUser, onSignOut: () -> Unit) {
                     expenseRows = (0 until (records?.length() ?: 0)).mapNotNull { i ->
                         val row = records?.optJSONObject(i) ?: return@mapNotNull null
                         if (row.optString("entity_type") != "expense" || row.optString("deleted_at").isNotBlank()) return@mapNotNull null
-                        row.optJSONObject("data")
+                        val data = row.optJSONObject("data") ?: return@mapNotNull null
+                        org.json.JSONObject(data.toString()).put("_record_id", row.optString("record_id")).put("_branch_id", row.optString("branch_id"))
                     }
                 }
                 "Transport Management" -> {
@@ -459,9 +461,10 @@ private fun NativeWorkspaceShell(user: SignedInUser, onSignOut: () -> Unit) {
                             require(expenseDescription.isNotBlank() && expenseCategory.isNotBlank()) { "Enter both an expense description and category." }
                             val amountCents = java.math.BigDecimal(expenseAmount).movePointRight(2).setScale(0, java.math.RoundingMode.HALF_UP).longValueExact()
                             require(amountCents > 0) { "Enter an amount greater than zero." }
+                            val recordId = java.util.UUID.randomUUID().toString()
                             val data = org.json.JSONObject().put("date", expenseDate).put("description", expenseDescription.trim()).put("category", expenseCategory.trim()).put("amountCents", amountCents).put("branchId", branchId)
-                            withContext(Dispatchers.IO) { TinyToesOfflineRepository(context).enqueue("expense", java.util.UUID.randomUUID().toString(), branchId, data = data) }
-                            expenseRows = listOf(data) + expenseRows
+                            withContext(Dispatchers.IO) { TinyToesOfflineRepository(context).enqueue("expense", recordId, branchId, data = data) }
+                            expenseRows = listOf(org.json.JSONObject(data.toString()).put("_record_id", recordId).put("_branch_id", branchId)) + expenseRows
                             expenseDescription = ""
                             expenseCategory = ""
                             expenseAmount = ""
@@ -494,7 +497,41 @@ private fun NativeWorkspaceShell(user: SignedInUser, onSignOut: () -> Unit) {
                 Text("Expense entries in selected period", color = DeepPlum, fontWeight = FontWeight.Bold)
                 filteredExpenses.forEach { row ->
                     val cents = row.optLong("amountCents", row.optLong("amount_minor", 0L))
-                    NativeInfoCard(row.optString("description").ifBlank { "Expense" }, row.optString("date") + " • " + row.optString("category") + "\\n$" + "%.2f".format(cents / 100.0))
+                    Card(colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(12.dp)) {
+                        Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Text(row.optString("description").ifBlank { "Expense" }, color = DeepPlum, fontWeight = FontWeight.SemiBold)
+                            Text(row.optString("date") + " • " + row.optString("category") + "\n$" + "%.2f".format(cents / 100.0), color = Muted, style = MaterialTheme.typography.bodySmall)
+                            if (row.optString("_record_id").isNotBlank()) {
+                                TextButton(onClick = { pendingExpenseDelete = row }) { Text("Delete expense", color = Color(0xFFB42318)) }
+                            }
+                        }
+                    }
+                }
+                if (pendingExpenseDelete != null) {
+                    AlertDialog(
+                        onDismissRequest = { pendingExpenseDelete = null },
+                        title = { Text("Delete expense?") },
+                        text = { Text("This expense will be marked for deletion and synced to the school system when a connection is available.") },
+                        confirmButton = {
+                            TextButton(onClick = {
+                                val selected = pendingExpenseDelete
+                                pendingExpenseDelete = null
+                                if (selected != null) scope.launch {
+                                    loading = true
+                                    try {
+                                        val recordId = selected.optString("_record_id")
+                                        val branchId = selected.optString("_branch_id").ifBlank { if (admin) selectedBranch else user.branchId.orEmpty() }
+                                        require(recordId.isNotBlank() && branchId.isNotBlank()) { "The expense record could not be identified." }
+                                        withContext(Dispatchers.IO) { TinyToesOfflineRepository(context).enqueue("expense", recordId, branchId, action = "delete") }
+                                        expenseRows = expenseRows.filterNot { it.optString("_record_id") == recordId }
+                                        expenseMessage = "Expense deletion queued for secure sync."
+                                    } catch (e: Exception) { error = e.message ?: "Could not delete expense." }
+                                    loading = false
+                                }
+                            }) { Text("Delete", color = Color(0xFFB42318)) }
+                        },
+                        dismissButton = { TextButton(onClick = { pendingExpenseDelete = null }) { Text("Cancel") } }
+                    )
                 }
                 if (filteredExpenses.isEmpty()) Text("No expense entries in this date range.", color = Muted)
             } else if (section == "Transport Management") {
