@@ -230,6 +230,11 @@ private fun NativeWorkspaceShell(user: SignedInUser, onSignOut: () -> Unit) {
     var expenseAmount by remember { mutableStateOf("") }
     var expenseMessage by remember { mutableStateOf("") }
     var expenseRows by remember { mutableStateOf<List<org.json.JSONObject>>(emptyList()) }
+    var transportDate by remember { mutableStateOf(java.time.LocalDate.now().toString()) }
+    var transportRouteName by remember { mutableStateOf("") }
+    var transportDetails by remember { mutableStateOf("") }
+    var transportMessage by remember { mutableStateOf("") }
+    var transportRows by remember { mutableStateOf<List<org.json.JSONObject>>(emptyList()) }
 
     suspend fun loadSection(target: String) {
         section = target
@@ -245,6 +250,16 @@ private fun NativeWorkspaceShell(user: SignedInUser, onSignOut: () -> Unit) {
                     expenseRows = (0 until (records?.length() ?: 0)).mapNotNull { i ->
                         val row = records?.optJSONObject(i) ?: return@mapNotNull null
                         if (row.optString("entity_type") != "expense" || row.optString("deleted_at").isNotBlank()) return@mapNotNull null
+                        row.optJSONObject("data")
+                    }
+                }
+                "Transport Management" -> {
+                    val branch = if (admin) selectedBranch else user.branchId
+                    val pulled = withContext(Dispatchers.IO) { api.pullRecords(branch) }
+                    val records = pulled.optJSONArray("records")
+                    transportRows = (0 until (records?.length() ?: 0)).mapNotNull { i ->
+                        val row = records?.optJSONObject(i) ?: return@mapNotNull null
+                        if (row.optString("entity_type") != "transport" || row.optString("deleted_at").isNotBlank()) return@mapNotNull null
                         row.optJSONObject("data")
                     }
                 }
@@ -305,6 +320,7 @@ private fun NativeWorkspaceShell(user: SignedInUser, onSignOut: () -> Unit) {
         if (canSeeAttendance) add("Attendance")
         if (canSeePerformance) add("Branch Performance")
         if (user.role in setOf("owner", "administrator", "accountant")) add("Expense Management")
+        if (user.role in setOf("owner", "administrator", "accountant", "branch_manager")) add("Transport Management")
         if (admin || user.role in setOf("receptionist", "branch_manager", "teacher")) add("Reception & Pickup")
     }
 
@@ -419,6 +435,47 @@ private fun NativeWorkspaceShell(user: SignedInUser, onSignOut: () -> Unit) {
                     NativeInfoCard(row.optString("description").ifBlank { "Expense" }, row.optString("date") + " • " + row.optString("category") + "\n$" + "%.2f".format(cents / 100.0))
                 }
                 if (expenseRows.isEmpty()) Text("No synced expense entries are available yet.", color = Muted)
+            } else if (section == "Transport Management") {
+                Text("Add a transport route or service", color = DeepPlum, fontWeight = FontWeight.Bold)
+                OutlinedTextField(value = transportDate, onValueChange = { transportDate = it }, label = { Text("Service date (YYYY-MM-DD)") }, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(value = transportRouteName, onValueChange = { transportRouteName = it }, label = { Text("Route or service name") }, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(value = transportDetails, onValueChange = { transportDetails = it }, label = { Text("Details (optional)") }, minLines = 2, modifier = Modifier.fillMaxWidth())
+                Button(onClick = {
+                    scope.launch {
+                        loading = true
+                        error = ""
+                        transportMessage = ""
+                        try {
+                            val branchId = if (admin) selectedBranch else user.branchId.orEmpty()
+                            require(branchId.isNotBlank()) { "Choose a branch first." }
+                            require(runCatching { java.time.LocalDate.parse(transportDate) }.isSuccess) { "Enter a valid service date." }
+                            require(transportRouteName.isNotBlank()) { "Enter a route or service name." }
+                            val payload = org.json.JSONObject()
+                                .put("routeName", transportRouteName.trim())
+                                .put("date", transportDate)
+                                .put("details", transportDetails.trim())
+                                .put("branchId", branchId)
+                            withContext(Dispatchers.IO) {
+                                TinyToesOfflineRepository(context).enqueue("transport", java.util.UUID.randomUUID().toString(), branchId, data = payload)
+                            }
+                            transportRouteName = ""
+                            transportDetails = ""
+                            transportMessage = "Transport entry saved on this device and queued for secure sync."
+                        } catch (e: Exception) {
+                            error = e.message ?: "Could not save transport entry."
+                        }
+                        loading = false
+                    }
+                }, enabled = !loading && transportRouteName.isNotBlank()) { Text("Save transport entry") }
+                if (transportMessage.isNotBlank()) Text(transportMessage, color = Color(0xFF047857))
+                Text("Recent transport entries", color = DeepPlum, fontWeight = FontWeight.Bold)
+                transportRows.forEach { row ->
+                    NativeInfoCard(
+                        row.optString("routeName").ifBlank { row.optString("name").ifBlank { "Transport service" } },
+                        row.optString("date") + if (row.optString("details").isNotBlank()) "\\n" + row.optString("details") else ""
+                    )
+                }
+                if (transportRows.isEmpty()) Text("No synced transport entries are available yet.", color = Muted)
             } else if (section == "Learners") {
                 if (user.role in setOf("owner", "administrator", "branch_manager", "receptionist")) {
                     Text("Register a learner", color = DeepPlum, fontWeight = FontWeight.Bold)
