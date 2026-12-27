@@ -345,6 +345,8 @@ private fun NativeWorkspaceShell(user: SignedInUser, notificationRoute: String, 
     var parentMessageStatus by remember { mutableStateOf("") }
     var pdfExportMessage by remember { mutableStateOf("") }
     var pendingPdfRange by remember { mutableStateOf<Pair<String, String>?>(null) }
+    var pendingReceiptPdf by remember { mutableStateOf<org.json.JSONObject?>(null) }
+    var receiptPdfMessage by remember { mutableStateOf("") }
     val pickupScanLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         if (result.resultCode == android.app.Activity.RESULT_OK) {
             val scanned = result.data?.getStringExtra("SCAN_RESULT").orEmpty()
@@ -366,6 +368,19 @@ private fun NativeWorkspaceShell(user: SignedInUser, notificationRoute: String, 
                 .onSuccess { pdfExportMessage = "PDF report saved successfully." }
                 .onFailure { pdfExportMessage = "Could not save PDF: ${it.message ?: "unknown error"}" }
         } else if (uri == null) pdfExportMessage = "PDF export cancelled."
+    }
+
+    val receiptPdfLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/pdf")) { uri: Uri? ->
+        val receipt = pendingReceiptPdf
+        if (uri != null && receipt != null) {
+            val learnerName = learners.firstOrNull { it.id == receipt.optString("learnerId") }?.fullName.orEmpty()
+            val branchName = branches.firstOrNull { it.id == receipt.optString("_branch_id") }?.name.orEmpty()
+            runCatching { writeReceiptPdf(context, uri, receipt, learnerName, branchName) }
+                .onSuccess { receiptPdfMessage = "Receipt PDF saved successfully." }
+                .onFailure { receiptPdfMessage = "Could not save receipt PDF: " + (it.message ?: "unknown error") }
+        } else if (uri == null) {
+            receiptPdfMessage = "Receipt PDF export cancelled."
+        }
     }
 
     suspend fun loadLearnersWithCache(): List<NativeLearner> {
