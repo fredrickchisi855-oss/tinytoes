@@ -766,7 +766,14 @@ private fun NativeWorkspaceShell(user: SignedInUser, notificationRoute: String, 
                 }
                 "Reception & Pickup" -> {
                     val branch = if (admin) selectedBranch.ifBlank { null } else user.branchId
-                    receptionActivityRows = withContext(Dispatchers.IO) { api.receptionRecords(branch) }
+                    val pulled = withContext(Dispatchers.IO) { pullRecordsWithCache(branch) }
+                    val records = pulled.optJSONArray("records")
+                    receptionActivityRows = (0 until (records?.length() ?: 0)).mapNotNull { index ->
+                        val row = records?.optJSONObject(index) ?: return@mapNotNull null
+                        if (row.optString("entity_type") != "reception_record" || row.optString("deleted_at").isNotBlank()) return@mapNotNull null
+                        val data = row.optJSONObject("data") ?: return@mapNotNull null
+                        org.json.JSONObject(data.toString()).put("_record_id", row.optString("record_id")).put("_branch_id", row.optString("branch_id"))
+                    }
                     receptionRows = receptionActivityRows.filter { it.optString("kind") == "authorized_pickup" && it.optString("status") == "Approved" }
                 }
                 "Branch Performance" -> {
