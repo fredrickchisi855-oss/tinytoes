@@ -357,7 +357,7 @@ private fun NativeWorkspaceShell(user: SignedInUser, notificationRoute: String, 
 
     suspend fun loadLearnersWithCache(): List<NativeLearner> {
         return try {
-            withContext(Dispatchers.IO) { loadLearnersWithCache() }
+            withContext(Dispatchers.IO) { api.learners() }
         } catch (error: ApiException) {
             throw error
         } catch (error: java.io.IOException) {
@@ -383,7 +383,7 @@ private fun NativeWorkspaceShell(user: SignedInUser, notificationRoute: String, 
 
     suspend fun pullRecordsWithCache(branchId: String?): org.json.JSONObject {
         return try {
-            withContext(Dispatchers.IO) { pullRecordsWithCache(branchId) }
+            withContext(Dispatchers.IO) { api.pullRecords(branchId) }
         } catch (error: ApiException) {
             throw error
         } catch (error: java.io.IOException) {
