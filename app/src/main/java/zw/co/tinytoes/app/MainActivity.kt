@@ -313,6 +313,12 @@ private fun NativeWorkspaceShell(user: SignedInUser, notificationRoute: String, 
     var lessonObjectivesInput by remember { mutableStateOf("") }
     var lessonMaterialsInput by remember { mutableStateOf("") }
     var lessonMessage by remember { mutableStateOf("") }
+    var noticeRows by remember { mutableStateOf<List<org.json.JSONObject>>(emptyList()) }
+    var noticeDateInput by remember { mutableStateOf(java.time.LocalDate.now().toString()) }
+    var noticeGroupInput by remember { mutableStateOf("All Classes") }
+    var noticeTitleInput by remember { mutableStateOf("") }
+    var noticeBodyInput by remember { mutableStateOf("") }
+    var noticeStatus by remember { mutableStateOf("") }
     var careLogRows by remember { mutableStateOf<List<org.json.JSONObject>>(emptyList()) }
     var careDateInput by remember { mutableStateOf(java.time.LocalDate.now().toString()) }
     var careLearnerId by remember { mutableStateOf("") }
@@ -459,6 +465,22 @@ private fun NativeWorkspaceShell(user: SignedInUser, notificationRoute: String, 
                         type to data
                     }
                 }
+                "School Notices" -> {
+                    learners = withContext(Dispatchers.IO) { api.learners() }
+                    val branch = if (admin) selectedBranch else user.branchId ?: learners.firstOrNull()?.branchId
+                    val pulled = withContext(Dispatchers.IO) { api.pullRecords(branch) }
+                    val records = pulled.optJSONArray("records")
+                    val myLearner = learners.firstOrNull()
+                    noticeRows = (0 until (records?.length() ?: 0)).mapNotNull { i ->
+                        val row = records?.optJSONObject(i) ?: return@mapNotNull null
+                        if (row.optString("entity_type") != "notice" || row.optString("deleted_at").isNotBlank()) return@mapNotNull null
+                        val data = row.optJSONObject("data") ?: return@mapNotNull null
+                        val target = data.optString("targetGroup", "All Classes")
+                        if (user.role == "parent" && myLearner != null &&
+                            target !in setOf("All Classes", "All") && target != myLearner.className) return@mapNotNull null
+                        org.json.JSONObject(data.toString()).put("_record_id", row.optString("record_id"))
+                    }.sortedByDescending { it.optString("date") }
+                }
                 "Care & Meals" -> {
                     val branch = if (admin) selectedBranch else user.branchId
                     learners = withContext(Dispatchers.IO) { api.learners() }
@@ -569,6 +591,7 @@ private fun NativeWorkspaceShell(user: SignedInUser, notificationRoute: String, 
         if (admin) add("Parent Portal Accounts")
         if (admin || user.role == "accountant") { add("Academic Terms"); add("Term Balances") }
         if (canSeeAttendance) add("Attendance")
+        if (user.role in setOf("owner", "administrator", "branch_manager", "teacher", "parent")) add("School Notices")
         if (user.role in setOf("owner", "administrator", "branch_manager", "teacher")) add("Care & Meals")
         if (user.role in setOf("owner", "administrator", "branch_manager", "teacher")) add("Lesson Planner")
         if (user.role in setOf("owner", "administrator", "branch_manager", "teacher", "parent")) add("Parent Messages")
@@ -1189,6 +1212,48 @@ private fun NativeWorkspaceShell(user: SignedInUser, notificationRoute: String, 
                     NativeInfoCard(member.fullName, "@${member.username} • ${if (member.active) "Active" else "Inactive"}")
                 }
                 if (staff.none { it.role == "parent" }) Text("No parent portal accounts have been created yet.", color = Muted)
+            } else if (section == "School Notices") {
+                val canPostNotice = user.role in setOf("owner", "administrator", "branch_manager", "teacher")
+                Text(if (canPostNotice) "School Notices & Announcements" else "Notices from the School", color = DeepPlum, fontWeight = FontWeight.Bold)
+                Text("Announcements are scoped to a branch and may target all classes or a specific class. Parents only receive notices allowed for their linked learner.", color = Muted, style = MaterialTheme.typography.bodySmall)
+                if (canPostNotice) {
+                    OutlinedTextField(value = noticeDateInput, onValueChange = { noticeDateInput = it }, label = { Text("Notice date (YYYY-MM-DD)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    Text("Target group", color = DeepPlum, fontWeight = FontWeight.SemiBold)
+                    listOf("All Classes", "Daycare", "Playgroup", "Pre-School", "Reception").forEach { group ->
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            RadioButton(selected = noticeGroupInput == group, onClick = { noticeGroupInput = group })
+                            Text(group, color = Ink)
+                        }
+                    }
+                    OutlinedTextField(value = noticeTitleInput, onValueChange = { noticeTitleInput = it }, label = { Text("Notice title") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                    OutlinedTextField(value = noticeBodyInput, onValueChange = { if (it.length <= 3000) noticeBodyInput = it }, label = { Text("Announcement message") }, modifier = Modifier.fillMaxWidth(), minLines = 3)
+                    if (noticeStatus.isNotBlank()) Text(noticeStatus, color = Plum)
+                    Button(onClick = {
+                        val validDate = runCatching { java.time.LocalDate.parse(noticeDateInput); true }.getOrDefault(false)
+                        val branchId = if (admin) selectedBranch else user.branchId.orEmpty()
+                        if (!validDate || branchId.isBlank() || noticeTitleInput.isBlank() || noticeBodyInput.isBlank()) {
+                            noticeStatus = "Enter a valid date, branch, title and announcement."
+                        } else scope.launch {
+                            val id = "not-" + java.util.UUID.randomUUID().toString()
+                            val data = org.json.JSONObject().put("id", id).put("branchId", branchId)
+                                .put("date", noticeDateInput).put("targetGroup", noticeGroupInput)
+                                .put("title", noticeTitleInput.trim()).put("body", noticeBodyInput.trim())
+                                .put("author", user.name + " (" + user.role + ")")
+                            runCatching { withContext(Dispatchers.IO) { TinyToesOfflineRepository(context).enqueue("notice", id, branchId, data = data) } }
+                                .onSuccess {
+                                    noticeRows = listOf(org.json.JSONObject(data.toString())) + noticeRows
+                                    noticeTitleInput = ""; noticeBodyInput = ""
+                                    noticeStatus = "Announcement saved and queued for synchronisation."
+                                }.onFailure { noticeStatus = it.message ?: "Notice could not be saved." }
+                        }
+                    }, enabled = noticeTitleInput.isNotBlank() && noticeBodyInput.isNotBlank()) { Text("Publish announcement") }
+                }
+                Text(if (canPostNotice) "Published notices" else "School announcements", color = DeepPlum, fontWeight = FontWeight.Bold)
+                noticeRows.forEach { row ->
+                    NativeInfoCard(row.optString("title", "School notice"), row.optString("date") + " • " + row.optString("targetGroup", "All Classes") + "\n" + row.optString("body") + "\n" + row.optString("author"))
+                }
+                if (noticeRows.isEmpty()) Text("No notices are available.", color = Muted)
+                Button(onClick = { scope.launch { loadSection("School Notices") } }, enabled = !loading) { Text("Refresh notices") }
             } else if (section == "Care & Meals") {
                 val careBranch = if (admin) selectedBranch else user.branchId
                 val careLearners = learners.filter { it.branchId == careBranch || (admin && careBranch.isBlank()) }
