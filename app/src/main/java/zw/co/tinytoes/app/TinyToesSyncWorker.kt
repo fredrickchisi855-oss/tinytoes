@@ -18,7 +18,7 @@ class TinyToesSyncWorker(context: Context, params: WorkerParameters) : Coroutine
             val api = TinyToesApi(applicationContext)
             val currentUser = api.me() ?: throw java.io.IOException("The signed-in school session is no longer valid.")
             val syncPrefs = applicationContext.getSharedPreferences("tinytoes_sync_state", Context.MODE_PRIVATE)
-            val currentCacheScope = currentUser.id + "|" + currentUser.role + "|" + currentUser.branchId.orEmpty()
+            val currentCacheScope = api.cachedUserScopeKey() ?: (currentUser.id + "|" + currentUser.role + "|" + currentUser.branchId.orEmpty())
             val previousCacheScope = syncPrefs.getString("cache_owner_scope", null)
             val previousCacheOwner = previousCacheScope?.substringBefore("|")
             db.outboxDao().assignLegacyUser(previousCacheOwner ?: currentUser.id)
