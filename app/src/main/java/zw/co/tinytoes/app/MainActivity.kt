@@ -678,10 +678,13 @@ private fun NativeWorkspaceShell(user: SignedInUser, notificationRoute: String, 
                                     .put("lastRepaymentReceiptId", receiptId)
                                     .put("lastRepaymentAmountCents", repayment)
                                     .put("lastRepaymentAt", java.time.Instant.now().toString())
+                                val syncAccount = org.json.JSONObject(updatedAccount.toString())
+                                    .remove("_record_id")
+                                    .remove("_branch_id")
                                 withContext(Dispatchers.IO) {
                                     val repository = TinyToesOfflineRepository(context)
                                     repository.enqueue("receipt", receiptId, branchId, data = receipt)
-                                    repository.enqueue("credit_account", accountId, branchId, data = updatedAccount)
+                                    repository.enqueue("credit_account", accountId, branchId, data = syncAccount)
                                 }
                                 financeRows = financeRows.map { (type, row) ->
                                     if (type == "credit_account" && row.optString("_record_id") == accountId) type to updatedAccount else type to row
