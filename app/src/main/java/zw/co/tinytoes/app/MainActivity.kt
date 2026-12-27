@@ -232,6 +232,8 @@ private fun NativeWorkspaceShell(user: SignedInUser, notificationRoute: String, 
                 "reception" -> "Reception & Pickup"
                 "branch_performance", "weekly_branch_performance" -> "Branch Performance"
                 "parent_messages" -> "Parent Messages"
+                "parent_attendance" -> if (user.role == "parent") "My Attendance" else "Attendance"
+                "parent_child" -> if (user.role == "parent") "My Child" else "Care & Meals"
                 "receipts" -> when (user.role) {
                     "parent" -> "My Fees & Slips"
                     "cashier" -> "Cashier POS"
