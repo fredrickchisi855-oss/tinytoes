@@ -283,7 +283,7 @@ private fun NativeWorkspaceShell(user: SignedInUser, notificationRoute: String, 
     var receptionActivityRows by remember { mutableStateOf<List<org.json.JSONObject>>(emptyList()) }
     var qrToken by remember { mutableStateOf("") }
     var qrExpiry by remember { mutableStateOf("") }
-    var pickupQrValidityHours by remember { mutableStateOf("24") }
+    var pickupQrValidityHours by remember { mutableStateOf(context.getSharedPreferences("tinytoes_pickup_settings", android.content.Context.MODE_PRIVATE).getString("validity_hours", "24") ?: "24") }
     var qrLearnerName by remember { mutableStateOf("") }
     var pickupTokenInput by remember { mutableStateOf("") }
     var pickupPinInput by remember { mutableStateOf("") }
@@ -2275,10 +2275,10 @@ private fun NativeWorkspaceShell(user: SignedInUser, notificationRoute: String, 
                     ).joinToString("\n"))
                 }
                 Text("Pickup QR settings", color = DeepPlum, fontWeight = FontWeight.Bold)
-                Text("QR validity applies to all branches. A six-digit PIN check and staff release confirmation remain mandatory.", color = Muted, style = MaterialTheme.typography.bodySmall)
+                Text("This saved validity choice is used for QR tokens generated from this device across all branches. A six-digit PIN check and staff release confirmation remain mandatory.", color = Muted, style = MaterialTheme.typography.bodySmall)
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     listOf("1", "6", "12", "24", "48", "72").forEach { hours ->
-                        FilterChip(selected = pickupQrValidityHours == hours, onClick = { pickupQrValidityHours = hours }, label = { Text(hours + "h") })
+                        FilterChip(selected = pickupQrValidityHours == hours, onClick = { pickupQrValidityHours = hours; context.getSharedPreferences("tinytoes_pickup_settings", android.content.Context.MODE_PRIVATE).edit().putString("validity_hours", hours).apply() }, label = { Text(hours + "h") })
                     }
                 }
                 Text("Approved pickup authorisations", color = DeepPlum, fontWeight = FontWeight.Bold)
