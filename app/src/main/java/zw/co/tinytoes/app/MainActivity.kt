@@ -305,6 +305,7 @@ private fun NativeWorkspaceShell(user: SignedInUser, notificationRoute: String, 
     var financeRows by remember { mutableStateOf<List<Pair<String, org.json.JSONObject>>>(emptyList()) }
     var reportRows by remember { mutableStateOf<List<Pair<String, org.json.JSONObject>>>(emptyList()) }
     var paymentBalanceRows by remember { mutableStateOf<List<Pair<String, org.json.JSONObject>>>(emptyList()) }
+    var managementRows by remember { mutableStateOf<List<Pair<String, org.json.JSONObject>>>(emptyList()) }
     var pdfExportMessage by remember { mutableStateOf("") }
     var pendingPdfRange by remember { mutableStateOf<Pair<String, String>?>(null) }
     val pickupScanLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
@@ -356,6 +357,22 @@ private fun NativeWorkspaceShell(user: SignedInUser, notificationRoute: String, 
                         val row = records?.optJSONObject(i) ?: return@mapNotNull null
                         if (row.optString("entity_type") != "transport" || row.optString("deleted_at").isNotBlank()) return@mapNotNull null
                         row.optJSONObject("data")
+                    }
+                }
+                "Home" -> {
+                    if (admin) {
+                        val branch = selectedBranch.takeIf { it.isNotBlank() && it != "all" }
+                        learners = withContext(Dispatchers.IO) { api.learners() }
+                        staff = withContext(Dispatchers.IO) { api.staffUsers() }
+                        val pulled = withContext(Dispatchers.IO) { api.pullRecords(branch) }
+                        val records = pulled.optJSONArray("records")
+                        managementRows = (0 until (records?.length() ?: 0)).mapNotNull { i ->
+                            val row = records?.optJSONObject(i) ?: return@mapNotNull null
+                            val type = row.optString("entity_type")
+                            if (type !in setOf("receipt", "expense", "attendance", "reception_record", "fee_credit", "credit_account") || row.optString("deleted_at").isNotBlank()) return@mapNotNull null
+                            val data = row.optJSONObject("data") ?: return@mapNotNull null
+                            type to org.json.JSONObject(data.toString()).put("_branch_id", row.optString("branch_id"))
+                        }
                     }
                 }
                 "Payment Balances" -> {
@@ -538,6 +555,23 @@ private fun NativeWorkspaceShell(user: SignedInUser, notificationRoute: String, 
                 }
             }
             if (section == "Home") {
+                if (admin) {
+                    val activeLearners = learners.count { it.status.equals("active", true) }
+                    val activeStaff = staff.count { it.active }
+                    val validReceipts = managementRows.filter { it.first == "receipt" && it.second.optString("status") != "Voided" }
+                    val expenses = managementRows.filter { it.first == "expense" }
+                    val incomeCents = validReceipts.sumOf { it.second.optLong("totalCents", it.second.optLong("amount_minor")) }
+                    val expenseCents = expenses.sumOf { it.second.optLong("amountCents", it.second.optLong("amount_minor")) }
+                    Text("Management Overview", color = DeepPlum, fontWeight = FontWeight.Bold)
+                    Text("School activity snapshot for " + (branches.firstOrNull { it.id == selectedBranch }?.name ?: "all accessible branches"), color = Muted, style = MaterialTheme.typography.bodySmall)
+                    NativeInfoCard("Active learners", activeLearners.toString())
+                    NativeInfoCard("Active staff accounts", activeStaff.toString())
+                    NativeInfoCard("Recorded income", "$" + "%.2f".format(incomeCents / 100.0) + "\n" + validReceipts.size + " valid receipts")
+                    NativeInfoCard("Recorded expenses", "$" + "%.2f".format(expenseCents / 100.0) + "\n" + expenses.size + " entries")
+                    NativeInfoCard("Reception activity", managementRows.count { it.first == "reception_record" }.toString() + " synced records")
+                    NativeInfoCard("Fee credits / pay-later", managementRows.count { it.first == "fee_credit" } .toString() + " fee credits • " + managementRows.count { it.first == "credit_account" } + " accounts")
+                    Button(onClick = { scope.launch { loadSection("Home") } }, enabled = !loading) { Text("Refresh management overview") }
+                }
                 Text("Your school workspace", color = DeepPlum, fontWeight = FontWeight.Bold)
                 menu.filter { it != "Home" }.forEach { item ->
                     Card(
