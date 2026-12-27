@@ -594,6 +594,10 @@ private fun NativeWorkspaceShell(user: SignedInUser, notificationRoute: String, 
                         }.sortedByDescending { it.optString("date") }
                     }
                 }
+                "School Info" -> {
+                    learners = withContext(Dispatchers.IO) { api.learners() }
+                    branches = withContext(Dispatchers.IO) { api.branches() }
+                }
                 "My Child" -> {
                     learners = withContext(Dispatchers.IO) { api.learners() }
                 }
@@ -665,6 +669,7 @@ private fun NativeWorkspaceShell(user: SignedInUser, notificationRoute: String, 
         if (user.role == "parent") add("My Transport")
         if (user.role == "parent") add("My Attendance")
         if (user.role == "parent") add("My Fees & Slips")
+        if (user.role == "parent") add("School Info")
         if (canSeeBranches) add("Branches")
         if (user.role in setOf("owner", "administrator", "branch_manager", "teacher")) add("My Class")
         if (canSeeLearners) add("Learners")
@@ -1261,7 +1266,25 @@ private fun NativeWorkspaceShell(user: SignedInUser, notificationRoute: String, 
                     }
                 }
                 Button(onClick = { scope.launch { loadSection("My Transport") } }, enabled = !loading) { Text("Refresh transport information") }
-            } else if (section == "My Child") {
+            } else if (section == "School Info") {
+                val child = learners.firstOrNull()
+                val schoolBranch = branches.firstOrNull { it.id == child?.branchId }
+                Text("School contact information", color = DeepPlum, fontWeight = FontWeight.Bold)
+                Text("Contact details for the branch linked to your child.", color = Muted, style = MaterialTheme.typography.bodySmall)
+                if (child == null) NativeInfoCard("No linked learner", "Please contact the school office to link your parent account.")
+                else if (schoolBranch == null) NativeInfoCard("School details unavailable", "Please contact the school office for branch contact information.")
+                else {
+                    NativeInfoCard(schoolBranch.name, listOfNotNull(
+                        schoolBranch.address.takeIf { it.isNotBlank() },
+                        schoolBranch.phone.takeIf { it.isNotBlank() }?.let { "Phone: $it" },
+                        schoolBranch.email.takeIf { it.isNotBlank() }?.let { "Email: $it" }
+                    ).joinToString("\n").ifBlank { "Please contact the school office for more information." })
+                    if (schoolBranch.phone.isNotBlank()) {
+                        Text("Phone: ${schoolBranch.phone}", color = Ink)
+                    }
+                }
+                Button(onClick = { scope.launch { loadSection("School Info") } }, enabled = !loading) { Text("Refresh school information") }
+            } else if (section == "My Child") {            } else if (section == "My Child") {
                 val child = learners.firstOrNull()
                 Text("Your child’s school profile", color = DeepPlum, fontWeight = FontWeight.Bold)
                 Text("This profile is loaded from the learner record linked to your parent account.", color = Muted, style = MaterialTheme.typography.bodySmall)
