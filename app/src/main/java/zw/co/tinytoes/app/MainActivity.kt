@@ -426,7 +426,7 @@ private fun NativeWorkspaceShell(user: SignedInUser, notificationRoute: String, 
                 }
                 "Transport Management" -> {
                     val branch = if (admin) selectedBranch else user.branchId
-                    val pulled = withContext(Dispatchers.IO) { api.pullRecords(branch) }
+                    val pulled = withContext(Dispatchers.IO) { pullRecordsWithCache(branch) }
                     val records = pulled.optJSONArray("records")
                     transportRows = (0 until (records?.length() ?: 0)).mapNotNull { i ->
                         val row = records?.optJSONObject(i) ?: return@mapNotNull null
@@ -437,9 +437,9 @@ private fun NativeWorkspaceShell(user: SignedInUser, notificationRoute: String, 
                 "Home" -> {
                     if (admin) {
                         val branch = selectedBranch.takeIf { it.isNotBlank() && it != "all" }
-                        learners = withContext(Dispatchers.IO) { api.learners() }
+                        learners = withContext(Dispatchers.IO) { loadLearnersWithCache() }
                         staff = withContext(Dispatchers.IO) { api.staffUsers() }
-                        val pulled = withContext(Dispatchers.IO) { api.pullRecords(branch) }
+                        val pulled = withContext(Dispatchers.IO) { pullRecordsWithCache(branch) }
                         val records = pulled.optJSONArray("records")
                         managementRows = (0 until (records?.length() ?: 0)).mapNotNull { i ->
                             val row = records?.optJSONObject(i) ?: return@mapNotNull null
@@ -453,7 +453,7 @@ private fun NativeWorkspaceShell(user: SignedInUser, notificationRoute: String, 
                 "Payment Balances" -> {
                     branches = withContext(Dispatchers.IO) { api.branches() }
                     val branch = if (admin) selectedBranch else user.branchId
-                    val pulled = withContext(Dispatchers.IO) { api.pullRecords(branch) }
+                    val pulled = withContext(Dispatchers.IO) { pullRecordsWithCache(branch) }
                     val records = pulled.optJSONArray("records")
                     paymentBalanceRows = (0 until (records?.length() ?: 0)).mapNotNull { i ->
                         val row = records?.optJSONObject(i) ?: return@mapNotNull null
@@ -467,7 +467,7 @@ private fun NativeWorkspaceShell(user: SignedInUser, notificationRoute: String, 
                 }
                 "Reports & Balances" -> {
                     val branch = if (admin) selectedBranch else user.branchId
-                    val pulled = withContext(Dispatchers.IO) { api.pullRecords(branch) }
+                    val pulled = withContext(Dispatchers.IO) { pullRecordsWithCache(branch) }
                     val records = pulled.optJSONArray("records")
                     reportRows = (0 until (records?.length() ?: 0)).mapNotNull { i ->
                         val row = records?.optJSONObject(i) ?: return@mapNotNull null
@@ -479,7 +479,7 @@ private fun NativeWorkspaceShell(user: SignedInUser, notificationRoute: String, 
                 }
                 "Term Balances" -> {
                     val branch = if (admin) selectedBranch else user.branchId
-                    val pulled = withContext(Dispatchers.IO) { api.pullRecords(branch) }
+                    val pulled = withContext(Dispatchers.IO) { pullRecordsWithCache(branch) }
                     val records = pulled.optJSONArray("records")
                     termBalanceRows = (0 until (records?.length() ?: 0)).mapNotNull { i ->
                         val row = records?.optJSONObject(i) ?: return@mapNotNull null
@@ -491,8 +491,8 @@ private fun NativeWorkspaceShell(user: SignedInUser, notificationRoute: String, 
                 }
                 "Academic Terms" -> {
                     val branch = if (admin) selectedBranch else user.branchId
-                    learners = withContext(Dispatchers.IO) { api.learners() }
-                    val pulled = withContext(Dispatchers.IO) { api.pullRecords(branch) }
+                    learners = withContext(Dispatchers.IO) { loadLearnersWithCache() }
+                    val pulled = withContext(Dispatchers.IO) { pullRecordsWithCache(branch) }
                     val records = pulled.optJSONArray("records")
                     academicRecords = (0 until (records?.length() ?: 0)).mapNotNull { i ->
                         val row = records?.optJSONObject(i) ?: return@mapNotNull null
@@ -504,8 +504,8 @@ private fun NativeWorkspaceShell(user: SignedInUser, notificationRoute: String, 
                 }
                 "Fee Credits & Pay Later" -> {
                     val branch = if (admin) selectedBranch else user.branchId
-                    learners = withContext(Dispatchers.IO) { api.learners() }
-                    val pulled = withContext(Dispatchers.IO) { api.pullRecords(branch) }
+                    learners = withContext(Dispatchers.IO) { loadLearnersWithCache() }
+                    val pulled = withContext(Dispatchers.IO) { pullRecordsWithCache(branch) }
                     val records = pulled.optJSONArray("records")
                     financeRows = (0 until (records?.length() ?: 0)).mapNotNull { i ->
                         val row = records?.optJSONObject(i) ?: return@mapNotNull null
@@ -517,9 +517,9 @@ private fun NativeWorkspaceShell(user: SignedInUser, notificationRoute: String, 
                     }
                 }
                 "School Notices" -> {
-                    learners = withContext(Dispatchers.IO) { api.learners() }
+                    learners = withContext(Dispatchers.IO) { loadLearnersWithCache() }
                     val branch = if (admin) selectedBranch else user.branchId ?: learners.firstOrNull()?.branchId
-                    val pulled = withContext(Dispatchers.IO) { api.pullRecords(branch) }
+                    val pulled = withContext(Dispatchers.IO) { pullRecordsWithCache(branch) }
                     val records = pulled.optJSONArray("records")
                     val myLearner = learners.firstOrNull()
                     noticeRows = (0 until (records?.length() ?: 0)).mapNotNull { i ->
@@ -534,10 +534,10 @@ private fun NativeWorkspaceShell(user: SignedInUser, notificationRoute: String, 
                 }
                 "Care & Meals" -> {
                     val branch = if (admin) selectedBranch else user.branchId
-                    learners = withContext(Dispatchers.IO) { api.learners() }
+                    learners = withContext(Dispatchers.IO) { loadLearnersWithCache() }
                     val allowedIds = learners.filter { it.branchId == branch || (admin && branch.isBlank()) }.map { it.id }.toSet()
                     if (careLearnerId !in allowedIds) careLearnerId = allowedIds.firstOrNull().orEmpty()
-                    val pulled = withContext(Dispatchers.IO) { api.pullRecords(branch) }
+                    val pulled = withContext(Dispatchers.IO) { pullRecordsWithCache(branch) }
                     val records = pulled.optJSONArray("records")
                     careLogRows = (0 until (records?.length() ?: 0)).mapNotNull { i ->
                         val row = records?.optJSONObject(i) ?: return@mapNotNull null
@@ -548,12 +548,12 @@ private fun NativeWorkspaceShell(user: SignedInUser, notificationRoute: String, 
                     }.sortedByDescending { it.optString("date") }
                 }
                 "Parent Messages" -> {
-                    learners = withContext(Dispatchers.IO) { api.learners() }
+                    learners = withContext(Dispatchers.IO) { loadLearnersWithCache() }
                     val branch = if (admin) selectedBranch else user.branchId
                     val allowedIds = learners.map { it.id }.toSet()
                     if (user.role == "parent") messageLearnerId = learners.firstOrNull()?.id.orEmpty()
                     else if (messageLearnerId !in allowedIds) messageLearnerId = learners.firstOrNull()?.id.orEmpty()
-                    val pulled = withContext(Dispatchers.IO) { api.pullRecords(branch) }
+                    val pulled = withContext(Dispatchers.IO) { pullRecordsWithCache(branch) }
                     val records = pulled.optJSONArray("records")
                     parentMessageRows = (0 until (records?.length() ?: 0)).mapNotNull { i ->
                         val row = records?.optJSONObject(i) ?: return@mapNotNull null
@@ -565,8 +565,8 @@ private fun NativeWorkspaceShell(user: SignedInUser, notificationRoute: String, 
                 }
                 "Lesson Planner" -> {
                     val branch = if (admin) selectedBranch else user.branchId
-                    learners = withContext(Dispatchers.IO) { api.learners() }
-                    val pulled = withContext(Dispatchers.IO) { api.pullRecords(branch) }
+                    learners = withContext(Dispatchers.IO) { loadLearnersWithCache() }
+                    val pulled = withContext(Dispatchers.IO) { pullRecordsWithCache(branch) }
                     val records = pulled.optJSONArray("records")
                     lessonRows = (0 until (records?.length() ?: 0)).mapNotNull { i ->
                         val row = records?.optJSONObject(i) ?: return@mapNotNull null
@@ -577,7 +577,7 @@ private fun NativeWorkspaceShell(user: SignedInUser, notificationRoute: String, 
                 }
                 "Lesson Schedule" -> {
                     val branch = if (admin) selectedBranch else user.branchId
-                    val pulled = withContext(Dispatchers.IO) { api.pullRecords(branch) }
+                    val pulled = withContext(Dispatchers.IO) { pullRecordsWithCache(branch) }
                     val records = pulled.optJSONArray("records")
                     lessonRows = (0 until (records?.length() ?: 0)).mapNotNull { i ->
                         val row = records?.optJSONObject(i) ?: return@mapNotNull null
@@ -587,12 +587,12 @@ private fun NativeWorkspaceShell(user: SignedInUser, notificationRoute: String, 
                     }.sortedBy { it.optString("date") }
                 }
                 "My Fees & Slips", "My Credits & Pay Later" -> {
-                    learners = withContext(Dispatchers.IO) { api.learners() }
+                    learners = withContext(Dispatchers.IO) { loadLearnersWithCache() }
                     val childId = learners.firstOrNull()?.id.orEmpty()
                     val branch = user.branchId
                     if (childId.isBlank() || branch.isNullOrBlank()) financeRows = emptyList()
                     else {
-                        val pulled = withContext(Dispatchers.IO) { api.pullRecords(branch) }
+                        val pulled = withContext(Dispatchers.IO) { pullRecordsWithCache(branch) }
                         val records = pulled.optJSONArray("records")
                         financeRows = (0 until (records?.length() ?: 0)).mapNotNull { i ->
                             val row = records?.optJSONObject(i) ?: return@mapNotNull null
@@ -605,12 +605,12 @@ private fun NativeWorkspaceShell(user: SignedInUser, notificationRoute: String, 
                     }
                 }
                 "My Attendance" -> {
-                    learners = withContext(Dispatchers.IO) { api.learners() }
+                    learners = withContext(Dispatchers.IO) { loadLearnersWithCache() }
                     val childId = learners.firstOrNull()?.id.orEmpty()
                     val branch = user.branchId
                     if (childId.isBlank() || branch.isNullOrBlank()) attendanceRows = emptyList()
                     else {
-                        val pulled = withContext(Dispatchers.IO) { api.pullRecords(branch) }
+                        val pulled = withContext(Dispatchers.IO) { pullRecordsWithCache(branch) }
                         val records = pulled.optJSONArray("records")
                         attendanceRows = (0 until (records?.length() ?: 0)).mapNotNull { i ->
                             val row = records?.optJSONObject(i) ?: return@mapNotNull null
@@ -629,12 +629,12 @@ private fun NativeWorkspaceShell(user: SignedInUser, notificationRoute: String, 
                     }
                 }
                 "My Transport" -> {
-                    learners = withContext(Dispatchers.IO) { api.learners() }
+                    learners = withContext(Dispatchers.IO) { loadLearnersWithCache() }
                     val childId = learners.firstOrNull()?.id.orEmpty()
                     val branch = user.branchId
                     if (childId.isBlank() || branch.isNullOrBlank()) transportRows = emptyList()
                     else {
-                        val pulled = withContext(Dispatchers.IO) { api.pullRecords(branch) }
+                        val pulled = withContext(Dispatchers.IO) { pullRecordsWithCache(branch) }
                         val records = pulled.optJSONArray("records")
                         transportRows = (0 until (records?.length() ?: 0)).mapNotNull { i ->
                             val row = records?.optJSONObject(i) ?: return@mapNotNull null
@@ -646,19 +646,19 @@ private fun NativeWorkspaceShell(user: SignedInUser, notificationRoute: String, 
                     }
                 }
                 "School Info" -> {
-                    learners = withContext(Dispatchers.IO) { api.learners() }
+                    learners = withContext(Dispatchers.IO) { loadLearnersWithCache() }
                     branches = withContext(Dispatchers.IO) { api.branches() }
                 }
                 "My Child" -> {
-                    learners = withContext(Dispatchers.IO) { api.learners() }
+                    learners = withContext(Dispatchers.IO) { loadLearnersWithCache() }
                 }
                 "My Class" -> {
-                    learners = withContext(Dispatchers.IO) { api.learners() }
+                    learners = withContext(Dispatchers.IO) { loadLearnersWithCache() }
                 }
-                "Learners" -> learners = withContext(Dispatchers.IO) { api.learners() }
+                "Learners" -> learners = withContext(Dispatchers.IO) { loadLearnersWithCache() }
                 "Staff Accounts", "Parent Portal Accounts" -> {
                     staff = withContext(Dispatchers.IO) { api.staffUsers() }
-                    if (target == "Parent Portal Accounts") learners = withContext(Dispatchers.IO) { api.learners() }
+                    if (target == "Parent Portal Accounts") learners = withContext(Dispatchers.IO) { loadLearnersWithCache() }
                 }
                 "Attendance" -> {
                     val branch = selectedBranch.ifBlank { branches.firstOrNull()?.id.orEmpty() }
@@ -1434,7 +1434,7 @@ private fun NativeWorkspaceShell(user: SignedInUser, notificationRoute: String, 
                                 learnerClassInput = ""
                                 guardianNameInput = ""
                                 guardianPhoneInput = ""
-                                learners = withContext(Dispatchers.IO) { api.learners() }
+                                learners = withContext(Dispatchers.IO) { loadLearnersWithCache() }
                                 learnerSaveMessage = "Learner registered successfully."
                             } catch (e: Exception) {
                                 error = e.message ?: "Learner registration failed."
