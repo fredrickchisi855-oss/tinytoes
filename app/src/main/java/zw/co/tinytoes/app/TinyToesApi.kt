@@ -117,7 +117,8 @@ class TinyToesApi(context: Context) {
         if (id.isBlank() || id == "null") return null
         val role = user.optString("role")
         val branch = user.optString("branch_id").ifBlank { user.optString("branchId") }
-        return "$id|$role|$branch"
+        val learner = user.optString("learner_id").ifBlank { user.optString("learnerId") }
+        return "$id|$role|$branch|$learner"
     }
 
     /** Uses a recently verified encrypted profile only when the network is unavailable. */
