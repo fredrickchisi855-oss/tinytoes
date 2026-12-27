@@ -126,4 +126,9 @@ object TinyToesSync {
             request
         )
     }
+
+    fun cancel(context: Context) {
+        WorkManager.getInstance(context).cancelUniqueWork("tinytoes-immediate-sync")
+        WorkManager.getInstance(context).cancelUniqueWork("tinytoes-background-sync")
+    }
 }
