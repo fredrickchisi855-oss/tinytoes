@@ -69,7 +69,7 @@ object TinyToesPush {
         createChannel(context)
         val title = message.data["title"]?.takeIf { it.isNotBlank() } ?: "Tiny Toes"
         val body = message.data["body"]?.takeIf { it.isNotBlank() } ?: "You have a new school update."
-        val route = message.data["route"].orEmpty()
+        val route = if (title.contains("weekly branch performance", ignoreCase = true)) "weekly_branch_performance" else message.data["route"].orEmpty()
         val eventId = message.data["eventId"].orEmpty()
         val intent = Intent(context, MainActivity::class.java)
             .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
