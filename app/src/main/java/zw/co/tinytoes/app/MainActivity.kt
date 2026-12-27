@@ -15,12 +15,16 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
+import android.graphics.Bitmap
+import com.google.zxing.BarcodeFormat
+import com.google.zxing.qrcode.QRCodeWriter
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -212,6 +216,10 @@ private fun NativeWorkspaceShell(user: SignedInUser, onSignOut: () -> Unit) {
     var guardianPhoneInput by remember { mutableStateOf("") }
     var learnerSaveMessage by remember { mutableStateOf("") }
     var performanceSummary by remember { mutableStateOf("") }
+    var receptionRows by remember { mutableStateOf<List<org.json.JSONObject>>(emptyList()) }
+    var qrToken by remember { mutableStateOf("") }
+    var qrExpiry by remember { mutableStateOf("") }
+    var qrLearnerName by remember { mutableStateOf("") }
 
     suspend fun loadSection(target: String) {
         section = target
@@ -242,6 +250,11 @@ private fun NativeWorkspaceShell(user: SignedInUser, onSignOut: () -> Unit) {
                         attendanceSummary = "${attendanceRows.size} learner records for $attendanceDate"
                     }
                 }
+                "Reception & Pickup" -> {
+                    val branch = if (admin) selectedBranch.ifBlank { null } else user.branchId
+                    receptionRows = withContext(Dispatchers.IO) { api.receptionRecords(branch) }
+                        .filter { it.optString("kind") == "authorized_pickup" && it.optString("status") == "Approved" }
+                }
                 "Branch Performance" -> {
                     val result = withContext(Dispatchers.IO) { api.branchPerformance() }
                     performanceSummary = result.toString(2)
@@ -271,6 +284,7 @@ private fun NativeWorkspaceShell(user: SignedInUser, onSignOut: () -> Unit) {
         if (canSeeStaff) add("Staff Accounts")
         if (canSeeAttendance) add("Attendance")
         if (canSeePerformance) add("Branch Performance")
+        if (admin || user.role == "receptionist") add("Reception & Pickup")
     }
 
     Column(Modifier.fillMaxSize().background(Surface)) {
@@ -434,6 +448,48 @@ private fun NativeWorkspaceShell(user: SignedInUser, onSignOut: () -> Unit) {
                         }
                     }, enabled = !loading) { Text("Save attendance") }
                 }
+            } else if (section == "Reception & Pickup") {
+                Text("Approved pickup authorisations", color = DeepPlum, fontWeight = FontWeight.Bold)
+                Text("Generate QR codes for approved authorisations. Default validity is 24 hours. A valid PIN check never replaces staff confirmation.", color = Muted, style = MaterialTheme.typography.bodySmall)
+                Button(onClick = { scope.launch { loadSection("Reception & Pickup") } }, enabled = !loading) { Text("Refresh pickup register") }
+                if (receptionRows.isEmpty() && !loading) Text("No approved pickup authorisations were found.", color = Muted)
+                receptionRows.forEach { record ->
+                    val recordId = record.optString("_record_id")
+                    val learner = record.optString("learner").ifBlank { "Learner not specified" }
+                    val collector = record.optString("name").ifBlank { "Authorised collector" }
+                    Card(colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(14.dp)) {
+                        Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                            Text(learner, color = DeepPlum, fontWeight = FontWeight.Bold)
+                            Text("Collector: $collector", color = Muted, style = MaterialTheme.typography.bodySmall)
+                            Button(onClick = {
+                                scope.launch {
+                                    loading = true
+                                    error = ""
+                                    try {
+                                        val issued = withContext(Dispatchers.IO) { api.issuePickupQr(recordId, 24) }
+                                        qrToken = issued.optString("token")
+                                        qrExpiry = issued.optString("expires_at")
+                                        qrLearnerName = issued.optString("learner_name", learner)
+                                    } catch (e: Exception) { error = e.message ?: "Could not issue pickup QR." }
+                                    loading = false
+                                }
+                            }, enabled = !loading && recordId.isNotBlank()) { Text("Generate 24-hour QR") }
+                            OutlinedButton(onClick = {
+                                scope.launch {
+                                    loading = true
+                                    try { withContext(Dispatchers.IO) { api.revokePickupQr(recordId) }; qrToken = "" }
+                                    catch (e: Exception) { error = e.message ?: "Could not revoke QR." }
+                                    loading = false
+                                }
+                            }, enabled = !loading && recordId.isNotBlank()) { Text("Revoke QR") }
+                        }
+                    }
+                }
+                if (qrToken.isNotBlank()) {
+                    NativeInfoCard("Pickup QR for $qrLearnerName", "Expires: $qrExpiry\nStaff must still confirm collection before learner release.")
+                    NativeQrImage(qrToken)
+                    Text("Private QR token: $qrToken", color = Muted, style = MaterialTheme.typography.labelSmall)
+                }
             } else if (section == "Branch Performance") {
                 Button(onClick = { scope.launch { loadSection("Branch Performance") } }, enabled = !loading) { Text("Refresh weekly performance") }
                 if (performanceSummary.isNotBlank()) NativeInfoCard("Branch performance data", performanceSummary)
@@ -456,5 +512,24 @@ private fun NativeInfoCard(title: String, detail: String) {
             Text(title, color = DeepPlum, fontWeight = FontWeight.Bold)
             Text(detail.ifBlank { "No additional details" }, color = Muted, style = MaterialTheme.typography.bodySmall)
         }
+    }
+}
+
+@Composable
+private fun NativeQrImage(token: String) {
+    val bitmap = remember(token) {
+        runCatching {
+            val matrix = QRCodeWriter().encode(token, BarcodeFormat.QR_CODE, 560, 560)
+            Bitmap.createBitmap(560, 560, Bitmap.Config.RGB_565).also { image ->
+                for (x in 0 until 560) for (y in 0 until 560) {
+                    image.setPixel(x, y, if (matrix[x, y]) android.graphics.Color.BLACK else android.graphics.Color.WHITE)
+                }
+            }
+        }.getOrNull()
+    }
+    if (bitmap != null) {
+        Image(bitmap.asImageBitmap(), contentDescription = "Pickup authorisation QR code", modifier = Modifier.fillMaxWidth().heightIn(max = 300.dp))
+    } else {
+        Text("QR image could not be generated on this device.", color = Color(0xFFB42318))
     }
 }
