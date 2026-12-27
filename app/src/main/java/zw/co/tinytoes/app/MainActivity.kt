@@ -225,6 +225,8 @@ private fun NativeWorkspaceShell(user: SignedInUser, onSignOut: () -> Unit) {
     var pickupPinInput by remember { mutableStateOf("") }
     var pickupVerifyResult by remember { mutableStateOf("") }
     var expenseDate by remember { mutableStateOf(java.time.LocalDate.now().toString()) }
+    var expenseFromDate by remember { mutableStateOf(java.time.LocalDate.now().withDayOfMonth(1).toString()) }
+    var expenseToDate by remember { mutableStateOf(java.time.LocalDate.now().toString()) }
     var expenseDescription by remember { mutableStateOf("") }
     var expenseCategory by remember { mutableStateOf("") }
     var expenseAmount by remember { mutableStateOf("") }
@@ -429,12 +431,25 @@ private fun NativeWorkspaceShell(user: SignedInUser, onSignOut: () -> Unit) {
                     }
                 }, enabled = !loading && expenseDescription.isNotBlank() && expenseAmount.isNotBlank()) { Text("Save expense") }
                 if (expenseMessage.isNotBlank()) Text(expenseMessage, color = Color(0xFF047857))
-                Text("Recent expenses", color = DeepPlum, fontWeight = FontWeight.Bold)
-                expenseRows.forEach { row ->
+                Text("Expense report", color = DeepPlum, fontWeight = FontWeight.Bold)
+                OutlinedTextField(value = expenseFromDate, onValueChange = { expenseFromDate = it }, label = { Text("From date (YYYY-MM-DD)") }, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(value = expenseToDate, onValueChange = { expenseToDate = it }, label = { Text("To date (YYYY-MM-DD)") }, modifier = Modifier.fillMaxWidth())
+                val validRange = runCatching {
+                    !java.time.LocalDate.parse(expenseFromDate).isAfter(java.time.LocalDate.parse(expenseToDate))
+                }.getOrDefault(false)
+                val filteredExpenses = if (validRange) expenseRows.filter {
+                    val date = it.optString("date")
+                    date >= expenseFromDate && date <= expenseToDate
+                } else emptyList()
+                val filteredExpenseCents = filteredExpenses.sumOf { it.optLong("amountCents", it.optLong("amount_minor", 0L)) }
+                if (!validRange) Text("Enter a valid date range.", color = Color(0xFFB42318))
+                else NativeInfoCard("Total expenses", "$" + "%.2f".format(filteredExpenseCents / 100.0) + "\\n" + filteredExpenses.size + " entries • " + expenseFromDate + " to " + expenseToDate)
+                Text("Expense entries in selected period", color = DeepPlum, fontWeight = FontWeight.Bold)
+                filteredExpenses.forEach { row ->
                     val cents = row.optLong("amountCents", row.optLong("amount_minor", 0L))
-                    NativeInfoCard(row.optString("description").ifBlank { "Expense" }, row.optString("date") + " • " + row.optString("category") + "\n$" + "%.2f".format(cents / 100.0))
+                    NativeInfoCard(row.optString("description").ifBlank { "Expense" }, row.optString("date") + " • " + row.optString("category") + "\\n$" + "%.2f".format(cents / 100.0))
                 }
-                if (expenseRows.isEmpty()) Text("No synced expense entries are available yet.", color = Muted)
+                if (filteredExpenses.isEmpty()) Text("No expense entries in this date range.", color = Muted)
             } else if (section == "Transport Management") {
                 Text("Add a transport route or service", color = DeepPlum, fontWeight = FontWeight.Bold)
                 OutlinedTextField(value = transportDate, onValueChange = { transportDate = it }, label = { Text("Service date (YYYY-MM-DD)") }, modifier = Modifier.fillMaxWidth())
